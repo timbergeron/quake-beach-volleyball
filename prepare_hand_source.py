@@ -117,7 +117,7 @@ def prepare(source, output):
             clipped.append(polygon)
     data["faces"], data["forearm_clip_x"] = clipped, plane
     # The base mesh has millimetre-scale nail bevels. Weld short edges before
-    # skinning so rotating them cannot collapse a triangle on MD3's 1/64 grid.
+    # skinning so rotating them cannot leave sliver triangles in the palm.
     parent = list(range(len(data["vertices"])))
     def root(i):
         while parent[i] != i:

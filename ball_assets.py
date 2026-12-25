@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 timbergeron
-"""Generate an original beach volleyball MD3 and RGB skin with the stdlib."""
+"""Generate an original beach volleyball IQM and RGB skin with the stdlib."""
 
 import argparse
 import math
-import struct
 from pathlib import Path
 
-from hud_font import GLYPHS
+from kit_texture import STROKES, smoothstep, stroke_distance
+from player_assets import iqm_harness
+
+iqm_harness()
+from iqmharness.format import Frame, Joint, Mesh, Model
+from iqmharness.materials import write_tga
+from iqmharness.math3 import REST
+from iqmharness.quality import export
 
 
 RADIUS = 3.4  # Matches BV_RADIUS: 21.25 cm at 32 Quake units/metre.
-TEXTURE_SIZE = 512
+TEXTURE_SIZE = 1024  # Equirectangular: twice as wide as it is high.
 SHADER = "progs/bv_ball"
 SPHERE_SUBDIVISIONS = 5
 
@@ -20,8 +26,8 @@ SPHERE_SUBDIVISIONS = 5
 def sphere_mesh():
     """Uniform high-detail sphere, with stable meridian and polar UV corners.
 
-    Five icosahedral refinements retain broad, grid-safe faces near both poles,
-    where a dense latitude/longitude mesh would collapse on MD3's 1/64 grid.
+    Icosahedral refinement keeps faces the same size everywhere, where a
+    latitude/longitude mesh would crowd the poles.
     """
     golden = (1+math.sqrt(5))/2
     points = [(-1,golden,0),(1,golden,0),(-1,-golden,0),(1,-golden,0),
@@ -97,51 +103,10 @@ def sphere_mesh():
     return vertices, coords, triangles
 
 
-def write_md3(path, vertices, coords, triangles):
-    """One surface, one shader, one static frame; MD3 version 15."""
-    if len(vertices) != len(coords) or not 0 < len(vertices) <= 65535:
-        raise ValueError("invalid MD3 vertex/UV count")
-    if not 0 < len(triangles) <= 2147483647//3:
-        raise ValueError("invalid MD3 triangle count")
-    if any(not 0 <= i < len(vertices) for face in triangles for i in face):
-        raise ValueError("MD3 triangle index outside the mesh")
-    encoded = [tuple(round(c * 64) for c in vertex) for vertex in vertices]
-    if any(not -32768 <= c <= 32767 for vertex in encoded for c in vertex):
-        raise ValueError("MD3 vertex exceeds signed 16-bit coordinates")
-
-    header_size, frame_size, surface_size = 108, 56, 108
-    triangle_offset = surface_size
-    shader_offset = triangle_offset + len(triangles) * 12
-    uv_offset = shader_offset + 68
-    vertex_offset = uv_offset + len(vertices) * 8
-    surface_end = vertex_offset + len(vertices) * 8
-    surface_offset = header_size + frame_size
-    file_end = surface_offset + surface_end
-    header = struct.pack("<4si64s9i", b"IDP3", 15, path.name.encode(),
-                         0, 1, 0, 1, 0, header_size, surface_offset,
-                         surface_offset, file_end)
-    # Bounds contain the quantized vertices, including rounding at the poles.
-    mins = [min(v[i] for v in encoded) / 64 for i in range(3)]
-    maxs = [max(v[i] for v in encoded) / 64 for i in range(3)]
-    radius = max(math.sqrt(sum((c / 64) ** 2 for c in v)) for v in encoded)
-    frame = struct.pack("<10f16s", *mins, *maxs, 0, 0, 0, radius, b"beach")
-    surface = bytearray(struct.pack("<4s64s10i", b"IDP3", b"ball", 0, 1, 1,
-                                   len(vertices), len(triangles), triangle_offset,
-                                   shader_offset, uv_offset, vertex_offset, surface_end))
-    for face in triangles:
-        surface.extend(struct.pack("<3i", *face))
-    surface.extend(struct.pack("<64si", SHADER.encode(), 0))
-    for uv in coords:
-        surface.extend(struct.pack("<2f", *uv))
-    for vertex, position in zip(vertices, encoded):
-        length = math.sqrt(sum(c * c for c in vertex))
-        polar = math.acos(max(-1, min(1, vertex[2] / length)))
-        azimuth = math.atan2(vertex[1], vertex[0]) % math.tau
-        # MD3 stores the polar byte first, azimuth second (little endian).
-        normal = (round(polar * 255 / math.tau) & 255,
-                  round(azimuth * 255 / math.tau) & 255)
-        surface.extend(struct.pack("<3h2B", *position, *normal))
-    path.write_bytes(header + frame + surface)
+def ball_model():
+    vertices, coords, triangles = sphere_mesh()
+    mesh = Mesh("ball", [SHADER], vertices, vertices, coords, [{0: 1}]*len(vertices), triangles)
+    return Model([Joint("ball")], [mesh], [Frame("rest", [REST])])
 
 
 def panel_centres():
@@ -165,8 +130,12 @@ def ball_skin(size=TEXTURE_SIZE):
     white, yellow, blue = (242, 241, 228), (248, 205, 36), (24, 88, 173)
     colours = (white, white, yellow, blue, white, yellow, blue, yellow, white, blue)
     pixels = []
-    for y in range(size):
-        latitude = math.pi * (0.5 - (y + 0.5) / size)
+    letters, left = [], -0.5 * sum(STROKES[c][0] for c in "BEACH")
+    for character in "BEACH":
+        letters.append((left, *STROKES[character]))
+        left += STROKES[character][0]
+    for y in range(size // 2):
+        latitude = math.pi * (0.5 - (y + 0.5) / (size // 2))
         cos_lat, sin_lat = math.cos(latitude), math.sin(latitude)
         for x in range(size):
             longitude = math.tau * (x + 0.5) / size
@@ -194,12 +163,12 @@ def ball_skin(size=TEXTURE_SIZE):
             # Original BEACH wordmark centred on the northern white side panel.
             label_x = (angle % math.tau - math.pi) * cos_lat
             label_y = latitude - 0.38
-            column = math.floor((label_x + 0.31) / 0.021)
-            row = math.floor((0.0735 - label_y) / 0.021)
-            if first == 4 and 0 <= column < 29 and 0 <= row < 7:
-                letter, stroke = divmod(column, 6)
-                if stroke < 5 and GLYPHS["BEACH"[letter]][row] & (1 << (4 - stroke)):
-                    color = [25, 57, 84]
+            if first == 4 and abs(label_y) < 0.1 and abs(label_x) < 0.35:
+                along, up = label_x / 0.15, label_y / 0.15 + 0.5
+                near = min(stroke_distance(along - start, up, lines) for start, width, lines in letters
+                           if start - 0.2 < along < start + width + 0.2) if abs(along) < 2.1 else 1
+                ink = 1 - smoothstep(0.075, 0.115, near)
+                color = [round(a + (b - a) * ink) for a, b in zip(color, (25, 57, 84))]
             # A small inset inflation valve on the opposite white panel.
             valve_angle = (angle - 5 * math.pi / 4 + math.pi) % math.tau - math.pi
             valve_distance = math.hypot(valve_angle * cos_lat, latitude + 0.38)
@@ -210,14 +179,11 @@ def ball_skin(size=TEXTURE_SIZE):
 
 
 def generate_ball(directory):
-    # Imported here to let assets.generate call us without a module cycle.
-    from assets import write_tga
-
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    vertices, coords, triangles = sphere_mesh()
-    write_md3(directory / "bv_ball.md3", vertices, coords, triangles)
-    write_tga(directory / "bv_ball.tga", TEXTURE_SIZE, TEXTURE_SIZE, ball_skin())
+    write_tga(directory / "bv_ball.tga", TEXTURE_SIZE, TEXTURE_SIZE // 2, bytes(c for p in ball_skin() for c in p))
+    return export(ball_model(), directory / "bv_ball.iqm", directory.parent,
+                  dict(frames=1, dimensions=[2 * RADIUS] * 3))
 
 
 if __name__ == "__main__":
@@ -225,4 +191,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=Path("dist/beachvolley/progs"))
     args = parser.parse_args()
     generate_ball(args.output)
-    print(f"Generated {args.output / 'bv_ball.md3'} and bv_ball.tga")
+    print(f"Generated {args.output / 'bv_ball.iqm'} and bv_ball.tga")

@@ -1,0 +1,69 @@
+{
+  "schema": "iqmharness.report.v1",
+  "passed": true,
+  "bytes": 2146844,
+  "vertices": 30300,
+  "triangles": 48205,
+  "frames": 389,
+  "joints": 64,
+  "poses_checked": 389,
+  "dimensions": [
+    17.8946,
+    43.0278,
+    63.1667
+  ],
+  "meshes": [
+    {
+      "name": "body",
+      "vertices": 17777,
+      "triangles": 30369,
+      "skins": [
+        "progs/bv_athlete",
+        "progs/bv_athlete",
+        "progs/bv_athlete",
+        "progs/bv_athlete"
+      ]
+    },
+    {
+      "name": "kit",
+      "vertices": 12523,
+      "triangles": 17836,
+      "skins": [
+        "progs/bv_kit_home1",
+        "progs/bv_kit_home2",
+        "progs/bv_kit_away1",
+        "progs/bv_kit_away2"
+      ]
+    }
+  ],
+  "textures": {
+    "progs/bv_athlete": {
+      "width": 2048,
+      "height": 2048,
+      "sha256": "b5fde3d57216c07997ba5320bc6bac9dcc60f307368d44aff2b56221fc6d644c"
+    },
+    "progs/bv_kit_home1": {
+      "width": 1024,
+      "height": 1024,
+      "sha256": "57859d6b064e37a91e57d5930721c42f1006435f462f3ac9887cfeea18330fbf"
+    },
+    "progs/bv_kit_home2": {
+      "width": 1024,
+      "height": 1024,
+      "sha256": "a08168247981c5a559631bd542ace1a7729f4bf0ef22b29e2903c2cb5e458553"
+    },
+    "progs/bv_kit_away1": {
+      "width": 1024,
+      "height": 1024,
+      "sha256": "c32801a496ac6a422c047c054108a86afc15fd9eb8ea00adcc4dbd2295f9ce32"
+    },
+    "progs/bv_kit_away2": {
+      "width": 1024,
+      "height": 1024,
+      "sha256": "d8ea2d0db95246cf77bc57fb7e0e10eda162b3e42d7c56f2ef732f2350418786"
+    }
+  },
+  "issues": [],
+  "model": "bv_athlete.iqm",
+  "sha256": "21793170a803a797465a8368604340654ccc17298c9aac82771fc266c409f567"
+}

@@ -16,16 +16,59 @@ void() func_illusionary =
     setorigin(self, self.origin);
 };
 
+/* Simple solids that cast the scenery's baked shadows; never drawn. */
+void() bv_shade =
+{
+    remove(self);
+};
+
+/* The breeze loop: palms, flag, surf and boats share one slow clock. */
+void() BV_SceneryThink =
+{
+    self.frame = self.frame + 1;
+    if (self.frame >= 80) self.frame = 0;
+    self.nextthink = time + 0.1;
+};
+
+void(string name) BV_SpawnScenery =
+{
+    local entity scenery;
+    scenery = spawn();
+    scenery.classname = "beach_scenery";
+    scenery.movetype = MOVETYPE_NONE;
+    scenery.solid = SOLID_NOT;
+    scenery.effects = BV_EF_NOSHADOW;
+    setmodel(scenery, name);
+    setorigin(scenery, '0 0 0');
+    scenery.think = BV_SceneryThink;
+    scenery.nextthink = time + 0.1;
+};
+
+.float bv_cry;
+/* A gull calls now and then from somewhere over the water. Its own counter
+ * picks each time and place, so it never disturbs the game's random numbers.
+ */
+void() BV_GullThink =
+{
+    self.bv_cry = self.bv_cry + 0.618;
+    self.bv_cry = self.bv_cry - floor(self.bv_cry);
+    setorigin(self, '0 700 220' + '1 0 0' * (self.bv_cry * 1800 - 900));
+    sound(self, 0, "beach/gull.wav", 0.25 + self.bv_cry * 0.2, 0.4);
+    self.nextthink = time + 9 + self.bv_cry * 16;
+};
+
 void() worldspawn =
 {
     local float style;
+    local entity gull;
     style = 0;
-    precache_model("progs/bv_ball.md3");
-    precache_model("progs/bv_net.md3");
+    precache_model("progs/bv_ball.iqm");
+    precache_model("progs/bv_net.iqm");
+    precache_model("progs/bv_plants.iqm");
+    precache_model("progs/bv_props.iqm");
     precache_model("progs/bv_marker.mdl");
-    precache_model("progs/bv_athlete.md3");
-    precache_model("progs/bv_athlete_away.md3");
-    precache_model("progs/bv_hands.md3");
+    precache_model("progs/bv_athlete.iqm");
+    precache_model("progs/bv_hands.iqm");
     precache_model("progs/bv_shadow.mdl");
     precache_sound("beach/pass.wav");
     precache_sound("beach/set.wav");
@@ -38,6 +81,8 @@ void() worldspawn =
     precache_sound("beach/net.wav");
     precache_sound("beach/target.wav");
     precache_sound("beach/ocean.wav");
+    precache_sound("beach/whistle.wav");
+    precache_sound("beach/gull.wav");
     while (style < 64)
     {
         lightstyle(style, "m");
@@ -92,7 +137,9 @@ void() worldspawn =
     bv_ball.classname = "volleyball";
     bv_ball.movetype = MOVETYPE_NONE;
     bv_ball.solid = SOLID_NOT;
-    setmodel(bv_ball, "progs/bv_ball.md3");
+    // The disc below the ball marks where it hangs; a second shadow would lie.
+    bv_ball.effects = BV_EF_NOSHADOW;
+    setmodel(bv_ball, "progs/bv_ball.iqm");
     setsize(bv_ball, '-3.4 -3.4 -3.4', '3.4 3.4 3.4');
     setorigin(bv_ball, '-260 0 48');
     bv_ball_state = BV_IDLE;
@@ -101,6 +148,8 @@ void() worldspawn =
     bv_feeder = world;
     bv_tests_ran = FALSE;
     BV_SpawnNet();
+    BV_SpawnScenery("progs/bv_plants.iqm");
+    BV_SpawnScenery("progs/bv_props.iqm");
     bv_accumulator = 0;
     bv_live_time = 0;
     bv_shadow = spawn();
@@ -109,7 +158,11 @@ void() worldspawn =
     bv_shadow.effects = BV_EF_NOSHADOW;
     setmodel(bv_shadow, "progs/bv_shadow.mdl");
     bv_shadow.modelindex = 0;
-    ambientsound('0 480 32', "beach/ocean.wav", 0.18, 0);
+    ambientsound('0 480 32', "beach/ocean.wav", 0.22, 0);
+    gull = spawn();
+    gull.classname = "gull";
+    gull.think = BV_GullThink;
+    gull.nextthink = time + 5;
 };
 
 void() StartFrame =

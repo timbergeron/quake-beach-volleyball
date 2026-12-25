@@ -250,7 +250,7 @@ void(entity player, vector contact) BV_BotBuildShot =
     else BV_BotTargetShot(player, contact, player.bv_shot_target, kind);
 };
 
-entity(vector position, float side) BV_SpawnBot =
+entity(vector position, float side, float shirt) BV_SpawnBot =
 {
     local entity actor;
     actor = spawn();
@@ -276,8 +276,9 @@ entity(vector position, float side) BV_SpawnBot =
     }
     actor.angles_y = actor.v_angle_y;
     BV_ResetAnimation(actor);
-    setmodel(actor, "progs/bv_athlete.md3");
-    if (side > 0) setmodel(actor, "progs/bv_athlete_away.md3");
+    setmodel(actor, "progs/bv_athlete.iqm");
+    // Kits share one mesh: 0 and 1 are the home shirts, 2 and 3 the away pair.
+    actor.skin = shirt;
     setsize(actor, '-14 -14 -24', '14 14 32');
     setorigin(actor, position);
     return actor;

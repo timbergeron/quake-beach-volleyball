@@ -76,9 +76,9 @@ def package_game():
                        for path in sorted((HERE / "docs/screenshots").glob("*"))
                        if path.suffix in (".png", ".json"))
     documents += tuple(path.relative_to(HERE).as_posix()
-                       for directory in ("docs/player-quality", "docs/model-quality", "docs/model-review")
+                       for directory in ("docs/model-quality",)
                        for path in sorted((HERE / directory).rglob("*"))
-                       if path.suffix in (".png", ".json", ".html"))
+                       if path.suffix == ".json")
     for name in documents:
         (GAME / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / name, GAME / name)
@@ -88,10 +88,10 @@ def package_game():
     members.extend(GAME / name for name in documents)
     obsolete = {"progs/bv_ball.mdl", "textures/beach/bv_tape.tga",
                 "textures/beach/bv_target.tga",
-                "progs/bv_athlete.mdl", "progs/bv_hands.mdl",
+                "progs/bv_athlete.mdl", "progs/bv_hands.mdl", "progs/bv_athlete_away.tga", "progs/bv_kit.tga",
                 "textures/beach/bv_pole.tga", "textures/beach/{bv_net.tga"}
     for directory in ("maps", "progs", "sound", "textures", "gfx"):
-        members.extend(p for p in (GAME / directory).rglob("*") if p.suffix in (".bsp", ".lit", ".mdl", ".md3", ".wav", ".tga")
+        members.extend(p for p in (GAME / directory).rglob("*") if p.suffix in (".bsp", ".lit", ".mdl", ".iqm", ".wav", ".tga")
                        and p.relative_to(GAME).as_posix() not in obsolete)
     members.append(GAME / "progs/bv_athlete.animations.json")
     members.append(GAME / "progs/bv_hands.animations.json")

@@ -1,19 +1,20 @@
 # Anatomical first-person volleyball hands
 
-The 21,766-triangle view model uses continuous hands with knuckles, nail beds, thumb webbing,
-palm contours and a separate 512×2048 skin atlas. Three joints per finger and
-opposed thumbs allow a setting cradle without mitten-shaped palms or separate
-cylinders. Arms continue behind the camera to keep their cropped ends hidden.
+The 28,121-triangle view model has continuous hands with knuckles, nail beds,
+thumb webbing, palm contours and its own 512×2048 skin atlas. Three joints per
+finger and opposed thumbs allow a setting cradle without mitten-shaped palms.
+The forearms continue behind the camera, so their ends stay hidden.
 
 The mesh, anatomy target, joint locations, weights and skin are trimmed CC0
 MakeHuman assets. The rig source records their pinned revision and hashes in
 `resources/hands/hand-rig.json`; licensing and credits are in `THIRD_PARTY.md`.
 All skinning, camera framing and volleyball animations are authored here.
-Dual quaternion skinning preserves finger and wrist volume during flexion.
+Helper joints in the knuckles and wrists keep their volume as they bend, and the
+forearm swings from the wrist without wringing it.
 Stroke extensions retract 15% toward the relaxed wrists to keep the visible
 arms compact. The relaxed pose and hand anatomy keep their original size;
 the hidden forearm continuation is 27 units long so its cut stays offscreen.
-QSS-M uses textured alias lighting; this asset does not require a PBR renderer.
+Soft contact shading between the fingers is baked into vertex colours.
 
 ![Deep-dish setting cradle in QSS-M](hands.png)
 
@@ -35,30 +36,20 @@ Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
 contacts and placement. The model contains 402 poses sampled at 24 Hz: the
 first 389 retain the body frame ranges; 13 additional poses supply wrist-away.
-Live play sends frames at Quake's 0.1-second alias interpolation cadence.
+Live play sends frames at Quake's 0.1-second blending pace.
 
 ## Build and review
 
 ```sh
-python3 hand_assets.py --output build/hand-candidate --reports build/hand-quality
-python3 hand_review.py --game build/hand-candidate --reports build/hand-quality
+python3 hand_assets.py --output build/hand-candidate
+python3 model_review.py --model bv_hands --game build/hand-candidate
 python3 -m unittest -v test_hand_assets
 ```
 
-Open `build/hand-review/hands.html` to play, scrub, and slow down the exact
-exported MD3. First person uses a 90° horizontal camera; Inspect lets you orbit.
-The model's SHA-256 is shown in the page. The normal `build.py` asset generation
-also invokes this hand generator and packages its texture and clip manifest.
-Export into a fresh staging directory, then copy only a successful candidate.
-The generator validates batches before assembling and checking all 402 frames.
-Exact repeated poses reuse their packed vertices; frame labels and timing remain
-unchanged. This keeps the exporter usable on machines with limited memory.
-
-The denser model uses a saved refinement plan derived from all 402 poses.
-Small compression zones retain larger faces, while the palm and finger
-silhouettes gain detail. A fixed crease layout splits only disagreeing normals.
-Run `python3 hand_assets.py --plan-creases` after changing detail or motion;
-normal builds consume the committed plans. See [the density notes](model-detail.md).
+Open `build/model-review/bv_hands.html` to play, scrub, slow down and orbit the
+exact exported model. Its SHA-256 is shown in the page. The normal `build.py` run
+also generates the hands with their texture and clip manifest. Export checks all
+402 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 
@@ -74,14 +65,14 @@ serve timing in the actual QC VM.
 
 ## Source extraction
 
-Normal builds need only Python's standard library and `../md3harness`. To redo
+Normal builds need only Python and `iqmharness`. To redo
 the source extraction, install Pillow in a separate tooling environment, fetch
 the inputs listed by `prepare_hand_source.py`, and run that script. It crops the
 hand skin without rescaling, adds a forearm strip sampled from nearby skin,
 slices the forearm into a clean attachment ring, and welds millimetre-scale
-nail bevels that cannot survive MD3's 1/64-unit position grid. Skin weights and UVs remain reproducible from
+nail bevels that would leave sliver triangles. Skin weights and UVs remain reproducible from
 the pinned input files. Hand extraction keeps the full upstream files in the
-tooling directory; athletes use a separately prepared clothed body.
+tooling directory; athletes use a separately prepared body.
 
 At the pinned MakeHuman revision, the source paths are
 `makehuman/data/3dobjs/base.obj`, `makehuman/data/rigs/default.mhskel`,

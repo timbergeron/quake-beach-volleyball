@@ -6,7 +6,7 @@ void(entity player) BV_RunNetTests =
     local vector landing;
     saved_time = time;
     BV_TestReset(player);
-    BV_Assert("net-md3-spawned-without-solid-mesh", bv_net != world &&
+    BV_Assert("net-model-spawned-without-solid-mesh", bv_net != world &&
         bv_net.modelindex > 0 && bv_net.solid == SOLID_NOT);
     BV_Assert("net-wings-extend-past-court", BV_NetSweep('-40 135 60', '40 135 60'));
     BV_Assert("lower-band-catches-overlapping-ball", BV_NetSweep('-40 0 43', '40 0 43'));
@@ -132,7 +132,7 @@ void() BV_NetVisualInput =
     bv_holder = world;
     bv_ball_state = BV_LIVE;
     bv_last_player = self;
-    setmodel(bv_ball, "progs/bv_ball.md3");
+    setmodel(bv_ball, "progs/bv_ball.iqm");
     setorigin(bv_ball, '-15 0 60');
     if (view == 6) setorigin(bv_ball, '-15 128.16 95');
     bv_ball.velocity = '600 0 0';

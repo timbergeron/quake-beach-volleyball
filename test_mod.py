@@ -11,10 +11,37 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from run import HERE, stage_runtime
+
+
+def stage_asset(source, destination):
+    # Immutable assets may be large. Each test still has independent configs.
+    if Path(source).suffix in (".dat", ".md3", ".iqm", ".mdl", ".wav", ".bsp", ".lit", ".png", ".tga", ".json"):
+        os.link(source, destination)
+        return destination
+    return shutil.copy2(source, destination)
+
+
+# A killed fixture counts as a crash, after which macOS asks whether to reopen
+# windows and blocks every later run. This argument skips that prompt.
+UNATTENDED = ["-ApplePersistenceIgnoreState", "YES"] if sys.platform == "darwin" else []
+
+
+def render_environment():
+    """Keep rendered fixtures out of the way on each platform."""
+    env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
+    if sys.platform == "darwin":
+        # macOS has no offscreen OpenGL driver. Use a normal window, without
+        # taking keyboard focus from whatever else is running.
+        env.update(SDL_MAC_BACKGROUND_APP="1", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0")
+    else:
+        env.update(SDL_VIDEO_DRIVER="offscreen", LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="2")
+    return env
 
 
 def run_case(binary, basedir, game, workspace, visual, play=False, profile="default", artifacts=None, timeout=120):
@@ -24,7 +51,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
     width, height = (640, 480) if profile == "compact" else (960, 540)
     runtime = workspace / name
     runtime.mkdir()
-    shutil.copytree(game, runtime / "beachvolley")
+    shutil.copytree(game, runtime / "beachvolley", copy_function=stage_asset)
     match = profile in ("match", "match-set", "match-topspin")
     bot = profile in ("bot-dive", "bot-dive-fast")
     block = profile in ("block", "block-roll", "block-bot", "block-fast")
@@ -49,7 +76,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         "bv_netview": netview,
         "bv_handview": 0,
     }
-    command = [str(binary), "-basedir", str(runtime), "-game", "beachvolley",
+    command = [str(binary), *UNATTENDED, "-basedir", str(runtime), "-game", "beachvolley",
                "-nohome", "-nolan", "-noudp", "-nosound", "+exec", "fixture.cfg"]
     if visual or play or match or bot or receive or block:
         command[1:1] = ["-window", "-width", str(width), "-height", str(height), "-nojoy", "-nomouse",
@@ -69,8 +96,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         command.insert(1, "-dedicated")
     (runtime / "beachvolley/fixture.cfg").write_text(
         "".join(f"set {key} {value}\n" for key, value in settings.items()) + "map beach\n")
-    env = {**os.environ, "SDL_VIDEO_DRIVER": "offscreen", "SDL_AUDIO_DRIVER": "dummy",
-           "LIBGL_ALWAYS_SOFTWARE": "1", "LP_NUM_THREADS": "2"}
+    env = render_environment()
     artifacts = Path(artifacts) if artifacts is not None else HERE / "artifacts"
     artifacts.mkdir(exist_ok=True)
     try:
@@ -213,6 +239,8 @@ def main():
                         help="directory for logs, captures and the provenance summary")
     parser.add_argument("--timeout", type=int, default=120,
                         help="Wall-clock seconds per rendered case; simulation timing stays fixed")
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="cases to run at once; simulation timing stays fixed")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--skip-visual", action="store_true")
     selection.add_argument("--case", action="append", choices=("gameplay", "visual", "play", "opposite",
@@ -224,6 +252,8 @@ def main():
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
+    if args.jobs <= 0:
+        parser.error("--jobs must be positive")
     binary = args.bin.expanduser().resolve()
     basedir = args.basedir.expanduser().resolve()
     game = HERE / "dist/beachvolley"
@@ -236,11 +266,8 @@ def main():
                "progs_sha256": hashlib.sha256((game / "progs.dat").read_bytes()).hexdigest(),
                "csprogs_sha256": hashlib.sha256((game / "csprogs.dat").read_bytes()).hexdigest(),
                "map_sha256": hashlib.sha256((game / "maps/beach.bsp").read_bytes()).hexdigest(),
-               "net_sha256": hashlib.sha256((game / "progs/bv_net.md3").read_bytes()).hexdigest(),
-               "net_skin_sha256": hashlib.sha256((game / "progs/bv_net.tga").read_bytes()).hexdigest(),
-               "athlete_sha256": hashlib.sha256((game / "progs/bv_athlete.md3").read_bytes()).hexdigest(),
-               "athlete_away_sha256": hashlib.sha256((game / "progs/bv_athlete_away.md3").read_bytes()).hexdigest(),
-               "hands_sha256": hashlib.sha256((game / "progs/bv_hands.md3").read_bytes()).hexdigest(),
+               "models_sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                                 for path in sorted((game / "progs").glob("bv_*.iqm"))},
                "complete": False, "results": []}
     artifacts = args.artifacts.expanduser().resolve()
     artifacts.mkdir(exist_ok=True)
@@ -270,14 +297,28 @@ def main():
         selected = args.case or (["gameplay"] if args.skip_visual else [case[0] for case in cases])
         summary["selected_cases"] = selected
         save_summary()
-        for name, visual, play, profile in cases:
-            if name not in selected:
-                continue
+        def execute(case):
+            name, visual, play, profile = case
             result = run_case(binary, basedir, game, workspace, visual, play, profile, artifacts, args.timeout)
-            summary["results"].append(result)
-            save_summary()
-            print(f"{result['name']}: PASS ({len(result['passes'])} gameplay assertions)", flush=True)
             shutil.rmtree(workspace / result["name"])
+            return result
+
+        failures = []
+        with ThreadPoolExecutor(args.jobs) as pool:
+            pending = [(case[0], pool.submit(execute, case)) for case in cases if case[0] in selected]
+            for name, future in pending:
+                try:
+                    result = future.result()
+                except RuntimeError as failure:
+                    # Report every failing case, rather than hiding later ones.
+                    failures.append(str(failure))
+                    print(f"{name}: FAIL", flush=True)
+                    continue
+                summary["results"].append(result)
+                save_summary()
+                print(f"{result['name']}: PASS ({len(result['passes'])} gameplay assertions)", flush=True)
+        if failures:
+            raise SystemExit("\n\n".join(failures))
     summary["complete"] = True
     save_summary()
 

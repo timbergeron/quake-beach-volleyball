@@ -274,7 +274,7 @@ void() BV_VisualCapture =
     {
         bv_hud_ready = TRUE;
         dprint("BEACH HUD READY\n");
-        if (cvar("bv_visualtest") || cvar("bv_playtest") || cvar("bv_receivetest") || cvar("bv_handview"))
+        if (cvar("bv_visualtest") || cvar("bv_playtest") || cvar("bv_receivetest") || cvar("bv_handview") || cvar("bv_modelview"))
             localcmd("con_notifytime 0\ncon_notifylines 0\nscr_fade 0\nscr_conspeed 100000\n");
     }
     if (cvar("bv_visualtest") && time > 2 && !bv_capture_done)
@@ -569,7 +569,7 @@ void(vector virtual_size, float showscores) CSQC_DrawHud =
     local vector color;
     BV_MenuTestFrame();
     if (BV_MenuDraw(virtual_size)) return;
-    if ((cvar("bv_netview") > 0 && cvar("bv_netview") != 6) || cvar("bv_handview"))
+    if ((cvar("bv_netview") > 0 && cvar("bv_netview") != 6) || cvar("bv_handview") || cvar("bv_modelview"))
     {
         BV_VisualCapture();
         return;

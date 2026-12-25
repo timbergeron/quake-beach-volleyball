@@ -373,8 +373,17 @@ void(float x, float y, float width, float height, string title, string detail, f
     i = BV_MenuWidget(x, y, width, height, BV_MENU_SETTING, setting);
     if (i == bv_menu_focus)
         BV_RoundBox(x, y, width, height, 7, '0.24 0.4 0.43', bv_menu_alpha * 0.18);
-    BV_MenuText(x + 4, y + height * 0.5 - 17, title, 15, BV_UI_TEXT, width * 0.60 - 12);
-    BV_MenuText(x + 4, y + height * 0.5 + 6, detail, 11, BV_UI_MUTED, width * 0.60 - 12);
+    if (height < 44)
+    {
+        // A short row has no space for a second line.
+        BV_MenuText(x + 4, y + height * 0.5 - 8, title, 15, BV_UI_TEXT, 150);
+        BV_MenuText(x + 160, y + height * 0.5 - 6, detail, 12, BV_UI_MUTED, width * 0.60 - 12);
+    }
+    else
+    {
+        BV_MenuText(x + 4, y + height * 0.5 - 17, title, 15, BV_UI_TEXT, width * 0.60 - 12);
+        BV_MenuText(x + 4, y + height * 0.5 + 6, detail, 11, BV_UI_MUTED, width * 0.60 - 12);
+    }
     BV_Box(x + 4, y + height - 1, width - 8, 0.6, '0.55 0.65 0.69', bv_menu_alpha * 0.15);
     value = BV_MenuSettingValue(setting);
     if (BV_MenuSettingToggle(setting))
@@ -631,6 +640,8 @@ float(vector viewport) BV_MenuDraw =
     inner = width - pad * 2; column = (inner - gap) * 0.5;
     x = (viewport_x - width) * 0.5; y = (viewport_y - height) * 0.5;
     bv_menu_alpha = BV_Clamp((gettime() - bv_menu_started) * 10, 0, 1);
+    // Fixture captures run faster than real time and would catch the fade.
+    if (cvar("bv_menutest")) bv_menu_alpha = 1;
     bv_menu_count = 0;
     BV_Box(0, 0, viewport_x, viewport_y, '0.012 0.025 0.035', 0.18 * bv_menu_alpha);
     if (bv_menu_page >= 4)
@@ -1004,5 +1015,5 @@ void() BV_MenuInit =
     if (autocvar_bv_menu_auto && !cvar("bv_selftest") && !cvar("bv_visualtest") &&
         !cvar("bv_playtest") && !cvar("bv_matchtest") && !cvar("bv_bottest") &&
         !cvar("bv_receivetest") && !cvar("bv_blocktest") &&
-        !cvar("bv_netview") && !cvar("bv_handview")) bv_menu_welcome = TRUE;
+        !cvar("bv_netview") && !cvar("bv_handview") && !cvar("bv_modelview")) bv_menu_welcome = TRUE;
 };

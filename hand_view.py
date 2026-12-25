@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Capture exact first-person hand poses in QSS-M's actual alias renderer."""
+"""Capture exact first-person hand poses in QSS-M's actual renderer."""
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -15,6 +14,7 @@ import zlib
 
 from player_assets import HERE, CLIPS, FRAME_COUNT
 from run import stage_runtime
+from test_mod import UNATTENDED, render_environment
 
 
 def png_from_tga(path):
@@ -49,7 +49,7 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("cut-inward", clips["cut"].start+3),
             ("cut-away", FRAME_COUNT+3)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-        model_sha256=hashlib.sha256((game/"progs/bv_hands.md3").read_bytes()).hexdigest(),
+        model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
         skin_sha256=hashlib.sha256((game/"progs/bv_hands.tga").read_bytes()).hexdigest(), captures=[])
     metadata = output/"review.json"
     if selected and metadata.is_file():
@@ -69,12 +69,10 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
                 "set host_timescale 0\nset host_framerate 0.05\nset host_maxfps 100\n"
                 "set bv_help 0\nset con_notifytime 0\nset con_notifylines 0\nset scr_fade 0\n"
                 "set scr_conspeed 100000\nmap beach\n")
-            command = [str(binary), "-window", "-width", "1280", "-height", "720", "-nojoy", "-nomouse",
+            command = [str(binary), *UNATTENDED, "-window", "-width", "1280", "-height", "720", "-nojoy", "-nomouse",
                 "-fsaa", "4", "-basedir", str(runtime), "-game", "beachvolley", "-nohome", "-nolan", "-noudp",
                 "-nosound", "+exec", "fixture.cfg"]
-            env = {**os.environ, "SDL_VIDEO_DRIVER": "offscreen", "SDL_AUDIO_DRIVER": "dummy",
-                   "LIBGL_ALWAYS_SOFTWARE": "1", "LP_NUM_THREADS": "2"}
-            result = subprocess.run(command, cwd=runtime, env=env, stdout=subprocess.PIPE,
+            result = subprocess.run(command, cwd=runtime, env=render_environment(), stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
             (output/f"{name}.log").write_text(result.stdout)
             found = re.search(r"BEACH HAND VIEW frame=(\d+)", result.stdout)
@@ -87,7 +85,7 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             review["captures"].append(dict(name=name, frame=frame, image=png.name,
                 sha256=hashlib.sha256(png.read_bytes()).hexdigest()))
             metadata.write_text(json.dumps(review, indent=2)+"\n")
-            print(f"{name}: PASS (first-person MD3 frame {frame})", flush=True)
+            print(f"{name}: PASS (first-person frame {frame})", flush=True)
             shutil.rmtree(runtime)
     return review
 

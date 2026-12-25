@@ -5,9 +5,18 @@
 
 import argparse
 import math
-import struct
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from kit_texture import STROKES, smoothstep, stroke_distance
+from player_assets import iqm_harness
+
+iqm_harness()
+from iqmharness.format import Frame, Joint, Mesh, Model
+from iqmharness.materials import write_tga
+from iqmharness.math3 import IDENTITY, REST
+from iqmharness.quality import export
+from iqmharness.skin import add_cull_bounds, merge
 
 
 METRE = 32
@@ -24,15 +33,15 @@ ANTENNA_RADIUS = 0.005 * METRE
 ANTENNA_TOP = TOP + 0.8 * METRE
 BAND = 0.1 * METRE
 SIDE_BAND = 0.05 * METRE
-CORD_RADIUS = 0.002 * METRE
+CORD_RADIUS = 0.0027 * METRE
 CELL = 0.1 * METRE
 TEXTURE_SIZE = 1024
 SHADER = "progs/bv_net"
 # Six decay poses for each of three impact locations, from either side.
 PULSE = (0.7, 1.0, 0.25, -0.28, 0.12, 0.0)
 FRAME_COUNT = 1 + 3 * 2 * len(PULSE)
-SURFACE_VERTEX_LIMIT = 65535  # QSS-M's unsigned-short surface indices.
-CORD_SIDES = 16  # Largest radial detail with edges comfortably above the MD3 grid.
+FLEX = 2.4  # Peak travel of the cloth at an impact, in units.
+CORD_SIDES = 8
 REGIONS = {"canvas": (0, 0, 512, 512), "cord": (512, 0, 1024, 256),
            "metal": (512, 256, 1024, 512), "padding": (0, 512, 512, 1024),
            "red": (512, 512, 1024, 768), "white": (512, 768, 1024, 1024)}
@@ -96,12 +105,10 @@ class Assembly:
 
     def append(self, name, vertices, normals, coords, triangles, moving=False):
         surface = self.parts.get(name)
-        if surface is None or len(surface.vertices) + len(vertices) > SURFACE_VERTEX_LIMIT:
+        if surface is None:
             surface = Surface(f"{name}_{sum(s.name.startswith(name + '_') for s in self.surfaces)}")
             self.surfaces.append(surface)
             self.parts[name] = surface
-        if len(vertices) > SURFACE_VERTEX_LIMIT:
-            raise ValueError("primitive exceeds MD3 surface limits")
         offset = len(surface.vertices)
         surface.vertices.extend(vertices)
         surface.normals.extend(normals)
@@ -209,11 +216,12 @@ def padded_post(mesh, y):
         angle = i * math.pi / 24
         profile.append((POST_HEIGHT - POST_RADIUS + POST_RADIUS * math.sin(angle),
                         POST_RADIUS * math.cos(angle), math.sin(angle), math.cos(angle)))
-    sides = 96
+    sides = 48
     vertices, normals, coords, triangles = [], [], [], []
     for z, radius, nz, nr in profile:
         for j in range(sides + 1):
-            angle = math.tau * j / sides
+            # A quarter turn puts the pad's lettering toward both courts.
+            angle = math.tau * (j / sides - 0.25)
             vertices.append((radius * math.cos(angle), y + radius * math.sin(angle), z))
             normals.append((nr * math.cos(angle), nr * math.sin(angle), nz))
             coords.append(uv("padding", j / sides, z / POST_HEIGHT))
@@ -231,7 +239,7 @@ def padded_post(mesh, y):
     mesh.append("padded_posts", vertices, normals, coords, triangles)
     # Canvas retaining collars sit flush against the pad.
     for z in (BAND, BOTTOM + BAND / 2, TOP - BAND / 2):
-        mesh.torus("pad_collars", (0, y, z), (0, 0, 1), POST_RADIUS + 0.015, 0.06, "canvas", rings=64)
+        mesh.torus("pad_collars", (0, y, z), (0, 0, 1), POST_RADIUS + 0.015, 0.06, "canvas", rings=48)
 
 
 def net_mesh():
@@ -281,72 +289,60 @@ def net_mesh():
     return mesh
 
 
-def deformation(vertex, normal, frame, moving):
-    if not frame or not moving:
-        return vertex, normal
-    group, phase = divmod(frame - 1, len(PULSE))
-    region, direction = divmod(group, 2)
-    centre = (-90, 0, 90)[region]
+def sway(vertex, moving):
+    """How strongly each impact region moves a vertex, from 0 to 1."""
+    if not moving:
+        return 0, 0, 0
     y, z = vertex[1], vertex[2]
-    vertical = math.pi * max(0, min(1, (z - BOTTOM) / (TOP - BOTTOM)))
-    envelope = math.exp(-((y - centre) / 62) ** 2)
-    strength = PULSE[phase] * (1 if direction == 0 else -1)
-    displacement = strength * envelope * math.sin(vertical)
-    dy = displacement * (-2 * (y - centre) / (62 * 62))
-    dz = strength * envelope * math.cos(vertical) * math.pi / (TOP - BOTTOM)
-    return (vertex[0] + displacement, y, z), unit((normal[0], normal[1] - dy * normal[0],
-                                                normal[2] - dz * normal[0]))
+    vertical = math.sin(math.pi * max(0, min(1, (z - BOTTOM) / (TOP - BOTTOM))))
+    return tuple(math.exp(-((y - centre) / 62) ** 2) * vertical for centre in (-90, 0, 90))
 
 
-def encode_normal(normal):
-    polar = math.acos(max(-1, min(1, normal[2])))
-    azimuth = math.atan2(normal[1], normal[0]) % math.tau
-    return round(polar * 255 / math.tau) & 255, round(azimuth * 255 / math.tau) & 255
+def net_model():
+    """One joint per impact region slides along X; skin weights shape the bulge."""
+    joints = [Joint("frame")] + [Joint(f"impact_{name}", 0) for name in ("right", "middle", "left")]
+    parts = []
+    for part in net_mesh().surfaces:
+        weights = []
+        for vertex, moving in zip(part.vertices, part.moving):
+            # Halved weights and doubled travel keep overlapping regions below 1.
+            regions = [w / 2 for w in sway(vertex, moving)]
+            entry = {0: 1 - sum(regions), **{i + 1: w for i, w in enumerate(regions)}}
+            weights.append({joint: w for joint, w in entry.items() if w > 0.002})
+        parts.append(Mesh(part.name, [SHADER], part.vertices, part.normals, part.coords, weights, part.triangles))
+    frames = []
+    for frame in range(FRAME_COUNT):
+        travel = [0, 0, 0]
+        if frame:
+            group, phase = divmod(frame - 1, len(PULSE))
+            region, direction = divmod(group, 2)
+            travel[region] = 2 * FLEX * PULSE[phase] * (1 if direction == 0 else -1)
+        frames.append(Frame(f"net{frame}", [REST] + [(IDENTITY, (x, 0, 0)) for x in travel]))
+    return add_cull_bounds(Model(joints, [merge("net", [SHADER], parts)], frames, 12.5))
 
 
-def write_net_md3(path, mesh):
-    bounds = [[([math.inf] * 3), ([-math.inf] * 3), 0] for _ in range(FRAME_COUNT)]
-    surfaces = []
-    for part in mesh.surfaces:
-        poses = bytearray()
-        for frame in range(FRAME_COUNT):
-            for vertex, normal, moving in zip(part.vertices, part.normals, part.moving):
-                vertex, normal = deformation(vertex, normal, frame, moving)
-                encoded = tuple(round(c * 64) for c in vertex)
-                if any(not -32768 <= c <= 32767 for c in encoded):
-                    raise ValueError("net exceeds MD3 coordinate limits")
-                quantized = tuple(c / 64 for c in encoded)
-                for axis in range(3):
-                    bounds[frame][0][axis] = min(bounds[frame][0][axis], quantized[axis])
-                    bounds[frame][1][axis] = max(bounds[frame][1][axis], quantized[axis])
-                bounds[frame][2] = max(bounds[frame][2], math.sqrt(dot(quantized, quantized)))
-                poses.extend(struct.pack("<3h2B", *encoded, *encode_normal(normal)))
-        # Tiny eyelet faces can collapse at MD3's 1/64-unit quantization.
-        encoded = [tuple(round(c * 64) for c in v) for v in part.vertices]
-        faces = [face for face in part.triangles if dot(cross(sub(encoded[face[1]], encoded[face[0]]),
-                    sub(encoded[face[2]], encoded[face[0]])), cross(sub(encoded[face[1]], encoded[face[0]]),
-                    sub(encoded[face[2]], encoded[face[0]]))) > 0]
-        if len(faces) > 2147483647//3:
-            raise ValueError("net exceeds MD3 triangle limits")
-        tri_at = 108
-        shader_at = tri_at + len(faces) * 12
-        uv_at = shader_at + 68
-        vertex_at = uv_at + len(part.vertices) * 8
-        end = vertex_at + len(poses)
-        surface = bytearray(struct.pack("<4s64s10i", b"IDP3", part.name.encode(), 0,
-            FRAME_COUNT, 1, len(part.vertices), len(faces), tri_at, shader_at, uv_at, vertex_at, end))
-        surface.extend(b"".join(struct.pack("<3i", *face) for face in faces))
-        surface.extend(struct.pack("<64si", SHADER.encode(), 0))
-        surface.extend(b"".join(struct.pack("<2f", *coords) for coords in part.coords))
-        surface.extend(poses)
-        surfaces.append(surface)
-    surface_at = 108 + FRAME_COUNT * 56
-    header = struct.pack("<4si64s9i", b"IDP3", 15, path.name.encode(), 0, FRAME_COUNT, 0,
-                         len(surfaces), 0, 108, surface_at, surface_at,
-                         surface_at + sum(len(surface) for surface in surfaces))
-    frames = b"".join(struct.pack("<10f16s", *low, *high, 0, 0, 0, radius,
-                                f"net{frame}".encode()) for frame, (low, high, radius) in enumerate(bounds))
-    path.write_bytes(header + frames + b"".join(surfaces))
+def pad_colour(x, y, weave):
+    """Blue vinyl with yellow bands and BEACH reading up both court faces."""
+    colour = (22 + weave, 72 + weave, 138 + weave)
+    if 58 <= y < 92 or 420 <= y < 454:
+        return 244 + weave, 196 + weave, 40 + weave
+    if 54 <= y < 96 or 416 <= y < 458:
+        return 236 + weave, 238 + weave, 236 + weave
+    # The pad is far taller than it is round, so letters stretch across x.
+    around = (x / 512 * 2) % 1 * 22
+    up = (y - 112) / 512 * 81.6  # Atlas rows climb the post.
+    height, along = 6.5, up - 4
+    if 0 <= along < 32:
+        left = 0
+        for character in "BEACH":
+            width, lines = STROKES[character]
+            if left <= along / height < left + width:
+                across = 0.5 - (around - 11) / height
+                near = stroke_distance(along / height - left, across, lines)
+                ink = 1 - smoothstep(0.09, 0.13, near)
+                return tuple(a + (b - a) * ink for a, b in zip(colour, (238, 241, 240)))
+            left += width
+    return colour
 
 
 def net_skin():
@@ -357,11 +353,11 @@ def net_skin():
             grain = ((x * 73 + y * 37 + (x ^ y) * 19) % 11 - 5) * 0.35
             if x < 512 and y < 512:
                 weave = (2 if x % 4 < 2 else -2) + (1 if y % 4 < 2 else -1)
-                colour = (31 + weave, 66 + weave, 94 + weave)
+                colour = (24 + weave, 84 + weave, 152 + weave)
                 if y in (226, 227, 284, 285) and x % 12 < 7:
-                    colour = (143, 161, 166)
+                    colour = (226, 232, 234)
                 elif y in (225, 230, 281, 286):
-                    colour = (20, 42, 60)
+                    colour = (16, 58, 108)
             elif x >= 512 and y < 256:
                 braid = 3 * math.sin((x + y * 1.7) * 0.24)
                 colour = (22 + braid, 30 + braid, 34 + braid)
@@ -370,13 +366,13 @@ def net_skin():
                 colour = (137 + satin, 150 + satin, 158 + satin)
             elif x < 512:
                 weave = (1 if x % 3 else -1) + (1 if y % 3 else -1)
-                colour = (25 + weave, 55 + weave, 78 + weave)
+                colour = pad_colour(x, y - 512, weave)
                 if x in (14, 15, 496, 497) and y % 10 < 6:
-                    colour = (101, 125, 139)
+                    colour = (150, 176, 196)
                 elif 475 <= x <= 479:
-                    colour = (14, 29, 42)
+                    colour = (12, 40, 76)
                 elif x in (480, 482) and y % 5 < 3:
-                    colour = (106, 118, 122)
+                    colour = (150, 176, 196)
             elif y < 768:
                 colour = (218, 41, 43)
             else:
@@ -386,20 +382,15 @@ def net_skin():
 
 
 def generate_net(directory):
-    from assets import write_tga
-
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    mesh = net_mesh()
-    write_net_md3(directory / "bv_net.md3", mesh)
-    write_tga(directory / "bv_net.tga", TEXTURE_SIZE, TEXTURE_SIZE, net_skin())
-    return mesh
+    write_tga(directory / "bv_net.tga", TEXTURE_SIZE, TEXTURE_SIZE, bytes(c for p in net_skin() for c in p))
+    return export(net_model(), directory / "bv_net.iqm", directory.parent, dict(frames=FRAME_COUNT), poses=None)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("dist/beachvolley/progs"))
     args = parser.parse_args()
-    model = generate_net(args.output)
-    print(f"Generated {args.output / 'bv_net.md3'} and bv_net.tga: {FRAME_COUNT} frames, "
-          f"{len(model.surfaces)} surfaces, {sum(len(s.vertices) for s in model.surfaces)} vertices")
+    report = generate_net(args.output)
+    print(f"Net: {report['frames']} poses, {report['vertices']} vertices, {report['bytes']/1e6:.1f} MB")

@@ -1,55 +1,60 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 timbergeron
-"""Regressions for folded joints, source/game frame agreement and scale."""
-from pathlib import Path
-import tempfile
+"""Regressions for folded joints, limb lengths, kits, frame agreement and scale."""
+import math
 import unittest
 
+import athlete_model as athlete
+import athlete_rig as rig
+import kit_texture as kit
 import player_assets as player
+from iqmharness.format import encode, loads
+from iqmharness.math3 import apply
+from iqmharness.quality import check
+from iqmharness.skin import CULL_JOINT
 
 
 class PlayerAssets(unittest.TestCase):
-    def test_rigid_skinning_matches_weighted_dual_quaternions(self):
-        import anatomical_body as anatomy
-        from hand_assets import quaternion, qmultiply, dual_skin
-        data = anatomy.rig()
-        poses = anatomy.transforms(player.BOW, data)[0]
-        actual = anatomy.raw_pose(player.BOW, data)[0]
-        duals = {}
-        for name, (rotation, translation) in poses.items():
-            real = quaternion(rotation)
-            duals[name] = (real, tuple(x*.5 for x in qmultiply((0,*translation),real)))
-        for i in range(0,len(data["vertices"]),83):
-            expected = dual_skin(data["vertices"][i],data["weights"][i],duals)
-            for a,b in zip(actual[i],expected):
-                self.assertAlmostEqual(a,b,places=10)
+    @classmethod
+    def setUpClass(cls):
+        cls.model = athlete.model()
 
-    def test_deep_folds_preserve_exported_winding_and_topology(self):
-        cli = player.harness()
-        from md3harness.materials import write_tga
-        states = [player.READY, player.SET, player.BOW, player.PIKE, player.PRONE]
-        # These in-between samples previously inverted an inner elbow/knee
-        # wall even though the key poses looked valid.
-        for frame in (117, 354):
-            clip = next(c for c in player.CLIPS if c.start <= frame < c.start+c.count)
-            states.append(clip.sample((frame-clip.start)/(clip.count-1)))
-        meshes = [player.athlete(s)[0] for s in states]
-        scene = dict(schema="md3harness.scene.v1", name="folds.md3", winding="ccw",
-            profile="qssm", frames=[f"fold{i}" for i in range(len(states))], surfaces=[])
-        for part in meshes[0].parts.values():
-            for mesh in meshes[1:]:
-                self.assertEqual(part.triangles, mesh.parts[part.name].triangles)
-                self.assertEqual(part.uv, mesh.parts[part.name].uv)
-            scene["surfaces"].append(dict(name=part.name, shader="progs/bv_athlete",
-                uv=part.uv, triangles=part.triangles,
-                poses=[dict(positions=m.parts[part.name].positions, normals=m.parts[part.name].normals)
-                       for m in meshes]))
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write_tga(root/"progs/bv_athlete.tga", 4, 4, [(255, 255, 255, 255)]*16)
-            report = cli.export_scene(scene, root/"progs/folds.md3", root, dict(triangle_budget=60000), strict=True)
-            self.assertTrue(report["passed"])
-            self.assertFalse(report["issues"])
+    def test_deep_folds_survive_encoding(self):
+        # In-between samples 117 and 354 once inverted an inner elbow and knee
+        # even though the key poses looked valid.
+        starts = {c.name: c.start for c in player.CLIPS}
+        chosen = sorted({0, 117, 354, *(starts[n] for n in ("set", "attack_load", "spike", "block_pike", "pancake", "dive")),
+                         *(starts[n]-1 for n in ("spike", "dive", "getup"))})
+        model, full = loads(encode(self.model)), self.model
+        self.assertEqual(len(model.frames), player.FRAME_COUNT)
+        self.assertEqual([f.name for f in model.frames], [f.name for f in full.frames])
+        model.frames, model.bounds = [model.frames[i] for i in chosen], [model.bounds[i] for i in chosen]
+        contract = dict(athlete.CONTRACT, frames=len(chosen))
+        report = check(model, contract=contract, poses=None)
+        self.assertEqual([i for i in report["issues"] if i["code"] != "texture.unchecked"], [])
+
+    def test_engine_limits_and_skin_slots(self):
+        self.assertLessEqual(len(self.model.joints), 64)
+        self.assertLessEqual(self.model.vertices, 65535)
+        for mesh in self.model.meshes:
+            self.assertEqual(len(mesh.skins), len(kit.SKINS), mesh.name)
+            self.assertLessEqual(max(map(len, mesh.weights)), 4)
+        clothing = [m.skins for m in self.model.meshes if m.skins[0].endswith(kit.SKINS[0])]
+        self.assertTrue(clothing)
+        for skins in clothing:
+            self.assertEqual([s.rsplit("/", 1)[-1] for s in skins], kit.SKINS)
+
+    def test_limbs_keep_their_length(self):
+        bind = rig.rig()["bind"]
+        for state in (player.READY, player.SET, player.BOW, player.PIKE, player.PRONE):
+            pose, _ = rig.solve(state)
+            for side in (".L", ".R"):
+                for a, b in (("upperarm", "lowerarm"), ("lowerarm", "hand"), ("upperleg", "lowerleg"), ("lowerleg", "foot")):
+                    a, b = a+side, b+side
+                    self.assertAlmostEqual(math.dist(apply(pose[a], bind[a]), apply(pose[a], bind[b])),
+                                           math.dist(bind[a], bind[b]), places=5)
+                    # The child starts exactly where its parent ends.
+                    self.assertLess(math.dist(apply(pose[a], bind[b]), apply(pose[b], bind[b])), .05, (a, b))
 
     def test_animation_frames_match_game_contract(self):
         self.assertEqual((player.HERE/"src/animation_frames.qc").read_text(), player.qc_constants())
@@ -58,13 +63,19 @@ class PlayerAssets(unittest.TestCase):
         self.assertGreater(dive.start, 255)
 
     def test_rest_proportions_and_origin(self):
-        mesh, _ = player.athlete(player.READY)
-        vertices = [v for p in mesh.parts.values() for v in p.positions]
-        sole = min(v[2] for v in vertices)
-        height = max(v[2] for v in vertices)-sole
-        self.assertAlmostEqual(sole, -24, delta=.2)
-        self.assertGreater(height/32, 1.92)
-        self.assertLess(height/32, 1.99)
+        from iqmharness.skin import deform, matrices
+        cull = [j.name for j in self.model.joints].index(CULL_JOINT)
+        visible = lambda positions: [p[2] for m, points in zip(self.model.meshes, positions)
+                                     for p, w in zip(points, m.weights) if cull not in w]
+        standing = visible([m.positions for m in self.model.meshes])
+        height = (max(standing)-min(standing))/32
+        self.assertGreater(height, 1.92)
+        self.assertLess(height, 1.99)
+        # The ready stance bends the knees, with both soles on the sand.
+        transforms = matrices(self.model, 0)
+        ready = visible([deform(m, transforms)[0] for m in self.model.meshes])
+        self.assertAlmostEqual(min(ready), -24, delta=.05)
+        self.assertGreater((max(ready)-min(ready))/32, height*.93)
 
 
 if __name__ == "__main__":

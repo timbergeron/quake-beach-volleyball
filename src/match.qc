@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
 var float autocvar_bv_match_points = 7;
-entity(vector position, float side) BV_SpawnBot;
+entity(vector position, float side, float shirt) BV_SpawnBot;
 void() BV_UpdateBots;
 
 float(entity actor) BV_Team =
@@ -106,14 +106,15 @@ void(entity player) BV_StartMatch =
     // New players start with manual contact in PutClientInServer.
     player.bv_mode = 0;
     player.bv_marker.modelindex = 0;
-    bv_partner = BV_SpawnBot('-78 58 24', -1);
-    bv_opponent1 = BV_SpawnBot('78 -58 24', 1);
-    bv_opponent2 = BV_SpawnBot('185 58 24', 1);
+    bv_partner = BV_SpawnBot('-78 58 24', -1, 1);
+    bv_opponent1 = BV_SpawnBot('78 -58 24', 1, 2);
+    bv_opponent2 = BV_SpawnBot('185 58 24', 1, 3);
     bv_serving_team = 1;
     BV_MatchServe();
     bprint("Beach doubles: first to ", ftos(bv_match_goal), ", win by two.\n");
 };
 
+entity bv_referee;
 void(float winner, string reason) BV_MatchPoint =
 {
     if (bv_match_phase >= BV_MATCH_POINT) return;
@@ -134,6 +135,13 @@ void(float winner, string reason) BV_MatchPoint =
     if (reason == "ANTENNA") bv_point_reason = BV_RESULT_ANTENNA;
     if (reason == "DOUBLE CONTACT") bv_point_reason = BV_POINT_DOUBLE;
     if (reason == "FOUR TOUCHES") bv_point_reason = BV_POINT_FOUR;
+    if (bv_referee == world)
+    {
+        bv_referee = spawn();
+        bv_referee.classname = "referee";
+        setorigin(bv_referee, '0 -212 90');
+    }
+    sound(bv_referee, 0, "beach/whistle.wav", 0.5, 0.5);
     bprint("Point: ", reason, " | YOU ", ftos(bv_home_score), " - ",
         ftos(bv_away_score), " BOTS\n");
     if ((bv_home_score >= bv_match_goal || bv_away_score >= bv_match_goal) &&

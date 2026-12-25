@@ -34,6 +34,7 @@ void(entity player) BV_ResetAnimation =
     player.bv_anim_cut = FALSE;
 };
 
+.float bv_puff_next;
 void(entity player) BV_Animate =
 {
     local vector horizontal, heading, left;
@@ -42,7 +43,18 @@ void(entity player) BV_Animate =
     horizontal_z = 0;
     airborne = !(player.flags & FL_ONGROUND);
     if (airborne && !player.bv_anim_air) player.bv_anim_air_started = time;
-    if (!airborne && player.bv_anim_air) player.bv_anim_started = time;
+    if (!airborne && player.bv_anim_air)
+    {
+        player.bv_anim_started = time;
+        if (time - player.bv_anim_air_started > 0.2)
+            BV_SandPuff(player.origin, 14);
+    }
+    if (!airborne && player.bv_dive_until > time && time >= player.bv_puff_next)
+    {
+        BV_SandPuff(player.origin + '1 0 0' * player.velocity_x * 0.1 +
+            '0 1 0' * player.velocity_y * 0.1, 9);
+        player.bv_puff_next = time + 0.07;
+    }
     player.bv_anim_air = airborne;
     age = time - player.bv_anim_air_started;
     elapsed = time - player.bv_last_contact;

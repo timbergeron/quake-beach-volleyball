@@ -1,0 +1,35 @@
+{
+  "schema": "iqmharness.report.v1",
+  "passed": true,
+  "bytes": 1197708,
+  "vertices": 15120,
+  "triangles": 28121,
+  "frames": 402,
+  "joints": 57,
+  "poses_checked": 402,
+  "dimensions": [
+    38.8547,
+    5.3731,
+    11.0876
+  ],
+  "meshes": [
+    {
+      "name": "hands",
+      "vertices": 15120,
+      "triangles": 28121,
+      "skins": [
+        "progs/bv_hands"
+      ]
+    }
+  ],
+  "textures": {
+    "progs/bv_hands": {
+      "width": 512,
+      "height": 2048,
+      "sha256": "3ba426ff46c417501877ab7802599f89d6cda53f57bb399508ac7af7e762f56a"
+    }
+  },
+  "issues": [],
+  "model": "bv_hands.iqm",
+  "sha256": "51a2f40f886b4ba88d8e4673beecb5f3cf474b71af9382304344482cfa935f94"
+}

@@ -385,7 +385,9 @@ void(entity player) BV_NetVisualSetup;
 void() BV_NetVisualInput;
 void() BV_NetVisualObserve;
 void(entity player) BV_HandVisualSetup;
+void(entity player) BV_ModelVisualSetup;
 void() BV_HandVisualObserve;
+void() BV_ModelVisualObserve;
 
 void() PlayerPreThink =
 {
@@ -578,6 +580,7 @@ void() PlayerPostThink =
     if (cvar("bv_receivetest")) BV_ReceiveTestObserve();
     if (cvar("bv_netview")) BV_NetVisualObserve();
     if (cvar("bv_handview")) BV_HandVisualObserve();
+    if (cvar("bv_modelview")) BV_ModelVisualObserve();
 };
 
 // Cancel preparation before the client releases held controls. Releasing a
@@ -595,7 +598,7 @@ void(float enabled) CSEv_BeachMenu_f =
     {
         self.v_angle = self.bv_menu_view_angles;
         self.fixangle = TRUE;
-        self.weaponmodel = "progs/bv_hands.md3";
+        self.weaponmodel = "progs/bv_hands.iqm";
     }
     self.bv_menu_active = enabled != 0;
     if (!enabled) return;
@@ -633,7 +636,7 @@ void() PutClientInServer =
     self.solid = SOLID_BBOX;
     self.flags = 8;
     self.view_ofs = '0 0 27';
-    self.weaponmodel = "progs/bv_hands.md3";
+    self.weaponmodel = "progs/bv_hands.iqm";
     BV_ResetAnimation(self);
     self.weapon = 0;
     self.items = 0;
@@ -646,7 +649,7 @@ void() PutClientInServer =
     self.bv_assisted = FALSE;
     self.bv_overlays = FALSE;
     self.bv_message = "R SERVE | T FEED | 1-4 DRILLS | H HELP";
-    setmodel(self, "progs/bv_athlete.md3");
+    setmodel(self, "progs/bv_athlete.iqm");
     setsize(self, '-16 -16 -24', '16 16 32');
     setorigin(self, '-288 0 24');
     self.angles = '0 0 0';
@@ -667,6 +670,7 @@ void() PutClientInServer =
     }
     if (cvar("bv_netview")) BV_NetVisualSetup(self);
     if (cvar("bv_handview")) BV_HandVisualSetup(self);
+    if (cvar("bv_modelview")) BV_ModelVisualSetup(self);
 };
 
 void() ClientConnect = {};

@@ -14,11 +14,10 @@ your hands.
 **[Download v0.7.0](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.7.0)** ·
 [Build the latest](#build-the-latest) · [How to play](docs/gameplay.md)
 
-![First-person doubles with a blue teammate, red opponents, and the rounded match HUD](docs/screenshots/doubles.png)
+![First-person doubles: your hands ready to receive, a blue teammate at the net, and the match HUD](docs/screenshots/doubles.png)
 
-*Native QSS-M captures: compact HUD, clearer court, and updated hands. The
-latest source also adds the game menu and blocking with court coverage. The v0.7.0 download predates these
-changes.*
+*Native QSS-M capture of the latest source: new skeletal athletes and hands, a full
+beach, and the compact HUD. The v0.7.0 download predates these changes.*
 
 ## Start playing
 
@@ -145,13 +144,13 @@ a firm-palm float contact, an inward cut, and a wrist-away cut.
 | --- | --- |
 | ![The inward cut follow-through](docs/screenshots/cut-inward.png) | ![The wrist-away cut follow-through](docs/screenshots/cut-away.png) |
 
-The athletes wear Norway-inspired navy and red kits, caps, and mirrored shields.
-The ball has curved panels and seams; the net has open cord geometry, padded
-posts, and tension fittings. These are native engine renders of the game assets.
+The athletes wear numbered, Norway-inspired blue and red kits, caps, and mirrored
+shields. The ball has curved panels and seams; the net has open cord geometry,
+padded posts, and tension fittings.
 
 | Athlete | Volleyball |
 | --- | --- |
-| ![The current navy-kit athlete rendered in a QSS-M studio](docs/player.png) | ![The current white, yellow, and blue volleyball rendered in a QSS-M studio](docs/ball.png) |
+| ![The home-kit athlete on court](docs/player.png) | ![The white, yellow, and blue volleyball](docs/ball.png) |
 
 | Court and net | Padding and hardware |
 | --- | --- |
@@ -173,9 +172,9 @@ fixed poses, and build hashes are recorded in the
 Use a current [QSS-M](https://github.com/timbergeron/QSS-M) build for native
 rounded HUD panels. Older engines use square panels.
 
-You need Python 3.10+, [md3harness](https://github.com/timbergeron/md3harness),
+You need Python 3.10+, [iqmharness](https://github.com/timbergeron/iqmharness),
 [FTEQCC](https://github.com/fte-team/fteqw), and
-[ericw-tools](https://github.com/ericwa/ericw-tools). Clone md3harness beside this
+[ericw-tools](https://github.com/ericwa/ericw-tools). Clone iqmharness beside this
 repository or install its Python package, then run from the repository root:
 
 ```sh

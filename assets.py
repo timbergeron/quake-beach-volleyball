@@ -4,17 +4,23 @@
 """Build court textures, original models, and sounds with the stdlib."""
 
 import math
+import os
 import random
 import re
-import shutil
 import struct
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from hud_font import pixels as font_pixels
 from hud_assets import generate as generate_hud
+from kit_texture import noise as lattice, smoothstep
 from ball_assets import generate_ball
-from player_assets import generate_players
-from net_assets import generate_net, POST_Y, POST_RADIUS, POST_HEIGHT
+from athlete_model import generate_athlete
+from hand_assets import generate_hands
+from net_assets import (BAND, BOTTOM, HALF_LENGTH, POST_HEIGHT, POST_RADIUS,
+                        POST_Y, TOP, generate_net)
+from scenery import (HALF_WIDTH, HORIZON, LAND, SEA, SHORE, SLOPE, dune,
+                     footprints, generate_scenery, shade_brushes)
 
 
 def pak_entry(pak, name):
@@ -100,21 +106,75 @@ def brush(mins, maxs, material, scale=1):
     return "\n".join(lines + ["}"])
 
 
+def hull(planes, material, scale=1):
+    """A brush from planes given as three points plus a point inside."""
+    lines = []
+    for (a, b, c), inside in planes:
+        u, v = [x - y for x, y in zip(a, b)], [x - y for x, y in zip(c, b)]
+        normal = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        if sum(n * (p - q) for n, p, q in zip(normal, inside, b)) > 0:
+            a, c = c, a
+        points = " ".join("( %g %g %g )" % point for point in (a, b, c))
+        lines.append(f"{points} {material} 0 0 0 {scale} {scale}")
+    return "\n".join(["{"] + lines + ["}"])
+
+
+def ground_prism(corners, floor, material, scale):
+    """Extrude one sloping triangle or planar quad down to a flat floor."""
+    count = len(corners)
+    inside = tuple(sum(p[a] for p in corners) / count for a in range(2)) + (floor + 1,)
+    planes = [(corners[:3], inside)]
+    planes.append(([(x, y, floor) for x, y, _ in corners[:3]], inside))
+    for i in range(count):
+        a, b = corners[i], corners[(i + 1) % count]
+        planes.append(((a, b, (a[0], a[1], floor - 64)), inside))
+    return hull(planes, material, scale)
+
+
+# Sand darkens where the waves reach, then turns to shoal and deep water.
+SHORE_BANDS = ((SHORE, 374, "bv_sand"), (374, 404, "bv_wet"), (404, 460, "bv_shoal"),
+               (460, 560, "bv_shelf"), (560, 760, "bv_deep"))
+SAND_SCALE = 2.5
+
+
 def court_map(wad):
     lines = ['{', '"classname" "worldspawn"', '"message" "Beach / Practice"',
-             f'"wad" "{wad.name}"', '"_sunlight" "220"',
-             '"_sunlight_color" "1 0.94 0.82"', '"_sun_mangle" "35 -50 0"',
-             '"_minlight" "35"', '"_minlight_color" "0.65 0.78 1"',
-             '"_sky" "bv_beach"']
-    lines.append(brush((-1024, -1024, -96), (1024, 400, 0), "bv_sand"))
-    lines.append(brush((-1024, 400, -96), (1024, 1024, -64), "bv_sand"))
-    lines.append(brush((-1024, 400, -64), (1024, 1024, -6), "*bv_sea", 4))
+             f'"wad" "{wad.name}"', '"_sunlight" "255"',
+             '"_sunlight_color" "1 0.965 0.88"', '"_sun_mangle" "180 -55 0"',
+             '"_minlight" "125"', '"_minlight_color" "0.88 0.94 1"',
+             '"_sunlight2" "95"', '"_sunlight2_color" "0.72 0.84 1"', '"_sky" "bv_beach"', '"_wateralpha" "0.72"', '"wateralpha" "0.72"']
+    wide = HALF_WIDTH
+    cell = 160
+    dunes = []
+    # Each cell of the beach is either level or a pair of sloping prisms, never
+    # both, so the compiler always finds one clean surface.
+    for y in range(LAND, SHORE, cell):
+        top, level = min(y + cell, SHORE), None
+        for x in range(-wide, wide + cell, cell):
+            corners = [(cx, cy, 4 * round(dune(cx, cy) / 4)) for cx, cy in
+                       ((x, y), (x + cell, y), (x + cell, top), (x, top))]
+            if x < wide and not any(c[2] for c in corners):
+                level = x if level is None else level
+                continue
+            if level is not None:
+                lines.append(brush((level, y, -96), (x, top, 0), "bv_sand", SAND_SCALE))
+                level = None
+            if x < wide:
+                for a, b, c in ((0, 1, 2), (0, 2, 3)):
+                    dunes.append(ground_prism([corners[a], corners[b], corners[c]], -96, "bv_sand", SAND_SCALE))
+    for low, high, material in SHORE_BANDS:
+        z0, z1 = -(low - SHORE) * SLOPE, -(high - SHORE) * SLOPE
+        lines.append(ground_prism([(-wide, low, z0), (wide, low, z0), (wide, high, z1), (-wide, high, z1)],
+                                  -96, material, SAND_SCALE if material != "bv_deep" else 4))
+    lines.append(brush((-wide, 760, -96), (wide, HORIZON, -(760 - SHORE) * SLOPE), "bv_deep", 4))
+    lines.append(brush((-wide, SHORE, -96), (wide, HORIZON, SEA), "*bv_sea", 4))
     for low, high in (
-        ((-1056, -1056, -128), (-1024, 1056, 1056)),
-        ((1024, -1056, -128), (1056, 1056, 1056)),
-        ((-1024, -1056, -128), (1024, -1024, 1056)),
-        ((-1024, 1024, -128), (1024, 1056, 1056)),
-        ((-1024, -1024, 1024), (1024, 1024, 1056)),
+        ((-wide - 32, LAND - 32, -128), (-wide, HORIZON + 32, 1056)),
+        ((wide, LAND - 32, -128), (wide + 32, HORIZON + 32, 1056)),
+        ((-wide, LAND - 32, -128), (wide, LAND, 1056)),
+        ((-wide, HORIZON, -128), (wide, HORIZON + 32, 1056)),
+        ((-wide, LAND, 1024), (wide, HORIZON, 1056)),
+        ((-wide, LAND, -128), (wide, HORIZON, -96)),
     ):
         lines.append(brush(low, high, "sky_beach", 4))
     # The lines sit just above the surface. Dimensions match the QC constants.
@@ -126,7 +186,7 @@ def court_map(wad):
         ((-1, -126, 0), (1, 126, 0.25)),
     ):
         lines.append(brush(low, high, "bv_line"))
-    # Player-only round collision hulls; the MD3 supplies the visible padding.
+    # Player-only round collision hulls; the net model supplies the visible padding.
     # Ball sweeps use the matching rounded capsules in physics.qc.
     for y in (-POST_Y, POST_Y):
         planes = [((0, y, 0), (POST_RADIUS, y, 0), (0, y + POST_RADIUS, 0)),
@@ -139,15 +199,31 @@ def court_map(wad):
             planes.append(((x0, y0, 0), (x0, y0, POST_HEIGHT), (x1, y1, 0)))
         lines.append("{\n" + "\n".join(" ".join("( %g %g %g )" % point for point in plane)
                      + " clip 0 0 0 1 1" for plane in planes) + "\n}")
-    # Low driftwood barriers frame the practice area without obscuring the sea.
-    for x in (-480, 480):
-        lines.append(brush((x - 4, -240, 0), (x + 4, 240, 12), "bv_wood", 2))
+    for name, low, high, solid in footprints():
+        if solid:
+            lines.append(brush(low, high, "clip"))
     lines.append("}")
+    lines.append("\n".join(['{', '"classname" "func_detail"', '"_phong" "1"', '"_phong_angle" "70"',
+                            *dunes, '}']))
+    # The props are models, so simple stand-ins cast their baked shadows. The
+    # game removes these entities as it loads the map.
+    lines.append("\n".join(['{', '"classname" "bv_shade"', '"_shadow" "1"', *shades(), '}']))
     lines.extend(['{', '"classname" "info_player_start"',
                   '"origin" "-288 0 32"', '"angle" "0"', '}',
                   '{', '"classname" "info_player_deathmatch"',
                   '"origin" "-288 0 32"', '"angle" "0"', '}'])
     return "\n".join(lines) + "\n"
+
+
+def shades():
+    """Shadow stand-ins for the net posts and everything on the beach."""
+    result = []
+    for y in (-POST_Y, POST_Y):
+        result.append(brush((-3, y - 3, 0), (3, y + 3, POST_HEIGHT), "bv_wood"))
+    for low in (BOTTOM, TOP - BAND):
+        result.append(brush((-.5, -HALF_LENGTH, low), (.5, HALF_LENGTH, low + BAND), "bv_wood"))
+    result += shade_brushes(brush, ground_prism)
+    return result
 
 
 def write_mdl(path, vertices, texcoords, triangles, skin, skin_size, normals=None,
@@ -225,39 +301,96 @@ def marker_model(path, palette):
     write_mdl(path, vertices, [(3, 3)] * len(vertices), triangles, skin, (8, 8))
 
 
+RATE = 22050
+# Ball contacts: body pitch and how far it falls, its decay, then the strength
+# of the skin slap, the ball's hollow ring and any sand thrown up.
+CONTACTS = {
+    "pass": (150, 90, 26, .45, .22, 0), "set": (240, 60, 44, .16, .26, 0),
+    "spike": (96, 210, 19, .95, .30, 0), "roll": (190, 70, 32, .30, .22, 0),
+    "serve": (112, 170, 21, .75, .28, 0), "dig": (120, 80, 24, .35, .12, .55),
+}
+SOUNDS = {"pass": .20, "set": .15, "spike": .26, "roll": .17, "serve": .24, "dig": .30, "sand": .24,
+          "net": .34, "target": .5, "whistle": .55, "gull": 1.5, "ocean": 12}
+
+
+def noise_band(rng, count, low, high):
+    """Noise between two one-pole corner frequencies, at roughly unit level."""
+    a, b = (1 - math.exp(-math.tau * f / RATE) for f in (high, low))
+    fast = slow = 0
+    result = []
+    for _ in range(count):
+        fast += (rng.uniform(-1, 1) - fast) * a
+        slow += (fast - slow) * b
+        result.append(fast - slow)
+    level = math.sqrt(sum(v * v for v in result) / count) or 1
+    return [v / level * .35 for v in result]
+
+
+def synthesize(kind, duration):
+    rng = random.Random(kind)
+    count = round(RATE * duration)
+    clock = [i / RATE for i in range(count)]
+    if kind in CONTACTS:
+        pitch, fall, decay, slap, ring, sand = CONTACTS[kind]
+        skin, grit = noise_band(rng, count, 700, 5200), noise_band(rng, count, 900, 4200)
+        return [(math.sin(math.tau * (pitch * t + fall * (1 - math.exp(-t * 60)) / 60)) * .62 * math.exp(-t * decay)
+                 + math.sin(math.tau * pitch * 2.73 * t + .6) * ring * math.exp(-t * decay * 1.7)
+                 + a * slap * 1.5 * math.exp(-t * 130)
+                 + b * sand * min(1, t * 90) * math.exp(-t * 17)) * min(1, t * 1500)
+                for t, a, b in zip(clock, skin, grit)]
+    if kind == "sand":
+        grit, thud = noise_band(rng, count, 500, 3400), noise_band(rng, count, 40, 190)
+        return [a * .55 * min(1, t * 160) * math.exp(-t * 24) + b * .9 * math.exp(-t * 34) for t, a, b in zip(clock, grit, thud)]
+    if kind == "net":
+        # Cords rattle against the tape as the cloth gives.
+        cloth = noise_band(rng, count, 220, 2600)
+        return [a * .9 * min(1, t * 220) * math.exp(-t * 15) * (.62 + .38 * math.cos(math.tau * 27 * t)) for t, a in zip(clock, cloth)]
+    if kind == "target":
+        return [sum(math.sin(math.tau * f * (t - s)) * math.exp(-(t - s) * 9) * .17
+                    for f, s in ((784, 0), (1175, .09)) if t >= s) for t in clock]
+    if kind == "whistle":
+        # A pea whistle: two close tones chopped by the rolling pea.
+        air = noise_band(rng, count, 1800, 6000)
+        shape = lambda t: min(1, t * 45) * min(1, (duration - t) * 26)
+        return [shape(t) * (.68 + .32 * math.sin(math.tau * 34 * t)) *
+                (.24 * math.sin(math.tau * 2380 * t + 1.3 * math.sin(math.tau * 34 * t))
+                 + .16 * math.sin(math.tau * 2510 * t) + .10 * a) for t, a in zip(clock, air)]
+    if kind == "gull":
+        # Three falling cries with a nasal overtone.
+        result = [0.0] * count
+        for start, length, top, level in ((.02, .42, 1500, 1), (.52, .34, 1380, .8), (.94, .44, 1290, .6)):
+            phase = 0
+            for i in range(round(start * RATE), min(count, round((start + length) * RATE))):
+                t = (i / RATE - start) / length
+                phase += math.tau * top * (.80 + .32 * math.sin(math.pi * min(1, t * 1.35)) - .22 * t) / RATE
+                body = math.sin(phase) + .55 * math.sin(2 * phase + .4) + .28 * math.sin(3 * phase)
+                result[i] += body * .17 * level * math.sin(math.pi * t) ** .6 * (.86 + .14 * math.sin(i / RATE * math.tau * 23))
+        return result
+    # Surf: a low rumble under slow swells, each breaking into a long hiss.
+    seam = RATE
+    low, wash = noise_band(rng, count + seam, 50, 420), noise_band(rng, count + seam, 700, 5200)
+    result = []
+    for i in range(count + seam):
+        t = i / RATE / duration
+        swell = .5 + .5 * math.sin(math.tau * (2 * t - .2)) * (.8 + .2 * math.sin(math.tau * t))
+        # A breaker arrives quickly and drains away slowly.
+        ebb = (2 * t + .55) % 1
+        breaker = min(1, ebb * 7) * math.exp(-ebb * 3.1)
+        result.append(low[i] * (.42 + .38 * swell) + wash[i] * (.10 + .62 * breaker))
+    # Fade the overrun into the start so the loop has no seam.
+    for i in range(seam):
+        x = i / seam * math.pi / 2
+        result[i] = result[i] * math.sin(x) + result[count + i] * math.cos(x)
+    return result[:count]
+
+
 def write_sound(path, kind, duration, loop=False):
-    rate = 22050
-    count = round(rate * duration)
-    rng = random.Random(128 + len(kind))
     samples = bytearray()
-    filtered = 0
-    # Frequency, noise mix and decay distinguish cushioning from a firm strike.
-    contacts = {
-        "pass": (125, 0.35, 28), "set": (230, 0.12, 38),
-        "spike": (85, 0.65, 24), "roll": (180, 0.18, 34),
-        "serve": (105, 0.5, 25), "dig": (95, 0.7, 22),
-        "sand": (65, 0.9, 35),
-    }
-    for i in range(count):
-        t = i / rate
-        noise = rng.uniform(-1, 1)
-        filtered = filtered * 0.9 + noise * 0.1
-        if kind == "ocean":
-            value = filtered * (0.32 + 0.14 * math.sin(math.tau * t / duration))
-        elif kind == "target":
-            value = math.sin(math.tau * 880 * t) * math.exp(-t * 15) * 0.18
-        elif kind == "net":
-            value = filtered * math.exp(-t * 22) * 0.7
-        elif kind in contacts:
-            frequency, roughness, decay = contacts[kind]
-            tone = math.sin(math.tau * (frequency - t * frequency * 0.7) * t)
-            value = (tone * (0.5 - roughness * 0.25) +
-                     filtered * roughness) * math.exp(-t * decay)
-        else:
-            value = (math.sin(math.tau * (150 - t * 170) * t) * 0.45 +
-                     filtered * 0.45) * math.exp(-t * 28)
+    wave = synthesize(kind, duration)
+    level = min(1, .85 / max(map(abs, wave)))
+    for value in (v * level for v in wave):
         samples.extend(struct.pack("<h", max(-32768, min(32767, round(value * 32767)))))
-    fmt = struct.pack("<HHIIHH", 1, 1, rate, rate * 2, 2, 16)
+    fmt = struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
     chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt
     if loop:
         cue = struct.pack("<I", 1) + struct.pack("<II4sIII", 0, 0, b"data", 0, 0, 0)
@@ -276,6 +409,34 @@ def write_tga(path, width, height, pixels):
     for red, green, blue, alpha in pixels:
         data.extend((blue, green, red, alpha))
     path.write_bytes(data)
+
+
+def graded(rgba, stops):
+    """Recolour artwork by brightness, keeping its grain and ripples."""
+    ramp = []
+    for value in range(256):
+        for (a, low), (b, high) in zip(stops, stops[1:]):
+            if value <= b:
+                t = max(0, (value - a) / (b - a))
+                ramp.append([round(x + (y - x) * t) for x, y in zip(low, high)])
+                break
+        else:
+            ramp.append(list(stops[-1][1]))
+    red, green, blue = rgba[0::4], rgba[1::4], rgba[2::4]
+    light = bytes((3 * r + 6 * g + b) // 10 for r, g, b in zip(red, green, blue))
+    result = bytearray(rgba)
+    for channel in range(3):
+        result[channel::4] = light.translate(bytes(c[channel] for c in ramp))
+    return bytes(result)
+
+
+SAND = ((40, (150, 124, 92)), (110, (203, 176, 134)), (165, (232, 208, 164)), (230, (250, 236, 204)))
+GRADES = {"bv_sand": SAND,
+          "bv_wet": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.70, .68, .66)))) for v, rgb in SAND),
+          "bv_shoal": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.62, .82, .86)))) for v, rgb in SAND),
+          "bv_shelf": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.26, .66, .82)))) for v, rgb in SAND),
+          "bv_deep": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.07, .40, .66)))) for v, rgb in SAND),
+          "*bv_sea": ((25, (18, 104, 146)), (60, (30, 134, 168)), (120, (104, 192, 204)), (200, (232, 248, 246)))}
 
 
 def court_textures():
@@ -303,16 +464,31 @@ def court_textures():
         rgba = bytearray(pixels)
         rgba[0::4], rgba[2::4] = pixels[2::4], pixels[0::4]
         images[name] = bytes(rgba)
-    return images
+    sand = images["bv_sand"]
+    return {name: graded(images.get(name, sand), stops) for name, stops in GRADES.items()}
 
 
-def external_textures(game):
+def write_rgba(path, size, rgba):
+    header = bytearray(18)
+    header[2], header[16], header[17] = 2, 32, 0x28
+    struct.pack_into("<HH", header, 12, size, size)
+    data = bytearray(rgba)
+    data[0::4], data[2::4] = rgba[2::4], rgba[0::4]
+    path.write_bytes(header + data)
+
+
+def external_textures(game, court):
     """RGB companions keep daylight colours independent of Quake's palette."""
     destination = game / "textures/beach"
     destination.mkdir(parents=True, exist_ok=True)
-    source = Path(__file__).resolve().parent / "resources/textures"
-    for name in ("bv_sand.tga", "#bv_sea.tga"):
-        shutil.copyfile(source / name, destination / name)
+    for name, rgba in court.items():
+        size = 1024
+        if name not in ("bv_sand", "*bv_sea"):
+            # Submerged and wet sand need far less detail than the court.
+            size = 512
+            rows = [rgba[y * 4096:(y + 1) * 4096] for y in range(0, 1024, 2)]
+            rgba = b"".join(row[x:x + 4] for row in rows for x in range(0, 4096, 8))
+        write_rgba(destination / f"{name.replace('*', '#')}.tga", size, rgba)
     for name, color in (("bv_line", (24, 95, 162)),):
         write_tga(destination / f"{name}.tga", 64, 64, [(*color, 255)] * 4096)
     for name, base in (("bv_wood", (135, 102, 65)),):
@@ -335,43 +511,84 @@ def external_textures(game):
     write_tga(destination / "sky_beach_front.tga", 128, 128, pixels)
 
 
+def value_noise(x, y, seed):
+    x0, y0 = math.floor(x), math.floor(y)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = lattice(x0, y0, seed), lattice(x0 + 1, y0, seed)
+    c, d = lattice(x0, y0 + 1, seed), lattice(x0 + 1, y0 + 1, seed)
+    return a + (b - a) * fx + (c + (d - c) * fx - a - (b - a) * fx) * fy
+
+
+def cloud_noise(x, y, octaves=5):
+    total, weight = 0, .5
+    for octave in range(octaves):
+        total += value_noise(x, y, octave) * weight
+        # Turning each octave hides the lattice.
+        x, y, weight = x * 1.62 - y * 1.21 + 7.3, x * 1.21 + y * 1.62 - 3.1, weight * .5
+    return total
+
+
+# QSS-M always throws model shadows toward -X, 0.7 units per unit of height.
+# The baked sunlight and this painted sun agree with it.
+SUN = (math.cos(math.radians(55)), 0, math.sin(math.radians(55)))
+
+
+def sky_color(dx, dy, dz):
+    toward = dx * SUN[0] + dy * SUN[1] + dz * SUN[2]
+    if dz < 0:
+        # Past the map's edge the sea and sand carry on into the haze.
+        reach = 60 / max(1e-4, -dz)
+        haze = 1 - math.exp(-max(0, reach - 1500) / 9000)
+        water = smoothstep(-.006, .006, dy + dz * 6.5)
+        near = [a + (b - a) * water for a, b in zip((206, 178, 130), (24, 128, 156))]
+        return [a + (b - a) * haze for a, b in zip(near, (190, 219, 232))]
+    haze = math.exp(-dz * 5.2)
+    color = [a * (1 - haze) + b * haze for a, b in zip((38, 112, 196), (196, 222, 234))]
+    if dz > .015:
+        # Fair-weather cumulus on a flat deck, thinning toward the horizon.
+        scale = 1.15 / (dz + .10)
+        px, py = dx * scale + 3.1, dy * scale - 1.7
+        body = cloud_noise(px, py)
+        cover = smoothstep(.50, .70, body) * smoothstep(.015, .11, dz) * .94
+        if cover > 0:
+            # Compare with the density nearer the sun for lit tops and soft shade.
+            shade = max(-1, min(1, (body - cloud_noise(px + SUN[0] * .22, py + SUN[1] * .22, 3) - .03) * 5))
+            tone = [c + 14 * shade - 10 * smoothstep(.66, .84, body) for c in (240, 244, 249)]
+            color = [c + (t - c) * cover for c, t in zip(color, tone)]
+        streak = cloud_noise(px * .35 + 40, py * 1.5 + 9, 3)
+        wisp = smoothstep(.50, .74, streak) * .30 * smoothstep(.1, .4, dz)
+        color = [c + (246 - c) * wisp for c in color]
+    glow = math.exp((toward - 1) * 14) * .16 + math.exp((toward - 1) * 120) * .5 + math.exp((toward - 1) * 3800)
+    glow = min(1, glow)
+    return [c + (t - c) * glow for c, t in zip(color, (255, 249, 228))]
+
+
+SKY_FACES = dict(rt=(3, -1, 2), lf=(-3, 1, 2), bk=(1, 3, 2), ft=(-1, -3, 2), up=(-2, -1, 3), dn=(2, -1, -3))
+
+
+def sky_face(suffix, size=512):
+    transform = SKY_FACES[suffix]
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            b = (2 * x / (size - 1) - 1, 1 - 2 * y / (size - 1), 1)
+            direction = [b[abs(i) - 1] * (1 if i > 0 else -1) for i in transform]
+            length = math.sqrt(sum(c * c for c in direction))
+            color = sky_color(*(c / length for c in direction))
+            # A little ordered noise stops the smooth gradient banding.
+            grain = lattice(x, y, 9) - .5
+            pixels += bytes(max(0, min(255, round(c + grain))) for c in color) + b"\xff"
+    return bytes(pixels)
+
+
 def daylight_skybox(game):
     """Render a continuous directional sky into Quake's six skybox faces."""
     directory = game / "gfx/env"
     directory.mkdir(parents=True, exist_ok=True)
-    transforms = ((3, -1, 2), (-3, 1, 2), (1, 3, 2),
-                  (-1, -3, 2), (-2, -1, 3), (2, -1, -3))
-    suffixes = ("rt", "lf", "bk", "ft", "up", "dn")
-    sun = (math.cos(math.radians(50)) * math.cos(math.radians(35)),
-           math.cos(math.radians(50)) * math.sin(math.radians(35)),
-           math.sin(math.radians(50)))
-    size = 256
-    for transform, suffix in zip(transforms, suffixes):
-        pixels = []
-        for y in range(size):
-            for x in range(size):
-                b = (2 * x / (size - 1) - 1, 1 - 2 * y / (size - 1), 1)
-                direction = [b[abs(i) - 1] * (1 if i > 0 else -1) for i in transform]
-                length = math.sqrt(sum(c * c for c in direction))
-                dx, dy, dz = [c / length for c in direction]
-                haze = math.exp(-max(0, dz) * 4)
-                color = [a * (1 - haze) + b * haze
-                         for a, b in zip((49, 124, 197), (205, 224, 233))]
-                if dz > 0.08:
-                    px, py = dx / dz, dy / dz
-                    density = (math.sin(px * 1.5 + 0.7 * math.sin(py)) +
-                               0.5 * math.sin(py * 0.9) +
-                               0.25 * math.sin(3 * px + 1.4 * py))
-                    cloud = min(0.8, max(0, density - 0.9) * 1.4)
-                    color = [c * (1 - cloud) + 244 * cloud for c in color]
-                dot = sum(c * s for c, s in zip((dx, dy, dz), sun))
-                glow = math.exp((dot - 1) * 90) * 0.65
-                disk = math.exp((dot - 1) * 3500)
-                amount = min(1, glow + disk)
-                color = [c * (1 - amount) + s * amount
-                         for c, s in zip(color, (255, 244, 209))]
-                pixels.append((*[max(0, min(255, round(c))) for c in color], 255))
-        write_tga(directory / f"bv_beach{suffix}.tga", size, size, pixels)
+    with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+        for suffix, face in zip(SKY_FACES, pool.map(sky_face, SKY_FACES)):
+            write_rgba(directory / f"bv_beach{suffix}.tga", 512, face)
 
 
 def generate_court(palette, build, game):
@@ -403,23 +620,27 @@ def generate_court(palette, build, game):
     wad = build / "beach.wad"
     write_wad(wad, textures)
     (build / "beach.map").write_text(court_map(wad))
-    external_textures(game)
+    external_textures(game, court)
     daylight_skybox(game)
 
 
 def generate(base, build, game):
     palette = palette_from(base)
-    for directory in ("progs", "sound/beach"):
+    for directory in ("progs", "sound/beach", "gfx"):
         (game / directory).mkdir(parents=True, exist_ok=True)
-    generate_court(palette, build, game)
-    generate_ball(game / "progs")
-    generate_net(game / "progs")
-    marker_model(game / "progs/bv_marker.mdl", palette)
-    generate_players(game, build / "player-quality")
-    shadow_model(game / "progs/bv_shadow.mdl", palette)
+    progs, reports = game / "progs", build / "model-quality"
+    marker_model(progs / "bv_marker.mdl", palette)
+    shadow_model(progs / "bv_shadow.mdl", palette)
     write_tga(game / "gfx/bv_hud.tga", 128, 128, font_pixels())
-    generate_hud(game / "gfx")
-    for kind, duration in (("pass", 0.18), ("set", 0.13), ("spike", 0.2),
-                           ("roll", 0.15), ("serve", 0.2), ("dig", 0.22), ("sand", 0.15),
-                           ("net", 0.2), ("target", 0.3), ("ocean", 4)):
+    # Each generator writes its own files, so they can run side by side.
+    jobs = [(generate_athlete, game, reports), (generate_hands, game, reports), (generate_net, progs),
+            (generate_scenery, progs), (generate_court, palette, build, game), (generate_ball, progs),
+            (generate_sounds, game), (generate_hud, game / "gfx")]
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        for job in [pool.submit(*job) for job in jobs]:
+            job.result()
+
+
+def generate_sounds(game):
+    for kind, duration in SOUNDS.items():
         write_sound(game / f"sound/beach/{kind}.wav", kind, duration, kind == "ocean")

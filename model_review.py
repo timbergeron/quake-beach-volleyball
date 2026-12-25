@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 timbergeron
+"""Make self-contained animated reviews of the exact exported IQM bytes."""
+import argparse
+from array import array
+import base64
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import struct
+import zlib
+
+from player_assets import HERE, iqm_harness
+
+iqm_harness()
+from iqmharness.format import load
+from iqmharness.quality import inspect
+from iqmharness.skin import CULL_JOINT, matrices
+
+# Title, named skins, camera target and distance, and a note for each model.
+MODELS = {
+    "bv_athlete": ("Beach athlete", ("Home 1", "Home 2", "Away 1", "Away 2"), (0, 0, 7), 96,
+                   "One skeleton and four kits. Game physics moves the entity; clips stay in place."),
+    "bv_hands": ("First-person hands", ("Skin",), (14, 0, -2), 46,
+                 "Both hands share the athlete's clip timing, plus one wrist-away cut."),
+    "bv_ball": ("Volleyball", ("Ball",), (0, 0, 0), 14, "A 21 cm ball: ten curved panels and recessed seams."),
+    "bv_net": ("Net and posts", ("Net",), (0, 0, 45), 330, "Three impact regions flex the cloth from either side."),
+    "bv_plants": ("Palms and dune grass", ("Beach",), (0, -500, 60), 1500, "Each palm sways on its own joint."),
+    "bv_props": ("Beach props and surf", ("Beach",), (100, 0, 30), 900, "Umbrellas, boards, tower, surf and boats."),
+}
+
+
+def texture_png(tga):
+    """Losslessly repack an uncompressed true-colour TGA."""
+    data = Path(tga).read_bytes()
+    width, height = struct.unpack_from("<HH", data, 12)
+    stride, start = data[16]//8, 18+data[0]
+    if data[1] or data[2] != 2 or stride not in (3, 4) or data[17] & 0xd0:
+        raise ValueError(f"expected an uncompressed true-colour TGA: {tga}")
+    pixels = data[start:start+width*height*stride]
+    if len(pixels) != width*height*stride:
+        raise ValueError(f"truncated TGA: {tga}")
+    rgba = bytearray(b"\xff")*(width*height*4)
+    for target, source in ((0, 2), (1, 1), (2, 0), (3, 3)):
+        if source < stride:
+            rgba[target::4] = pixels[source::stride]
+    order = range(height) if data[17] & 32 else range(height-1, -1, -1)
+    rows = b"".join(b"\0"+rgba[y*width*4:(y+1)*width*4] for y in order)
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body))+kind+body+struct.pack(">I", zlib.crc32(kind+body))
+    return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            +chunk(b"IDAT", zlib.compress(rows, 6))+chunk(b"IEND", b""))
+
+
+def pack(model):
+    """Flatten a loaded model for the page: vertices, indices, bone matrices."""
+    names = [j.name for j in model.joints]
+    cull = names.index(CULL_JOINT) if CULL_JOINT in names else -1
+    floats, bones, indices, meshes, base = array("f"), array("B"), array("I"), [], 0
+    for mesh in model.meshes:
+        colors = mesh.colors or [(1, 1, 1, 1)]*len(mesh.positions)
+        for p, n, uv, c, w in zip(mesh.positions, mesh.normals, mesh.uv, colors, mesh.weights):
+            entries = sorted(w.items(), key=lambda e: -e[1])[:4]+[(0, 0)]*4
+            floats.extend((*p, *n, *uv, *c[:3], *(x for _, x in entries[:4])))
+            bones.extend(j for j, _ in entries[:4])
+        kept = [t for t in mesh.triangles if not any(cull in mesh.weights[i] for i in t)]
+        meshes.append(dict(name=mesh.name, start=len(indices), count=3*len(kept), skins=mesh.skins))
+        indices.extend(i+base for t in kept for i in t)
+        base += len(mesh.positions)
+    poses = array("f")
+    for frame in range(len(model.frames)):
+        for rotation, translation, *_ in matrices(model, frame):
+            for row, t in zip(rotation, translation):
+                poses.extend((*row, t))
+    layout = dict(vertices=base, joints=len(names), frames=len(model.frames), indices=len(indices), meshes=meshes)
+    return layout, floats.tobytes()+indices.tobytes()+poses.tobytes()+bones.tobytes()
+
+
+def generate_review(game, output, name):
+    game, output = Path(game), Path(output)
+    path = game/f"progs/{name}.iqm"
+    # Read and validate exported bytes, never preview an unexported source rig.
+    report = inspect(path, game, dict(max_folded=.02, triangle_budget=100000))
+    if not report["passed"] or report["issues"]:
+        raise ValueError(f"cannot review an invalid export: {report['issues'][:3]}")
+    title, skins, target, distance, note = MODELS[name]
+    layout, data = pack(load(path))
+    clips = game/f"progs/{name}.animations.json"
+    if clips.is_file():
+        manifest = json.loads(clips.read_text())
+        if any(c["start"]+c["count"] > report["frames"] for c in manifest["clips"]):
+            raise ValueError("the clip manifest does not match the exported frames")
+    else:
+        fps = {"bv_net": 12.5}.get(name, 10)
+        loop = name in ("bv_plants", "bv_props")
+        manifest = dict(fps=fps, clips=[dict(name="all", start=0, count=report["frames"], loop=loop, note="",
+                                             seconds=max(.1, (report["frames"]-(not loop))/fps))])
+    manifest.update(layout, title=title, skins=skins, target=target, distance=distance, about=note,
+                    triangles=report["triangles"], sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    textures = {material: base64.b64encode(texture_png(game/f"{material}.tga")).decode()
+                for mesh in layout["meshes"] for material in mesh["skins"]}
+    page = (HERE/"resources/model-review.html").read_text()
+    page = page.replace("__TITLE__", title).replace("__MANIFEST__", json.dumps(manifest))
+    page = page.replace("__TEXTURES__", json.dumps(textures))
+    page = page.replace("__MODEL__", base64.b64encode(gzip.compress(data, mtime=0)).decode())
+    output.mkdir(parents=True, exist_ok=True)
+    (output/f"{name}.html").write_text(page)
+    print(f"Animated review: {(output/f'{name}.html').resolve()}", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", type=Path, default=HERE/"dist/beachvolley")
+    parser.add_argument("--output", type=Path, default=HERE/"build/model-review")
+    parser.add_argument("--model", action="append", choices=MODELS, help="review one model; repeat for several")
+    args = parser.parse_args()
+    for selected in args.model or MODELS:
+        generate_review(args.game, args.output, selected)

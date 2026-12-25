@@ -16,14 +16,7 @@ import time
 
 from hand_view import png_from_tga
 from run import HERE, stage_runtime
-
-
-def stage_asset(source, destination):
-    # Immutable assets may be large. Each test still has independent configs.
-    if Path(source).suffix in (".dat", ".md3", ".mdl", ".wav", ".bsp", ".lit", ".png", ".tga", ".json"):
-        os.link(source, destination)
-        return destination
-    return shutil.copy2(source, destination)
+from test_mod import UNATTENDED, render_environment, stage_asset
 
 
 def digest(path):
@@ -50,11 +43,10 @@ def capture_case(binary, basedir, output, name, width, height, scale, timeout):
                         bv_hud_style=0, bv_court_map=0, bv_coaching=0, bv_shot_details=0, gamma=1, contrast=1)
         (target / "fixture.cfg").write_text("exec beach.cfg\n" + "".join(
             f"set {key} {value}\n" for key, value in settings.items()) + "map beach\n")
-        command = [str(binary), "-basedir", str(runtime), "-game", "beachvolley", "-nohome",
+        command = [str(binary), *UNATTENDED, "-basedir", str(runtime), "-game", "beachvolley", "-nohome",
                    "-nolan", "-noudp", "-nosound", "-window", "-width", str(width), "-height", str(height),
                    "-nojoy", "-nomouse", "-fsaa", "4", "+exec", "fixture.cfg"]
-        env = dict(os.environ, SDL_VIDEO_DRIVER="offscreen", SDL_AUDIO_DRIVER="dummy",
-                   LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="2")
+        env = render_environment()
         log = output / f"{name}.log"
         with log.open("w") as stream:
             process = subprocess.Popen(command, cwd=runtime, env=env, stdout=stream,

@@ -132,8 +132,21 @@ float(vector position, float side, float net, float under, float antenna,
     return BV_LandingResult(position, side, net, under);
 };
 
+/* Dry sand kicked up by a ball, a landing or a dive. */
+void(vector position, float amount) BV_SandPuff =
+{
+    if (position_y > 340) return;
+    position_z = 1;
+    particle(position, '0 0 14', 120, amount);
+};
+
 void(vector position) BV_FinishRally =
 {
+    if (position_z <= BV_RADIUS + 0.1 && vlen(bv_ball.velocity) > 60)
+    {
+        BV_SandPuff(position, 26);
+        sound(bv_ball, 2, "beach/sand.wav", BV_Clamp(vlen(bv_ball.velocity) / 700, 0.25, 0.8), 1);
+    }
     bv_ball_state = BV_DEAD;
     bv_ball.velocity = '0 0 0';
     bv_ball_spin = '0 0 0';

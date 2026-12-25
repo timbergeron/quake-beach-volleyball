@@ -1,31 +1,24 @@
 {
-  "engine_sha256": "fdcaea200f1dbb2a05ffca8edeccab41988ea6d2d218dd72243ef272bb1b8d3d",
-  "progs_sha256": "61ffe01017e82dfd5da1b526623d8a77ca2c8441227b7bc93cc716d14547cf5b",
-  "csprogs_sha256": "b9d9d91e6b8ab2c46457c2c012f0b2375946adf27c0421c42a7f889cd4225d8e",
-  "map_sha256": "c2e8f24df57ac7e41261adff54410ea4312be4f3e7a7977de688a8d14814726f",
-  "net_sha256": "a50b441e58b86941e340a38c9df76aaacd14f5a22b3a7db6c2243f1cfb03cd6a",
-  "net_skin_sha256": "f47e4ac01316610350bde279e847698e13e6b586dffb4254d509ea86a3c23584",
-  "athlete_sha256": "8de67bc164d0974c5bdcfb7dc722dacd228a3db17d836cf43b926665a5a98275",
-  "athlete_away_sha256": "8403b186026004523db31eee3a199c8d97ccb93cacfddc458a7c4b2d3aba7525",
-  "hands_sha256": "5d33b1e5c44676b605dad738ab054a51e2089e49df47cf8ccb1517aa03de513a",
-  "schema": "beachvolley.engine-review.v1",
-  "captured_on": "2026-10-07",
+  "engine_sha256": "efabce8de5646e4a244cb6dce477a168057fa490c7e788d682a440c49df51b66",
+  "progs_sha256": "757944ed71f09bfceaed2f0eb4c6245b2cf3bdbe072381d44ec62fd4d2778506",
+  "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
+  "map_sha256": "98a47db8c1e9a73f3c118c55ddcf620baad2814ab6e77a616cb72794a3c03cb4",
+  "models_sha256": {
+    "bv_athlete.iqm": "21793170a803a797465a8368604340654ccc17298c9aac82771fc266c409f567",
+    "bv_ball.iqm": "59b1920556a924f0a78edc320a5e7d782685bbc5f67ab805e90eadcc774b1067",
+    "bv_hands.iqm": "51a2f40f886b4ba88d8e4673beecb5f3cf474b71af9382304344482cfa935f94",
+    "bv_net.iqm": "a9bf6b716c4b7c7e06c160dd38260ef5986370332ec47ee1a6451f6780239060",
+    "bv_plants.iqm": "6f1fd3070024b68185ac0577311868a048a403abb0bfc8359b49e1ac5951b8d0",
+    "bv_props.iqm": "965a66cef3646ebe42fe6115d53ca01669b100cb5d4309efb9e8bf5795996a13"
+  },
   "complete": true,
-  "selected_cases": [
-    "gameplay",
-    "play",
-    "match",
-    "match-set",
-    "net-hit",
-    "net-hardware",
-    "net-hero"
-  ],
   "results": [
     {
       "name": "gameplay",
       "passes": [
         "hud-decimal-no-float-tail",
         "hud-decimal-carries-correctly",
+        "training-guide-defaults-to-off",
         "serve-technique",
         "serve-variable-speed",
         "serve-variable-arc",
@@ -64,8 +57,11 @@
         "timing-cue-valid-near-ball",
         "timing-cue-sent-for-reachable-ball",
         "timing-cue-clears-for-distant-ball",
-        "athletic-jump",
+        "jump-lifts-feet-65cm",
         "holding-jump-does-not-autohop",
+        "low-gravity-keeps-jump-height",
+        "high-gravity-keeps-jump-height",
+        "jump-eyes-below-tape-hands-above",
         "dive-and-recovery",
         "frame-rate-independent-ball",
         "preview-matches-live-landing",
@@ -101,7 +97,7 @@
         "net-stall-preview-matches-live",
         "expired-airborne-ball-cannot-score",
         "post-top-does-not-let-ball-through",
-        "net-md3-spawned-without-solid-mesh",
+        "net-model-spawned-without-solid-mesh",
         "net-wings-extend-past-court",
         "lower-band-catches-overlapping-ball",
         "ball-clears-below-regulation-panel",
@@ -239,6 +235,40 @@
         "unreachable-ball-does-not-trigger-futile-dive",
         "bot-cannot-dive-across-opponent-half",
         "next-serve-clears-dive-and-contact-state",
+        "block-sweeps-fast-incoming-ball",
+        "block-cannot-steal-opponent-set",
+        "cut-outside-committed-hands-beats-block",
+        "roll-above-hands-beats-block",
+        "block-does-not-catch-outgoing-ball",
+        "early-jump-leaves-opening",
+        "grounded-hands-are-not-a-block",
+        "serve-cannot-be-blocked",
+        "serve-crossing-cannot-be-blocked",
+        "look-cannot-retarget-airborne-block",
+        "live-block-physically-reflects-ball",
+        "block-does-not-add-attack-power",
+        "beach-block-counts-first-team-touch",
+        "one-jump-cannot-repeat-block-touch",
+        "blocker-can-play-next-team-touch",
+        "block-leaves-two-ordinary-touches",
+        "block-plus-three-touches-is-four-touch-fault",
+        "block-deflected-out-is-charged-to-blocker",
+        "block-double-contact-exception-is-consumed-once",
+        "own-team-set-cannot-be-blocked",
+        "rmb-and-jump-start-contextual-block",
+        "block-uses-authored-body-and-hand-animation",
+        "block-hands-visible-at-contact-phase",
+        "menu-cancels-block-input",
+        "front-teammate-takes-block-role",
+        "human-at-net-gets-partner-court-coverage",
+        "human-block-intent-sends-front-partner-to-cover",
+        "mirrored-team-block-has-same-reach",
+        "attacker-recognizes-committed-block",
+        "attack-query-preserves-live-state",
+        "attack-selection-finds-opening-around-block",
+        "receiver-selection-can-choose-blocker-after-deflection",
+        "defense-releases-roles-on-team-touch",
+        "practice-clears-block-state",
         "visible-topspin-rotates-forward",
         "topspin-draw-crosses-vertical-smoothly",
         "visible-sidespin-rotates-about-vertical",
@@ -287,6 +317,13 @@
       "custom_font": null
     },
     {
+      "name": "visual",
+      "passes": [],
+      "screenshot": "court.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
       "name": "play",
       "passes": [
         "serve-contact",
@@ -295,6 +332,46 @@
       ],
       "screenshot": "serve-preparation.tga",
       "contact_screenshot": "play-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "opposite",
+      "passes": [
+        "serve-contact",
+        "serve-quality",
+        "serve-landed-in"
+      ],
+      "screenshot": "opposite-serve.tga",
+      "contact_screenshot": "opposite-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "sweet",
+      "passes": [
+        "serve-contact",
+        "serve-quality",
+        "serve-landed-in"
+      ],
+      "screenshot": "sweet-serve.tga",
+      "contact_screenshot": "sweet-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "late",
+      "passes": [
+        "serve-contact",
+        "serve-quality",
+        "late-serve-misses"
+      ],
+      "screenshot": "late-serve.tga",
+      "contact_screenshot": "late-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "compact",
+      "passes": [],
+      "screenshot": "compact-hud.tga",
+      "contact_screenshot": null,
       "custom_font": true
     },
     {
@@ -318,6 +395,164 @@
       "custom_font": true
     },
     {
+      "name": "bot-dive",
+      "passes": [
+        "physical-dive-and-pose",
+        "live-emergency-dig",
+        "dig-recovery"
+      ],
+      "screenshot": "bot-dive.tga",
+      "contact_screenshot": "bot-dive-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "bot-dive-fast",
+      "passes": [
+        "physical-dive-and-pose",
+        "live-emergency-dig",
+        "dig-recovery"
+      ],
+      "screenshot": "bot-dive-fast.tga",
+      "contact_screenshot": "bot-dive-fast-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "jump-serve",
+      "passes": [
+        "serve-contact",
+        "serve-quality",
+        "live-jump-topspin",
+        "realistic-jump-height",
+        "serve-landed-in"
+      ],
+      "screenshot": "jump-serve-serve.tga",
+      "contact_screenshot": "jump-serve-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "receive-float",
+      "passes": [
+        "manual-physical-contact",
+        "timing-and-control"
+      ],
+      "screenshot": "receive-float.tga",
+      "contact_screenshot": "receive-float-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "receive-topspin",
+      "passes": [
+        "manual-physical-contact",
+        "timing-and-control"
+      ],
+      "screenshot": "receive-topspin.tga",
+      "contact_screenshot": "receive-topspin-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "receive-early",
+      "passes": [
+        "manual-physical-contact",
+        "timing-and-control"
+      ],
+      "screenshot": "receive-early.tga",
+      "contact_screenshot": "receive-early-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "receive-late",
+      "passes": [
+        "manual-physical-contact",
+        "timing-and-control"
+      ],
+      "screenshot": "receive-late.tga",
+      "contact_screenshot": "receive-late-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "match-topspin",
+      "passes": [
+        "opponent-jump-topspin",
+        "live-receive-set-attack-return",
+        "point-scored-once"
+      ],
+      "screenshot": "match-topspin.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "block",
+      "passes": [
+        "physical-jump-and-pose",
+        "coordinated-court-coverage",
+        "live-contact-or-roll-opening"
+      ],
+      "screenshot": "block.tga",
+      "contact_screenshot": "block-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "block-roll",
+      "passes": [
+        "physical-jump-and-pose",
+        "coordinated-court-coverage",
+        "live-contact-or-roll-opening"
+      ],
+      "screenshot": "block-roll.tga",
+      "contact_screenshot": "block-roll-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "block-bot",
+      "passes": [
+        "physical-jump-and-pose",
+        "coordinated-court-coverage",
+        "live-contact-or-roll-opening"
+      ],
+      "screenshot": "block-bot.tga",
+      "contact_screenshot": "block-bot-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "block-fast",
+      "passes": [
+        "physical-jump-and-pose",
+        "coordinated-court-coverage",
+        "live-contact-or-roll-opening"
+      ],
+      "screenshot": "block-fast.tga",
+      "contact_screenshot": "block-fast-contact.tga",
+      "custom_font": true
+    },
+    {
+      "name": "net-hero",
+      "passes": [],
+      "screenshot": "net-hero.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "net-opposite",
+      "passes": [],
+      "screenshot": "net-opposite.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "net-close",
+      "passes": [],
+      "screenshot": "net-close.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "net-post",
+      "passes": [],
+      "screenshot": "net-post.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
       "name": "net-hit",
       "passes": [
         "live-mesh-impact-and-recoil"
@@ -327,25 +562,50 @@
       "custom_font": true
     },
     {
+      "name": "net-antenna",
+      "passes": [
+        "live-antenna-fault"
+      ],
+      "screenshot": "net-antenna.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
       "name": "net-hardware",
       "passes": [],
       "screenshot": "net-hardware.tga",
       "contact_screenshot": null,
       "custom_font": true
-    },
-    {
-      "name": "net-hero",
-      "passes": [],
-      "screenshot": "net-hero.tga",
-      "contact_screenshot": null,
-      "custom_font": true
     }
   ],
-  "default_heap_mib": 384,
-  "cache_used_mib": 288.4,
-  "cache_peak_mib": 288.4,
-  "cache_budget_mib": 409,
-  "cache_evictions": 0,
-  "render_wall_timeout_seconds": 300,
-  "fixed_simulation_timestep": true
+  "selected_cases": [
+    "gameplay",
+    "visual",
+    "play",
+    "opposite",
+    "sweet",
+    "late",
+    "compact",
+    "match",
+    "match-set",
+    "bot-dive",
+    "bot-dive-fast",
+    "jump-serve",
+    "receive-float",
+    "receive-topspin",
+    "receive-early",
+    "receive-late",
+    "match-topspin",
+    "block",
+    "block-roll",
+    "block-bot",
+    "block-fast",
+    "net-hero",
+    "net-opposite",
+    "net-close",
+    "net-post",
+    "net-hit",
+    "net-antenna",
+    "net-hardware"
+  ]
 }

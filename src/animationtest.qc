@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
-/* Exercise clip selection through real player state, including MD3 frames
+/* Exercise clip selection through real player state, including frames
  * above 255, directional footwork, preparation, and the recovery boundary.
  */
 void(entity player) BV_RunAnimationTests =

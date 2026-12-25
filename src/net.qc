@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
-/* MD3 cloth flex is cosmetic; the shared swept collision stays deterministic. */
+/* Cloth flex is cosmetic; the shared swept collision stays deterministic. */
 entity bv_net;
 float bv_net_started, bv_net_region, bv_net_direction;
 
@@ -11,7 +11,7 @@ void() BV_SpawnNet =
     bv_net.movetype = MOVETYPE_NONE;
     bv_net.solid = SOLID_NOT;
     bv_net.effects = BV_EF_NOSHADOW;
-    setmodel(bv_net, "progs/bv_net.md3");
+    setmodel(bv_net, "progs/bv_net.iqm");
     setorigin(bv_net, '0 0 0');
     bv_net_started = -1;
 };

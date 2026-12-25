@@ -21,6 +21,7 @@ matchrules.qc
 blocktest.qc
 animationtest.qc
 handview.qc
+modelview.qc
 bottest.qc
 servetest.qc
 receivetest.qc

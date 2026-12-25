@@ -14,7 +14,7 @@ class RuntimeLinks(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="beachvolley-links-")
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()  # macOS links /var
         self.runtime = self.root / "runtime"
         self.bases = [self.root / name for name in ("base-a", "base-b")]
         self.engines = [self.root / name for name in ("engine-a", "engine-b")]

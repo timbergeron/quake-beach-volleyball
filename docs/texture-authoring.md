@@ -1,35 +1,32 @@
-# Painting better textures for the current MD3 models
+# Painting better textures
 
-Download [texture-paint-kit.zip](https://github.com/timbergeron/quake-beach-volleyball/releases/download/v0.7.0/texture-paint-kit.zip),
-unzip it and open its `index.html`. To regenerate a kit from a built game:
+Build the game, then export a kit and open its `index.html`:
 
 ```sh
 python3 texture_kit.py --output build/new-texture-kit
 ```
 
-The sibling harness must include `tools/texture_kit.py`. Use a new or empty
-output directory. This command exports the current game textures and UVs; it
-does not change the runtime assets or generate the proposed improved artwork.
+Use a new or empty output directory. The command exports the current textures and
+UVs; it does not change the game or create new artwork.
 
-These PNGs are lossless conversions of the current game textures. The SVGs
-show the exact UV edges from the delivered MD3s, with the image origin at the
-top left. Open `index.html` to see them together. Do not include the blue UV
-lines or orange labels in the finished texture.
+The PNGs are lossless copies. The SVGs show each model's exact UV edges, with the
+origin at the top left. Do not include the blue UV lines or orange labels in a
+finished texture.
 
-Work in this order: first-person hands, athlete skin/uniforms, cap/sunglasses,
-ball, net. Keep layered working files and export a flattened PNG for each asset.
-The current QSS-M MD3 material path uses a color texture and vertex lighting;
+Work in this order: first-person hands, athlete skin, kits, ball, net, scenery. Keep layered working files and export a flattened PNG for each asset.
+These materials use a color texture and vertex lighting;
 normal, roughness and metallic maps will not be consumed by these materials.
 Use neutral diffuse color with restrained painted surface detail.
 
 | Output PNG | Current dimensions | Purpose |
 | --- | --- | --- |
 | `bv_hands.png` | 512 × 2048 | Both first-person hands and forearms |
-| `bv_athlete.png` | 2048 × 2048 | Home athlete skin, hair and painted uniform |
-| `bv_athlete_away.png` | 2048 × 2048 | Away athlete, identical UV layout |
-| `bv_kit.png` | 512 × 512 | Shared cap, brim, shield sunglasses and temples |
-| `bv_ball.png` | 512 × 512 | Spherical volleyball skin |
+| `bv_athlete.png` | 2048 × 2048 | Plain athlete skin, shared by every kit |
+| `bv_kit_home1.png`, `bv_kit_home2.png` | 1024 × 1024 | Home jersey, shorts, cap, hair, shield |
+| `bv_kit_away1.png`, `bv_kit_away2.png` | 1024 × 1024 | Away kit, identical UV layout |
+| `bv_ball.png` | 1024 × 512 | Volleyball skin |
 | `bv_net.png` | 1024 × 1024 | Net bands, cords, padding, metal and antennas |
+| `bv_scenery.png` | 1024 × 1024 | Banners, wood, weave, leaves, bark and plain colour |
 
 For a first pass, keep these dimensions. You can paint at twice the resolution
 and reduce to the listed sizes for delivery. If you deliver a larger version,
@@ -83,40 +80,32 @@ strip. The strip wraps around the arm horizontally, so its left/right edges
 need matching color and texture. Keep the existing four-pixel outer gutters.
 Some hand UVs reuse skin areas; asymmetric large marks can repeat or mirror.
 
-**Athletes — `bv_athlete.png`, then `bv_athlete_away.png`**
+**Athlete skin — `bv_athlete.png`**
 
-> Refine this exact anatomical texture atlas for an adult male beach volleyball
-> athlete. Keep face, ears, lips, hands, feet, hair and all clothing boundaries
-> registered. Match the hand texture's fair, lightly sun-tanned skin. Add subtle
-> pores, natural facial color variation, faint stubble, gentle lip detail and
-> restrained muscle definition through color variation. Improve the existing
-> uniform with fine performance-fabric weave and subtle stitching at its existing
-> edges. Preserve the Norway flag, NOR lettering and number 1 exactly. Home kit
-> remains navy; away kit remains red. Preserve the shorts color and design.
+> Refine this exact anatomical skin atlas for an adult male beach volleyball
+> athlete. Keep face, ears, lips, hands and feet registered. Match the hand
+> texture's fair, lightly sun-tanned skin. Add subtle pores, natural facial color
+> variation, faint stubble, gentle lip detail and restrained muscle definition
+> through color variation.
 
-Finish the home skin first. Transfer identical exposed-skin improvements to the
-away atlas, then edit its uniform separately. This keeps the two athletes
-consistent. Preserve the current white lettering and flag with masks if the
-generator cannot reproduce them exactly.
+The jersey, shorts and cap are separate meshes, so paint plain skin beneath them.
 
-**Cap and sunglasses — `bv_kit.png`**
+**Kits — `bv_kit_home1.png`, then the other three**
 
-> Improve the existing cap and sunglasses materials without moving atlas regions.
-> Navy cap fabric has fine woven texture and understated stitching. The full sun
-> shield uses a smooth cyan-to-deep-blue mirrored coating with a restrained broad
-> sky-colored reflection band and a narrow soft highlight. The frame and temples
-> retain their dark finish. Preserve the current color layout and UV padding.
+> Refine this sportswear atlas in place. Add fine performance-fabric weave and
+> understated stitching along the existing seams and hems. Preserve the Norway
+> flag, NOR lettering and number exactly. Keep the mirrored shield's
+> cyan-to-deep-blue coating and its soft highlight.
 
-The shield samples **x=384..512, y=256..384**; the navy cap/temples sample
-**x=256..384, y=384..512** at the current resolution, with 16-pixel UV insets.
-Use the orange region guide. Skin/uniform/hair regions in this small atlas are
-legacy swatches; current body anatomy uses the separate 2048 × 2048 textures.
-The shield's reflection is painted and stays attached to the texture during play.
+The jersey fills the top half and wraps once around the torso; the shorts sit
+below it, and the cap, hair, shield, frame, trim and brim have patches along the
+bottom. Use the orange region guide. `kit_texture.py` paints all four kits from
+one design, so change shared artwork there when you can.
 
 **Ball — `bv_ball.png`**
 
 > Refine the supplied spherical volleyball texture map in place. Preserve every
-> existing curved white, yellow and blue panel, seam, valve and BEACH wordmark.
+> existing curved white, yellow and blue panel, seam, valve and BEACH mark.
 > Add fine embossed synthetic-leather grain, small consistent dimples, subtle
 > manufacturing variation and lightly recessed seams. Keep panel colors clean
 > and vivid, with warm off-white instead of blown-out pure white. Use neutral
@@ -130,8 +119,8 @@ panel construction and avoid adding large new details around those poles.
 **Net — `bv_net.png`**
 
 > Refine this exact material atlas for professional beach volleyball equipment.
-> Navy bands use fine woven canvas; cords use dark braided synthetic fiber;
-> padded posts use navy vinyl with restrained seams; metal fittings use satin
+> Blue bands use fine woven canvas; cords use dark braided synthetic fiber;
+> padded posts use blue vinyl with yellow bands and BEACH lettering; metal fittings use satin
 > stainless steel with subtle machining variation; antennas retain clean red
 > and warm-white fiberglass sections. Preserve all region boundaries and
 > dominant colors. Keep detail small and contrast restrained for distant views.
@@ -152,7 +141,7 @@ overlay shows the actual sampled areas; large artwork elsewhere may not appear.
 The open mesh is modeled cord geometry: paint its cord material, not a picture
 of a complete net over the atlas.
 
-Return the six finished PNGs together, keeping filenames and a consistent skin
+Return the finished PNGs together, keeping filenames and a consistent skin
 palette. Keep the layered working files for later changes. Integration will
 update the source textures, generated copies and quality hashes, then review the
 setting, float contact, both cuts and moving bodies in the browser and QSS-M.
