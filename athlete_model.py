@@ -21,6 +21,7 @@ from iqmharness.format import Frame, Joint, Mesh, Model
 from iqmharness.math3 import IDENTITY, concat
 from iqmharness.materials import write_tga
 from iqmharness.quality import export, save_json
+from motion_contract import stroke_contract
 from iqmharness.skin import add_cull_bounds, merge, reduce_weights
 
 HEAD = {"head": 1}
@@ -349,9 +350,12 @@ def textures(progs):
 def generate_athlete(game, reports=None):
     progs = Path(game)/"progs"
     textures(progs)
-    report = export(model(), progs/"bv_athlete.iqm", game, CONTRACT, poses=None if reports else 24)
-    save_json(progs/"bv_athlete.animations.json", player.animation_manifest())
+    manifest = player.animation_manifest()
+    contract = dict(CONTRACT, **stroke_contract(manifest["clips"], rig()["bones"], view=False))
+    report = export(model(), progs/"bv_athlete.iqm", game, contract, poses=None if reports else 24)
+    save_json(progs/"bv_athlete.animations.json", manifest)
     if reports:
+        save_json(Path(reports)/"athlete.contract.json", contract)
         save_json(Path(reports)/"athlete.report.json", report)
     print(f"Athlete: {report['joints']} joints, {report['triangles']} triangles, {report['frames']} poses, "
           f"{report['bytes']/1e6:.1f} MB", flush=True)

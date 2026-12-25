@@ -34,7 +34,7 @@ class HandAssets(unittest.TestCase):
         center = player.add(bone["head"], player.mul(axis, t))
         self.assertGreater(point[2]-center[2], .04)
         for side in (1, -1):
-            angles = hands.motion("set_load", 1, side)[1]
+            angles = hands.motion("set_touch", 1, side)[1]
             palm = player.mul(player.rotate((0, 0, 1), angles), -1)
             self.assertGreater(palm[0], .6)
             self.assertGreater(palm[2], .25)
@@ -42,6 +42,37 @@ class HandAssets(unittest.TestCase):
         self.assertGreater(palm[0], .99)
         toss = player.mul(player.rotate((0, 0, 1), hands.motion("float_load", .35, 1)[1]), -1)
         self.assertGreater(toss[2], .95)
+
+    def test_pass_keeps_thumbs_together_through_lift(self):
+        for suffix in ("", "_l", "_r", "_low"):
+            for clip, t in (("pass_swing"+suffix, .5), ("pass"+suffix, 0), ("pass"+suffix, .2)):
+                thumbs = []
+                for side in (1, -1):
+                    pose = hands.solve(hands.motion(clip, t, side), side)
+                    tip = hands.flip(hands.rig()["bones"]["finger1-3"]["tail"], side)
+                    thumbs.append(apply(pose["finger1-3"], tip))
+                self.assertLess(math.dist(*thumbs), 1.8, (clip, t))
+
+    def test_contact_transitions_and_block_lanes(self):
+        for side in (1, -1):
+            for load, follow in (("float_load", "float_serve"), ("jump_serve", "spike"),
+                                 ("attack_swing", "spike"), ("block_load", "block_pike"),
+                                 ("block_load", "block_l"), ("block_load", "block_r")):
+                for a, b in zip(hands.motion(load, 1, side), hands.motion(follow, 0, side)):
+                    if isinstance(a, tuple):
+                        self.assertLess(math.dist(a, b), 1e-6, (load, follow))
+                    else:
+                        self.assertAlmostEqual(a, b)
+            center = hands.motion("block_pike", .47, side)
+            self.assertGreater(center[3], hands.motion("block_load", 1, side)[3])
+            for name, lane in (("block_l", 1), ("block_r", -1)):
+                press = hands.motion(name, .47, side)
+                self.assertGreater(lane*(press[0][1]-center[0][1]), 3)
+                self.assertLess(player.rotate((0, 0, -1), press[1])[2], -.25)
+        jump_toss = hands.motion("jump_serve", .12, -1)
+        self.assertGreater(player.rotate((0, 0, -1), jump_toss[1])[2], .65)
+        snap = hands.motion("spike", 1/6, -1)
+        self.assertLess(player.rotate((0, 0, -1), snap[1])[2], -.9)
 
     def test_shared_frames_and_wrist_away_variant(self):
         clips = hands.hand_manifest()["clips"]
@@ -64,7 +95,8 @@ class HandAssets(unittest.TestCase):
         starts = {c["name"]: c["start"] for c in hands.hand_manifest()["clips"]}
         chosen = [starts[name]+offset for name, offset in (("ready", 0), ("approach", 7), ("set_load", 6),
                   ("set", 3), ("float_load", 8), ("float_serve", 2), ("cut", 3), ("cut_away", 3),
-                  ("poke", 0), ("poke", 5), ("spike", 1), ("float_serve", 8))]
+                  ("poke", 0), ("poke", 5), ("spike", 1), ("float_serve", 8),
+                  ("approach", 14), ("takeoff", 4), ("attack_load", 0), ("attack_swing", 2), ("spike", 6), ("attack_land", 6))]
         full.frames = [full.frames[i] for i in chosen]
         full.bounds = [full.bounds[i] for i in chosen] if full.bounds else full.bounds
         model = loads(encode(full))

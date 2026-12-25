@@ -34,6 +34,10 @@
 .float bv_anim_clip, bv_anim_started, bv_anim_next, bv_anim_phase;
 .float bv_anim_air, bv_anim_air_started;
 .float bv_anim_cut;
+// The approach had already swung the arms up when the feet left the sand.
+.float bv_anim_swept;
+// How the ball is met, and when the pass or set being finished was struck.
+.float bv_pass_lane, bv_finish_started;
 .vector bv_swing_aim;
 .float bv_blocking, bv_block_started, bv_block_contacted, bv_takeoff_at;
 .vector bv_block_normal;

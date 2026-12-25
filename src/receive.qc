@@ -60,6 +60,110 @@ vector(entity player) BV_ReadIncoming =
     return normalize(flight_velocity);
 };
 
+/* Presentation only: which side of the body the ball will reach, and how soon.
+ * The platform is offered where the ball arrives, late, as passers do. Reach,
+ * timing and the rebound never read this lane.
+ */
+const float BV_LANE_FRONT = 0;
+const float BV_LANE_LEFT = 1;
+const float BV_LANE_RIGHT = 2;
+const float BV_LANE_LOW = 3;
+const float BV_LANE_BUMP = 4;     // Forearm set: the platform carries on overhead.
+const float BV_LANE_BACK = 5;     // Hand set released behind the setter.
+float(entity player) BV_ReadPlatform =
+{
+    local vector hand, relative, incoming, heading, left, arrival;
+    local float radius, gravity, height, fall, closest, sideways, forward, wide;
+    if (bv_ball_state != BV_LIVE) return 10;
+    // The contact zone is shared output; a visual read must not disturb it.
+    hand = bv_hand_position;
+    radius = bv_hand_radius;
+    BV_ContactZone(player, bv_ball.origin);
+    relative = bv_ball.origin - bv_hand_position;
+    closest = BV_ReceiveError(player);
+    gravity = BV_Clamp(autocvar_bv_gravity, 100, 800);
+    incoming = bv_ball.velocity - player.velocity;
+    // Default to the falling ball reaching hand height...
+    height = incoming_z * incoming_z + 2 * gravity * relative_z;
+    fall = 0;
+    if (height > 0) fall = BV_Clamp((incoming_z + sqrt(height)) / gravity, 0, 10);
+    arrival = relative + incoming * fall - '0 0 0.5' * (gravity * fall * fall);
+    // ...but a driven ball meets the arms first, wherever it passes nearest.
+    if (closest > 0 && closest < 0.6)
+    {
+        heading = relative + incoming * closest - '0 0 0.5' * (gravity * closest * closest);
+        if (vlen(heading) < bv_hand_radius)
+        {
+            fall = closest;
+            arrival = heading;
+        }
+    }
+    bv_hand_position = hand;
+    bv_hand_radius = radius;
+    // Leave a ball that lands well outside reach to footwork, or a partner.
+    if (vlen(arrival) > 45)
+    {
+        player.bv_pass_lane = BV_LANE_FRONT;
+        return 10;
+    }
+    heading = BV_Heading(player.v_angle_y);
+    left = '0 0 0';
+    left_x = -heading_y;
+    left_y = heading_x;
+    sideways = arrival * left;
+    forward = arrival * heading;
+    // A chosen side is kept through small drift, so the arms do not flicker.
+    wide = 7;
+    if (player.bv_pass_lane == BV_LANE_LEFT || player.bv_pass_lane == BV_LANE_RIGHT) wide = 4;
+    if (player.bv_action == 2)
+    {
+        // Setters get under the ball. Only a long reach, or feet still running at
+        // the touch, needs the split step; once taken, the step is kept.
+        player.bv_pass_lane = BV_LANE_FRONT;
+        incoming = player.velocity;
+        incoming_z = 0;
+        if (player.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT || arrival_z < -14 || forward > 20 ||
+            (fall < 0.12 && vlen(incoming) > 60)) player.bv_pass_lane = BV_LANE_LOW;
+        return fall;
+    }
+    player.bv_pass_lane = BV_LANE_FRONT;
+    if (sideways > wide) player.bv_pass_lane = BV_LANE_LEFT;
+    else if (sideways < -wide) player.bv_pass_lane = BV_LANE_RIGHT;
+    else if (arrival_z < -8 || forward > 12) player.bv_pass_lane = BV_LANE_LOW;
+    return fall;
+};
+
+/* Seconds until a jump would put the attacker at the peak as the ball drops to
+ * attack height. Presentation only; -10 means there is no ball to time.
+ */
+float() BV_TakeoffTime =
+{
+    local float gravity, height;
+    if (bv_ball_state != BV_LIVE) return -10;
+    gravity = BV_Clamp(autocvar_bv_gravity, 100, 800);
+    height = bv_ball.velocity_z * bv_ball.velocity_z + 2 * gravity * (bv_ball.origin_z - BV_ATTACK_HEIGHT);
+    if (height < 0) return -10;
+    return (bv_ball.velocity_z + sqrt(height) - BV_JumpSpeed()) / gravity - 0.04;
+};
+
+/* Seconds until an airborne attacker's hand meets the ball. Both are falling
+ * freely, so they close at a steady rate. Returns 10 without a hit to swing at.
+ */
+float(entity player) BV_SwingTime =
+{
+    local vector relative, closing;
+    local float arrival;
+    if (bv_ball_state != BV_LIVE || !(player.bv_armed_until > time || (player.bv_assisted && player.bv_preparing))) return 10;
+    relative = bv_ball.origin - player.origin;
+    closing = bv_ball.velocity - player.velocity;
+    if (closing_z > -20) return 10;
+    arrival = (66 - relative_z) / closing_z;
+    relative = relative + closing * arrival - BV_Heading(player.v_angle_y) * 17;
+    relative_z = 0;
+    if (arrival < -0.25 || vlen(relative) > 34) return 10;
+    return arrival;
+};
+
 void(entity player, vector contact) BV_BuildReceive =
 {
     local vector heading, desired, read, normal, incoming, horizontal;

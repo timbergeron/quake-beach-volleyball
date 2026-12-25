@@ -39,6 +39,14 @@ def axis_rotation(axis, degrees):
     return ((t*x*x+c, t*x*y-s*z, t*x*z+s*y), (t*x*y+s*z, t*y*y+c, t*y*z-s*x), (t*x*z-s*y, t*y*z+s*x, t*z*z+c))
 
 
+def tuck_thumb(local, lateral, dorsal, grip):
+    """Bring the thumb forward alongside the index and flatten the pad."""
+    if not grip:
+        return local
+    tuck = math3.rotation_product(axis_rotation(dorsal, -25*grip), axis_rotation(lateral, -25*grip))
+    return math3.rotation_product(tuck, local)
+
+
 def align(a, b):
     a, b = unit(a), unit(b)
     axis, cosine = cross(a, b), max(-1, min(1, dot(a, b)))
@@ -351,6 +359,15 @@ def sample(clip, t):
     for (ta, a), (tb, b) in zip(clip.keys, clip.keys[1:]):
         if ta <= t <= tb and tb > ta:
             break
+    # Linear wrist interpolation cuts inside the arc and buckles both
+    # elbows, especially while turning into a wide receive.
+    if a["joined"] == b["joined"] == 1:
+        arc = player.platform(state, *state["platform_arc"])
+        # Keep the interpolated elbow poles selected by natural_arms.
+        # Restoring the authored poles here twists the shoulders at the join.
+        for key in ("left", "right", "lh", "rh"):
+            state[key] = arc[key]
+        return state
     share = smooth((t-ta)/(tb-ta))
     for side, _, hand_key, *_ in SIDES:
         size = lambda v: math.sqrt(dot(v, v))
@@ -438,8 +455,16 @@ def solve(state, data=None):
             curl = min(finger_val*cascade, .64)*(48, 65, 40)[joint-1]
             bend = unit(cross(sub(bone["tail"], bone["head"]), mul(dorsal, -1)))
             local = axis_rotation(bend, curl*(.35 if number == 1 else 1))
+            if joint == 1 and number > 1 and state["spread"]:
+                # Fan at the knuckles in the palm plane. The guide hand
+                # closes as the hitting hand opens.
+                spread = state["spread"]
+                if spread > 0:
+                    spread *= 1-smooth((finger_val-.15)/.25)
+                local = math3.rotation_product(axis_rotation(dorsal, -side*spread*(3.3-number)), local)
             if number == 1 and joint == 1:
                 local = math3.rotation_product(axis_rotation(longitudinal, -side*finger_val*18), local)
+                local = tuck_thumb(local, mul(lateral, -side), mul(dorsal, -side), state["joined"])
             result[name+s] = math3.concat(parent, about(local, bone["head"], bone["head"]))
         root = add(hip, (HIP_JOINT[0], side*HIP_JOINT[1], HIP_JOINT[2]))
         knee_pole = state.get("lknee" if side > 0 else "rknee", (1, side*.22, 0))
@@ -485,17 +510,24 @@ def arm_strain(state, side):
 
 
 def natural_arms(state):
-    """Choose each elbow's direction. Authored poses fix hands, not elbows."""
+    """Choose each elbow's direction. Authored poses fix hands, not elbows.
+
+    A pose with ``elbows`` set also asks for its own direction, which then
+    outweighs comfort by that much.
+    """
     result = dict(state)
     for side, _, hand_key, pole_key, _ in SIDES:
         direction = unit(sub(state[hand_key], _shoulder_world(state, side)))
         first = unit(cross(direction, (0, 0, 1) if abs(direction[2]) < .95 else (1, 0, 0)))
         second = cross(direction, first)
+        wanted = state[pole_key]
+        wanted = unit(sub(wanted, mul(direction, dot(wanted, direction))))
         options = []
         for step in range(36):
             angle = math.tau*step/36
             pole = add(mul(first, math.cos(angle)), mul(second, math.sin(angle)))
-            options.append((arm_strain({**result, pole_key: pole}, side), step, pole))
+            asked = 12*state["elbows"]*(1-dot(pole, wanted))
+            options.append((arm_strain({**result, pole_key: pole}, side)+asked, step, pole))
         result[pole_key] = min(options)[2]
     return result
 

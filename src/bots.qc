@@ -468,6 +468,26 @@ float(entity actor, float side) BV_TryBotDive =
     return TRUE;
 };
 
+/* Attackers wait behind the hitting point and run in, so the last two steps
+ * end at takeoff. The run-in is skipped unless there is time for all of it,
+ * and nobody backs away from the spot once the ball is on its way down.
+ */
+vector(entity actor, float side) BV_ApproachOffset =
+{
+    local vector offset, delta;
+    local float wait, speed;
+    speed = BV_Clamp(autocvar_bv_bot_speed, 80, 220);
+    wait = bv_intercept_time - BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.08;
+    // Brake through the closing step, from a near-full run before it.
+    offset = '0 0 0';
+    offset_x = side * (50 * BV_Clamp(wait, 0, 0.3) + speed * 0.9 * BV_Clamp(wait - 0.3, 0, 0.5));
+    delta = actor.bv_goal + offset - actor.origin;
+    delta_z = 0;
+    if (vlen(delta) + vlen(offset) > wait * speed) return '0 0 0';
+    if (wait < 0.8 && delta_x * side > 10) return '0 0 0';
+    return offset;
+};
+
 void(entity actor, float side, float forecast) BV_PlanBot =
 {
     local entity receiver, partner;
@@ -548,6 +568,7 @@ void(entity actor, float side, float forecast) BV_PlanBot =
     actor.v_angle_y = vectoyaw(heading);
     actor.angles_y = actor.v_angle_y;
     actor.bv_goal = point - BV_Heading(actor.v_angle_y) * 17;
+    if (kind == BV_SPIKE) actor.bv_goal = actor.bv_goal + BV_ApproachOffset(actor, side);
     actor.bv_goal_x = side * BV_Clamp(fabs(actor.bv_goal_x), 28, 248);
     actor.bv_goal_y = BV_Clamp(actor.bv_goal_y, -112, 112);
     actor.bv_goal_z = 24;

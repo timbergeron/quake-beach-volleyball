@@ -3,6 +3,259 @@
 /* Exercise clip selection through real player state, including frames
  * above 255, directional footwork, preparation, and the recovery boundary.
  */
+void(entity player, vector offset, vector incoming) BV_PassTestBall =
+{
+    BV_TestReset(player);
+    BV_ResetAnimation(player);
+    player.v_angle_y = 0;
+    player.velocity = '0 0 0';
+    player.flags = player.flags | FL_ONGROUND;
+    player.bv_dive_until = 0;
+    player.bv_recover_until = 0;
+    player.bv_serve_contact = 0;
+    player.bv_mode = 1;
+    player.bv_assisted = FALSE;
+    bv_holder = world;
+    bv_ball_state = BV_LIVE;
+    BV_BeginPreparation(player, 1);
+    BV_ContactZone(player, player.origin + '0 0 20');
+    setorigin(bv_ball, bv_hand_position + offset);
+    bv_ball.velocity = incoming;
+    time = time + 0.4;
+};
+
+/* The platform waits low, swings to the side the ball reaches, and holds its
+ * joined finish past the gameplay recovery without delaying the next input.
+ */
+void(entity player) BV_RunPassAnimationTests =
+{
+    local vector hand;
+    local float radius, contact;
+    BV_PassTestBall(player, '300 0 60', '-300 0 0');
+    BV_Animate(player);
+    BV_Assert("pass-waits-with-low-joined-arms", player.bv_anim_clip == BV_ANIM_PASS_LOAD &&
+        player.frame == BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT - 1);
+    player.velocity = '120 0 0';
+    player.bv_anim_next = 0;
+    BV_PassTestBall(player, '400 0 200', '-200 0 200');
+    player.velocity = '120 0 0';
+    BV_Animate(player);
+    BV_Assert("pass-runs-with-free-arms-until-arrival", player.bv_anim_clip == BV_ANIM_RUN &&
+        player.weaponframe >= BV_ANIM_PASS_LOAD && player.weaponframe < BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT);
+
+    BV_PassTestBall(player, '30 0 4', '-300 0 -40');
+    BV_Animate(player);
+    BV_Assert("pass-swings-platform-to-meet-ball", player.bv_anim_clip == BV_ANIM_PASS_SWING);
+    BV_PassTestBall(player, '30 14 4', '-300 0 -40');
+    hand = bv_hand_position; radius = bv_hand_radius;
+    BV_Animate(player);
+    BV_Assert("pass-left-ball-swings-left", player.bv_anim_clip == BV_ANIM_PASS_SWING_L);
+    BV_Assert("pass-side-read-preserves-contact-zone", bv_hand_position == hand && bv_hand_radius == radius);
+    BV_PassTestBall(player, '30 -14 4', '-300 0 -40');
+    BV_Animate(player);
+    BV_Assert("pass-right-ball-swings-right", player.bv_anim_clip == BV_ANIM_PASS_SWING_R);
+    BV_PassTestBall(player, '30 0 -6', '-300 0 -100');
+    BV_Animate(player);
+    BV_Assert("pass-short-ball-goes-low", player.bv_anim_clip == BV_ANIM_PASS_SWING_LOW);
+    BV_PassTestBall(player, '30 90 4', '-300 0 -40');
+    BV_Animate(player);
+    BV_Assert("pass-ignores-ball-out-of-reach", player.bv_anim_clip == BV_ANIM_PASS_LOAD);
+
+    BV_PassTestBall(player, '4 -14 2', '-300 0 -40');
+    BV_Contact(player, bv_ball.origin);
+    contact = time;
+    BV_Animate(player);
+    BV_Assert("pass-contact-keeps-side", player.bv_kind == BV_PASS && player.frame == BV_ANIM_PASS_R);
+    BV_Assert("pass-recovery-length-unchanged", player.bv_recover_until == contact + 0.24);
+    time = contact + 0.32;
+    BV_Animate(player);
+    BV_Assert("pass-finish-outlasts-recovery", time > player.bv_recover_until &&
+        player.bv_anim_clip == BV_ANIM_PASS_R);
+    player.velocity = '120 0 0';
+    time = contact + 0.4;
+    BV_Animate(player);
+    BV_Assert("pass-finish-yields-to-running", player.bv_anim_clip == BV_ANIM_RUN);
+    player.velocity = '0 0 0';
+    BV_BeginPreparation(player, 2);
+    BV_Animate(player);
+    BV_Assert("pass-finish-yields-to-new-input", player.bv_anim_clip == BV_ANIM_SET_LOAD);
+    player.bv_preparing = 0;
+    time = contact + 0.8;
+    BV_Animate(player);
+    BV_Assert("pass-finish-returns-to-ready", player.bv_anim_clip == BV_ANIM_READY);
+};
+
+/* Setters keep their hands folded under a high ball, rise with the legs as it
+ * drops, and hold the reach past the gameplay recovery.
+ */
+void(entity player) BV_RunSetAnimationTests =
+{
+    local float contact, match, touches, team;
+    BV_PassTestBall(player, '0 0 180', '0 0 0');
+    BV_BeginPreparation(player, 2);
+    time = time + 0.6;
+    BV_Animate(player);
+    BV_Assert("set-waits-folded-under-high-ball", player.bv_anim_clip == BV_ANIM_SET_LOAD &&
+        player.frame < BV_ANIM_SET_LOAD + BV_ANIM_SET_LOAD_COUNT - 3 && player.frame > BV_ANIM_SET_LOAD + 2);
+    player.velocity = '120 0 0';
+    bv_ball.velocity = '120 0 120';
+    player.bv_anim_next = 0;
+    BV_Animate(player);
+    BV_Assert("set-runs-with-free-arms-until-arrival", player.bv_anim_clip == BV_ANIM_RUN &&
+        player.weaponframe >= BV_ANIM_SET_LOAD && player.weaponframe < BV_ANIM_SET_LOAD + BV_ANIM_SET_LOAD_COUNT);
+
+    BV_PassTestBall(player, '0 0 40', '0 0 -200');
+    BV_BeginPreparation(player, 2);
+    BV_ContactZone(player, player.origin);
+    setorigin(bv_ball, bv_hand_position + '0 0 40');
+    time = time + 0.4;
+    BV_Animate(player);
+    BV_Assert("set-legs-drive-up-to-ball", player.bv_anim_clip == BV_ANIM_SET_TOUCH);
+    player.velocity = '120 0 0';
+    bv_ball.velocity = '120 0 -200';
+    BV_Animate(player);
+    BV_Assert("set-may-still-stop-under-the-ball", player.bv_anim_clip == BV_ANIM_SET_TOUCH);
+    setorigin(bv_ball, bv_hand_position + '0 0 15');
+    BV_Animate(player);
+    BV_Assert("set-running-in-splits-the-step", player.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT);
+    player.velocity = '0 0 0';
+    bv_ball.velocity = '0 0 -200';
+    BV_Animate(player);
+    BV_Assert("set-keeps-the-step-it-took", player.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT);
+    BV_ResetAnimation(player);
+
+    setorigin(bv_ball, bv_hand_position + '0 0 10');
+    bv_ball.velocity = '0 0 -200';
+    player.bv_pass_lane = BV_LANE_FRONT;
+    BV_Contact(player, bv_ball.origin);
+    contact = time;
+    BV_Animate(player);
+    BV_Assert("set-contact-starts-release", player.bv_kind == BV_SET && player.frame == BV_ANIM_SET);
+    BV_Assert("set-recovery-length-unchanged", player.bv_recover_until == contact + 0.28);
+    time = contact + 0.34;
+    BV_Animate(player);
+    BV_Assert("set-reach-outlasts-recovery", time > player.bv_recover_until && player.bv_anim_clip == BV_ANIM_SET);
+    player.v_angle_y = 180;
+    BV_Animate(player);
+    BV_Assert("set-finish-ignores-looking-around", player.bv_anim_clip == BV_ANIM_SET);
+    player.v_angle_y = 0;
+    time = contact + 0.4;
+    player.velocity = '120 0 0';
+    BV_Animate(player);
+    player.velocity = '0 0 0';
+    BV_Animate(player);
+    BV_Assert("set-run-ends-the-finish-for-good", player.bv_anim_clip != BV_ANIM_SET);
+    player.bv_finish_started = contact;
+    BV_Animate(player);
+    BV_BeginPreparation(player, 1);
+    BV_Animate(player);
+    BV_Assert("set-finish-yields-to-new-input", player.bv_anim_clip != BV_ANIM_SET);
+
+    BV_PassTestBall(player, '0 0 40', '0 0 -200');
+    BV_BeginPreparation(player, 2);
+    player.v_angle_y = 180;
+    time = time + 0.4;
+    BV_ContactZone(player, player.origin);
+    setorigin(bv_ball, bv_hand_position);
+    BV_Contact(player, bv_ball.origin);
+    BV_Animate(player);
+    BV_Assert("set-behind-the-setter-uses-back-set", player.bv_kind == BV_SET && player.bv_anim_clip == BV_ANIM_BACK_SET);
+
+    match = bv_match; touches = bv_touches; team = bv_touch_team;
+    BV_PassTestBall(player, '0 0 2', '0 0 -200');
+    player.bv_kind = BV_PASS;
+    player.bv_last_contact = time;
+    player.bv_finish_started = time;
+    player.bv_recover_until = time + 0.24;
+    player.bv_preparing = 0;
+    player.bv_pass_lane = BV_LANE_BUMP;
+    BV_Animate(player);
+    BV_Assert("set-forearm-second-ball-reaches-overhead", player.bv_anim_clip == BV_ANIM_BUMP_SET);
+    bv_match = match; bv_touches = touches; bv_touch_team = team;
+};
+
+/* The last two steps count down to takeoff, the swing meets the ball, and the
+ * left-foot landing plays once without delaying the next input.
+ */
+void(entity player) BV_RunAttackAnimationTests =
+{
+    local float contact;
+    BV_PassTestBall(player, '0 0 180', '0 0 150');
+    player.bv_mode = 3;
+    player.velocity = '120 0 0';
+    player.bv_anim_next = 0;
+    BV_Animate(player);
+    BV_Assert("attack-runs-with-free-arms-under-high-set", BV_TakeoffTime() > BV_ATTACK_APPROACH &&
+        player.bv_anim_clip == BV_ANIM_RUN);
+    bv_ball.velocity = '0 0 0';
+    setorigin(bv_ball, player.origin + '17 0 0');
+    bv_ball.origin_z = BV_ATTACK_HEIGHT + 0.5 * 313.92 * 0.7 * 0.7;
+    BV_Animate(player);
+    BV_Assert("attack-last-steps-start-before-takeoff", player.bv_anim_clip == BV_ANIM_APPROACH &&
+        player.frame < BV_ANIM_APPROACH + BV_ANIM_APPROACH_COUNT * BV_ATTACK_LOADED);
+    bv_ball.origin_z = BV_ATTACK_HEIGHT;
+    BV_Animate(player);
+    BV_Assert("attack-stays-loaded-until-the-jump", player.bv_anim_clip == BV_ANIM_APPROACH &&
+        player.frame >= BV_ANIM_APPROACH + 6 && player.frame <= BV_ANIM_APPROACH + 8);
+
+    player.flags = player.flags - (player.flags & FL_ONGROUND);
+    player.velocity = '0 0 0';
+    BV_Animate(player);
+    BV_Assert("attack-jump-from-loaded-still-sweeps-the-arms", !player.bv_anim_swept);
+    time = time + 0.3;
+    setorigin(bv_ball, player.origin + '17 0 150');
+    bv_ball.velocity = '0 0 -200';
+    BV_Animate(player);
+    BV_Assert("attack-holds-bow-while-ball-is-high", player.bv_anim_clip == BV_ANIM_ATTACK_LOAD);
+    setorigin(bv_ball, player.origin + '17 0 86');
+    BV_Animate(player);
+    BV_Assert("attack-held-button-keeps-the-bow", player.bv_anim_clip == BV_ANIM_ATTACK_LOAD);
+    player.bv_armed_until = time + 0.3;
+    BV_Animate(player);
+    BV_Assert("attack-swing-starts-before-contact", player.bv_anim_clip == BV_ANIM_ATTACK_SWING &&
+        player.bv_recover_until <= time);
+    setorigin(bv_ball, player.origin + '100 0 86');
+    BV_Animate(player);
+    BV_Assert("attack-does-not-swing-at-a-distant-ball", player.bv_anim_clip == BV_ANIM_ATTACK_LOAD);
+
+    player.bv_depth = 0.5;
+    player.bv_aim = '1 0 0';
+    BV_Contact(player, player.origin + '18 0 64');
+    contact = time;
+    BV_Animate(player);
+    BV_Assert("attack-contact-starts-follow-through", player.bv_kind == BV_SPIKE && player.frame == BV_ANIM_SPIKE);
+    BV_Assert("attack-recovery-length-unchanged", player.bv_recover_until == contact + 0.5);
+    time = contact + 0.6;
+    BV_Animate(player);
+    BV_Assert("attack-holds-finish-until-landing", player.bv_anim_clip == BV_ANIM_SPIKE);
+    player.flags = player.flags | FL_ONGROUND;
+    BV_Animate(player);
+    BV_Assert("attack-lands-on-the-left-foot", player.frame == BV_ANIM_ATTACK_LAND);
+    player.velocity = '120 0 0';
+    time = time + 0.1;
+    BV_Animate(player);
+    BV_Assert("attack-landing-shows-before-running-off", player.bv_anim_clip == BV_ANIM_ATTACK_LAND);
+    time = time + 0.15;
+    BV_Animate(player);
+    BV_Assert("attack-landing-runs-off", player.bv_anim_clip == BV_ANIM_RUN);
+    player.velocity = '0 0 0';
+    BV_Animate(player);
+    BV_Assert("attack-landing-plays-only-once", player.bv_anim_clip == BV_ANIM_READY);
+    player.bv_anim_started = time;
+    BV_Animate(player);
+    BV_BeginPreparation(player, 1);
+    BV_Animate(player);
+    BV_Assert("attack-landing-yields-to-new-input", player.bv_anim_clip != BV_ANIM_ATTACK_LAND);
+
+    // A hit off the sand uses the standing overhead swing, with no landing after it.
+    time = time + 1;
+    BV_BeginPreparation(player, 1);
+    BV_Contact(player, player.origin + '18 0 64');
+    BV_Animate(player);
+    BV_Assert("attack-standing-hit-keeps-feet-down", player.bv_kind != BV_SPIKE ||
+        player.bv_anim_clip == BV_ANIM_FLOAT_SERVE);
+};
+
 void(entity player) BV_RunAnimationTests =
 {
     local float saved_time, saved_frametime, first, phase;
@@ -126,6 +379,10 @@ void(entity player) BV_RunAnimationTests =
     player.bv_prepare_started = time;
     BV_Animate(player);
     BV_Assert("animation-float-serve-loads-dedicated-palm", player.bv_anim_clip == BV_ANIM_FLOAT_LOAD);
+    time = time + BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.07;
+    BV_Animate(player);
+    BV_Assert("animation-float-palm-blends-into-toss-apex",
+        player.frame == BV_ANIM_FLOAT_LOAD + BV_ANIM_FLOAT_LOAD_COUNT - 1 && player.weaponframe == player.frame);
     player.bv_preparing = 0;
     player.bv_kind = BV_SERVE;
     player.bv_last_contact = time;
@@ -133,6 +390,21 @@ void(entity player) BV_RunAnimationTests =
     player.bv_recover_until = time + 0.45;
     BV_Animate(player);
     BV_Assert("animation-float-contact-uses-firm-palm-follow-through", player.bv_anim_clip == BV_ANIM_FLOAT_SERVE);
+    player.bv_recover_until = 0;
+    player.bv_serve_style = BV_TOPSPIN_SERVE;
+    player.bv_preparing = 1;
+    player.bv_prepare_started = time;
+    BV_Animate(player);
+    BV_Assert("animation-topspin-toss-uses-hitting-hand", player.bv_anim_clip == BV_ANIM_JUMP_SERVE &&
+        player.frame < BV_ANIM_JUMP_SERVE + 5);
+    time = time + BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.07;
+    BV_Animate(player);
+    BV_Assert("animation-airborne-topspin-reaches-apex",
+        player.frame == BV_ANIM_JUMP_SERVE + BV_ANIM_JUMP_SERVE_COUNT - 1 && player.weaponframe == player.frame);
+    player.bv_serve_style = BV_FLOAT_SERVE;
+    BV_RunPassAnimationTests(player);
+    BV_RunSetAnimationTests(player);
+    BV_RunAttackAnimationTests(player);
     time = saved_time;
     frametime = saved_frametime;
     BV_TestReset(player);

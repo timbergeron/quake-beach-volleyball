@@ -108,6 +108,21 @@ void(entity player) BV_RunBlockTests =
     BV_Animate(player);
     BV_Assert("block-hands-visible-at-contact-phase", player.frame >= BV_ANIM_BLOCK_PIKE + 6 &&
         player.frame < BV_ANIM_BLOCK_PIKE + BV_ANIM_BLOCK_PIKE_COUNT);
+    // A ball on either edge of the hand box draws a two-handed press.
+    // The rebound cannot change a committed side or retarget the jump.
+    normal = player.bv_block_normal;
+    setorigin(bv_ball, '30 8 94');
+    BV_Animate(player);
+    BV_Assert("block-presses-left-with-both-hands", player.bv_anim_clip == BV_ANIM_BLOCK_L &&
+        player.weaponframe == player.frame);
+    setorigin(bv_ball, '30 -8 94');
+    BV_Animate(player);
+    BV_Assert("block-keeps-committed-press", player.bv_anim_clip == BV_ANIM_BLOCK_L &&
+        player.bv_block_normal == normal);
+    BV_ResetAnimation(player);
+    BV_Animate(player);
+    BV_Assert("block-presses-right-with-both-hands", player.bv_anim_clip == BV_ANIM_BLOCK_R &&
+        player.weaponframe == player.frame && player.bv_block_normal == normal);
     CSEv_BeachMenu_f(TRUE);
     BV_Assert("menu-cancels-block-input", !player.bv_blocking && !player.bv_block_started);
     CSEv_BeachMenu_f(FALSE);

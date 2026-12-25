@@ -121,7 +121,7 @@ sponsor logos. One 64-joint IQM serves all four players through `self.skin`.
 
 ![The home-kit athlete on court in QSS-M](player.png)
 
-`player_assets.py` authors 31 clips and 389 poses at 24 samples per second. The
+`player_assets.py` authors 44 clips and 566 poses at 24 samples per second. The
 first-person hands share those frame ranges and add 13 wrist-away poses.
 
 ```sh
@@ -135,25 +135,49 @@ exact exported bytes and shows their hash. It needs a browser with WebGL 2.
 [The player notes](player.md) cover the rig and the clip inventory.
 
 Live play selects ready movement, forward running, lateral shuffles,
-backpedaling, forearm preparation/contact, deep hand setting, attack approach,
+backpedaling, forearm passing in front, to either side and from one knee, deep hand setting, attack approach,
 two-arm backswing, takeoff, bow-and-arrow preparation, spike/roll follow-through,
 standing float and jump topspin serving, short angled cut shots, block preparation
-and pike blocks, diving, getting up and landing. The
+and center and lateral presses, diving, getting up and landing. The
 game sends poses at Quake's 0.1-second blending pace, selecting
 from the more densely sampled clips. Stride phase follows distance traveled.
 Contact physics and collision still determine when a shot happens.
 
 The library additionally includes back sets, jump sets, closed-knuckle
-pokeys, split steps, lateral block presses, peeling into defense,
+pokeys, split steps, peeling into defense,
 and pancakes. These variants can be reviewed; their separate gameplay actions
 are not implemented yet. The clips contain no entity translation:
 game physics supplies jump height and court movement.
 
+### Stroke checks
+
+Use a current checkout of [iqmharness](https://github.com/timbergeron/iqmharness)
+with `pose_checks` and `transitions`. The athlete and hand exporters build
+[contracts](../motion_contract.py) from fitted bind bones, clip ranges and
+model-specific tolerances. Export checks every selected movement frame on
+the decoded IQM. The rules cover elbow extension through wide passes, wrist
+and thumb separation, palm direction, finger spread, lateral presses, toss
+hand, elbow lead and wrist snap. Fourteen joins per model also check every
+joint for translation or rotation changes at shared poses.
+
+After `python3 player_assets.py`, rerun the generated contracts from the game
+root with the package installed or the sibling checkout on `PYTHONPATH`.
+
+```sh
+for model in athlete hands; do
+  PYTHONPATH=../iqmharness python3 -m iqmharness check "dist/beachvolley/progs/bv_${model}.iqm" \
+    --asset-root dist/beachvolley --contract "build/model-quality/${model}.contract.json" --strict
+done
+```
+
+`test_motion_contract.py` checks the shipped models and verifies that a dropped
+guard and an open grip fail. The QC fixtures cover live timing and clip choice.
+
 ## Anatomical first-person hands
 
-The hand model has 28,121 triangles and 402 poses across 32 clips, with opposed
+The hand model has 28,601 triangles and 579 poses across 45 clips, with opposed
 thumbs, individual finger joints and a separate 512×2048 skin atlas. Stroke
-extensions retract 15% toward the relaxed wrists for a more compact view.
+extensions retract 26% toward the relaxed wrists for a more compact view.
 
 ![Deep-dish setting with flexed fingers and opposed thumbs in QSS-M](hands.png)
 
@@ -169,7 +193,7 @@ These are native QSS-M captures of the current source build. The doubles and
 serve feedback images come from live gameplay fixtures; setting, float
 pose and cut images use fixed poses to show the anatomy clearly.
 [Capture metadata](screenshots/review.json) records image, model, skin and
-engine hashes. The first 389 hand frames retain the body ranges; 13 appended
+engine hashes. The first 566 hand frames retain the body ranges; 13 appended
 frames provide the wrist-away cut.
 
 [The hand notes](hands.md) cover rebuilding, review, motion details, source
@@ -279,7 +303,7 @@ captures separately; capturing a scene does not imply a complete rally test.
 
 ```sh
 python3 -m unittest -v \
-  test_anatomy_mesh test_ball_assets test_net_assets test_player_assets test_hand_assets \
+  test_anatomy_mesh test_ball_assets test_net_assets test_player_assets test_hand_assets test_motion_contract \
   test_scenery test_launcher
 ```
 
@@ -291,7 +315,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 295 assertions inside the actual QC VM, captures the court and compact
+It runs 346 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing

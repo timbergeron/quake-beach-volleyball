@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Volleyball technique checks on the decoded IQM, in model or camera space."""
+from player_assets import cross, mul, rotate, sub, unit
+
+
+def stroke_contract(clips, bones, *, view):
+    """Build a JSON-compatible iqmharness contract from the fitted bind bones."""
+    # Earlier releases silently ignore unknown contract fields.
+    from iqmharness import quality
+    if not hasattr(quality, "check_poses"):
+        raise RuntimeError("Update iqmharness to a version with pose_checks and transitions")
+    rules, joins = [], []
+    counts = {c["name"]: c["count"] for c in clips}
+
+    def measure(clip, name, points, first, last, **limits):
+        rules.append(dict(name=name, clip=clip, points=points, first=first, last=last, **limits))
+
+    def join(before, after):
+        joins.append({"from": before, "to": after, "max_dist": .02, "max_deg": .1})
+
+    def tip(side):
+        bone = bones["finger1-3" if view else "finger1-3"+side]
+        offset = sub(bone["tail"], bone["head"])
+        if view and side == ".L":
+            offset = (offset[0], -offset[1], offset[2])
+        return dict(joint="finger1-3"+side, offset=offset)
+
+    def palm(clip, frame, side, axis, minimum):
+        # The view mesh is authored with the palm facing -Z. The body has
+        # its own bind axes, defined by the middle finger and knuckles.
+        normal = (0, 0, -1)
+        if not view:
+            forward = unit(sub(bones["finger3-3"+side]["tail"], bones["wrist"+side]["head"]))
+            across = sub(bones["finger2-1"+side]["head"], bones["finger5-1"+side]["head"])
+            normal = mul(unit(cross(forward, across)), 1 if side == ".L" else -1)
+        joint = "hand"+side
+        measure(clip, "palm direction "+side, [joint, dict(joint=joint, offset=normal)],
+                frame, frame, axis=axis, min=minimum)
+
+    for suffix in ("", "_l", "_r", "_low"):
+        swing, follow = "pass_swing"+suffix, "pass"+suffix
+        # Resolve left/right across the turned platform. A screen-space Y
+        # test alone mistakes the staggered grip for crossed thumbs.
+        yaw = (20 if view else 36) * {"_l": 1, "_r": -1}.get(suffix, 0)
+        across = rotate((0, 1, 0), (0, 0, yaw))
+        join("pass_load", swing)
+        join(swing, follow)
+        for clip, last in ((swing, counts[swing]-1), (follow, int(.48*(counts[follow]-1)))):
+            measure(clip, "joined wrists", ["hand.L", "hand.R"], 0, last, min=1.6, max=2.6)
+            measure(clip, "thumb pads", [tip(".L"), tip(".R")], 0, last, min=.25, max=1.8 if view else 1.4)
+            if clip == follow:
+                measure(clip, "thumb order", [tip(".R"), tip(".L")], 0, last, axis=across, min=0)
+            if not view:
+                for side in (".L", ".R"):
+                    measure(clip, "extended elbow "+side, ["upperarm"+side, "lowerarm"+side, "hand"+side],
+                            0, last, min=145)
+
+    for clip, lane in (("block_pike", 0), ("block_l", 1), ("block_r", -1)):
+        join("block_load", clip)
+        for side, sign in ((".L", 1), (".R", -1)):
+            hand = "hand"+side
+            measure(clip, "overhead reach "+side, [hand], 4, 11, axis=(0, 0, 1), min=1 if view else 41)
+            measure(clip, "press lane "+side, [hand], 7, 10, axis=(0, sign, 0),
+                    min=4+lane*sign*4, max=8+lane*sign*5)
+            measure(clip, "spread fingers "+side, ["finger2-3"+side, "finger5-2"+side],
+                    7, 10, min=3.4 if view else 3.75)
+            palm(clip, 7, side, (0, 0, -1), .25)
+
+    for load in ("attack_swing", "jump_serve"):
+        join(load, "spike")
+    join("float_load", "float_serve")
+    palm("float_load", 3, ".L", (0, 0, 1), .94)
+    palm("jump_serve", 2, ".R", (0, 0, 1), .65)
+    palm("float_serve", 0, ".R", (1, 0, 0), .98)
+    palm("float_serve", 3, ".R", (1, 0, 0), .94)
+    palm("spike", 0, ".R", (1, 0, 0), .94)
+    palm("spike", 2, ".R", (0, 0, -1), .9)
+    measure("attack_swing", "guide hand drops", ["hand.L", "hand.R"], 2, 2, axis=(0, 0, 1), min=6)
+    if not view:
+        measure("attack_swing", "elbow leads", ["hand.R", "lowerarm.R"], 2, 2, axis=(1, 0, 0), min=3)
+        measure("spike", "high contact", ["upperarm.R", "hand.R"], 0, 0, axis=(0, 0, 1), min=15)
+    return dict(clips=[{k: c[k] for k in ("name", "start", "count")} for c in clips],
+                transitions=joins, pose_checks=rules)

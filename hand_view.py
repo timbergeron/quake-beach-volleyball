@@ -42,12 +42,27 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
     output.mkdir(parents=True, exist_ok=True)
     clips = {c.name: c for c in CLIPS}
     keys = [("ready", clips["ready"].start),
-            ("deep-dish", clips["set_load"].start+clips["set_load"].count-1),
+            ("deep-dish", clips["set_touch"].start+clips["set_touch"].count-1),
             ("set-release", clips["set"].start+3),
-            ("float-toss", clips["float_load"].start+clips["float_load"].count-1),
+            ("float-toss", clips["float_load"].start+5),
             ("float-contact", clips["float_serve"].start+2),
             ("cut-inward", clips["cut"].start+3),
-            ("cut-away", FRAME_COUNT+3)]
+            ("cut-away", FRAME_COUNT+3),
+            ("pass-joined", clips["pass_load"].start+clips["pass_load"].count-1),
+            ("pass-contact", clips["pass"].start),
+            ("pass-left", clips["pass_l"].start+5),
+            ("pass-right", clips["pass_r"].start+5),
+            ("attack-lift", clips["approach"].start+clips["approach"].count-1),
+            ("attack-bow", clips["attack_load"].start),
+            ("attack-swing", clips["attack_swing"].start+2),
+            ("attack-contact", clips["spike"].start),
+            ("attack-follow", clips["spike"].start+4),
+            ("attack-snap", clips["spike"].start+2),
+            ("block-guard", clips["block_load"].start+clips["block_load"].count-1),
+            ("block-press", clips["block_pike"].start+7),
+            ("block-left", clips["block_l"].start+7),
+            ("block-right", clips["block_r"].start+7),
+            ("jump-toss", clips["jump_serve"].start+2)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
         skin_sha256=hashlib.sha256((game/"progs/bv_hands.tga").read_bytes()).hexdigest(), captures=[])
@@ -99,7 +114,10 @@ if __name__ == "__main__":
     parser.add_argument("--timeout", type=int, default=120,
                         help="Wall-clock seconds per capture; simulation timing stays fixed")
     parser.add_argument("--case", action="append", choices=("ready", "deep-dish", "set-release",
-        "float-toss", "float-contact", "cut-inward", "cut-away"), help="capture selected views; repeat to select several")
+        "float-toss", "float-contact", "cut-inward", "cut-away", "pass-joined", "pass-contact",
+        "pass-left", "pass-right", "attack-lift", "attack-bow", "attack-swing",
+        "attack-contact", "attack-follow", "attack-snap", "block-guard", "block-press",
+        "block-left", "block-right", "jump-toss"), help="capture selected views; repeat to select several")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")

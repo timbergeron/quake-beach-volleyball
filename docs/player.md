@@ -16,7 +16,7 @@ entity.
 
 | File | Role |
 | --- | --- |
-| `player_assets.py` | Key poses, 31 clips, timing, and the generated QC constants |
+| `player_assets.py` | Key poses, 44 clips, timing, and the generated QC constants |
 | `athlete_rig.py` | Turns a key pose into a skeleton: limbs, shoulders, elbows, wrists, fingers |
 | `athlete_model.py` | Body, clothing, cap, hair and shield geometry, then export |
 | `kit_texture.py` | Paints the four 1024×1024 kits |
@@ -42,7 +42,9 @@ The first command writes the athlete and hands, their textures and clip
 manifests under `dist/beachvolley/progs`, and reports under
 `build/model-quality`. It needs only Python and `iqmharness`. `--output` takes a
 game root. The second writes `build/model-review/bv_athlete.html`, an offline
-page that plays, scrubs and orbits the exact exported file.
+page that plays, scrubs and orbits the exact exported file. The first ten
+choices join preparation, contact and recovery at the authored frame rate.
+Individual clips follow them. Jump height and ball flight come from the game.
 
 `--write-qc` refreshes `src/animation_frames.qc`. Run it when clip lengths or
 order change. The renderer blends poses over 0.1 seconds, so live play sends
@@ -57,23 +59,105 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | Clips | Movement |
 | --- | --- |
 | ready, run, shuffle_l, shuffle_r, backpedal, split_step | Ready breathing, directional footwork and a defensive split |
-| pass_load, pass | Joined forearm platform, knee and hip extension, controlled recovery |
-| set_load, set, back_set, jump_set | Deep hand bowl near the forehead, extension through elbows and wrists, backward and airborne variants |
-| approach, takeoff, attack_load | Right-left closing steps, both arms back, drive upward, bow posture |
-| spike, roll, cut, poke | High contact, trunk rotation, cross-body follow-through, soft roll, cut and closed knuckles |
+| pass_load, pass_swing | Wide stance, wrists joined low with long arms, then a locked platform swinging up to the ball |
+| pass, pass_l, pass_r, pass_low | Contact in front, over a left lunge, over a right split step, or from one knee; each has its own swing clip |
+| set_load, set_touch, set, back_set, jump_set | Forearms fold up past the chest to a deep hand bowl above the forehead; legs and arms extend together; backward and airborne variants |
+| set_touch_split, set_split | The same set off a long split step |
+| bump_set | Forearm second ball, swung overhead with the arms opening |
+| approach, takeoff, attack_load | Long right step with both arms back, left close, two-arm lift, bow and arrow |
+| attack_swing, spike, attack_land | Elbow-led swing, high contact, arm across to the left hip, left-foot landing |
+| roll, cut, poke | Soft roll, cut and closed knuckles |
 | float_load, float_serve, jump_serve | Toss, firm float contact, approach and bow for topspin |
 | block_load, block_pike, block_l, block_r, peel | Raised palms, hip pike, lateral press, retreat to defense |
 | dive, pancake, getup, land | Low platform, one-hand pancake, push-up recovery and bent-knee landing |
 
 Pass, set, attack, cut, roll, serve, block, dive and movement clips are connected
 to human and bot states in `src/animations.qc`. Back sets, jump sets, pokes,
-split steps, lateral blocks, peeling and pancakes are ready for review and future
+split steps, peeling and pancakes are ready for review and future
 mechanics.
 
 `python3 -m unittest -v test_player_assets` checks standing height, planted
 soles, limb lengths, kits, engine limits, agreement with the QC constants, and
 the deepest folds. Clip selection and recovery run in the real QC VM as part of
 `test_mod.py`.
+
+## Forearm passing
+
+`BV_ReadPlatform` in `src/receive.qc` predicts where the ball will meet the
+forearms and picks the front, left, right or low clips. It only chooses the
+motion: reach, timing and rebound are the same for all four. An athlete runs
+with free arms and joins the wrists late. The swing starts about a quarter-second
+before contact. The platform then rises to shoulder height and
+stays joined for about a third of a second. That finish outlasts the 0.24-second
+gameplay recovery, but any new input ends it at once.
+
+During the swing the rig interpolates the platform angle and rebuilds the wrist
+targets on an arc. Straight lines between wrist positions used to bend the elbows
+midway through a wide pass. The forearms turn palms up while the wrists close,
+with the left hand wrapping the right and both thumbs pointing together.
+
+The timing and positions follow Beach Pro Tour serve-receive footage of
+Mol/Sørum and Åhman/Hellvig.
+
+## Setting
+
+A set uses the same arrival prediction. The forearms fold up past the chest,
+then wait above the forehead with the elbows pointing ahead and the knees bent.
+The legs drive about a quarter-second before contact. The release finishes tall
+on the toes, holds its reach for about a third of a second, and folds down past
+the face. A ball far in front or low, or a setter still running at the touch,
+uses the split step. In a match, a forearm second ball uses `bump_set`.
+
+Only the motion differs: the contact zone, timing, 0.28-second recovery and ball
+flight are the same as before. Any new input ends the finish at once, and so does
+running off. `elbows` in a key pose makes `natural_arms` follow the authored elbow
+direction instead of choosing the most relaxed one.
+
+The poses follow the same Mol/Sørum and Åhman/Hellvig footage.
+
+## Hitting
+
+`BV_TakeoffTime` in `src/receive.qc` predicts the jump that meets the set at its
+peak. Until 0.6 seconds before it, an attacker runs or waits with free arms. Then
+come the last two steps: a long right with both arms straight back, and a quick
+left close into a deep crouch. The arms swing through together and finish overhead
+as the legs straighten. A player who has not jumped yet stays loaded, because only
+the player decides when to jump.
+
+In the air the left arm aims at the ball while the right elbow draws back at
+shoulder height, with the chest open and both heels tucked behind. `BV_SwingTime`
+starts `attack_swing` about 0.16 seconds before the ball arrives, so the arm meets
+it. A player still holding the button keeps the bow. After contact the trunk folds,
+the arm crosses to the left hip, and the right leg swings through. The athlete
+lands on the left foot and then steps down. New input ends the landing at once,
+and running off ends it after 0.2 seconds. A hit without a jump uses the standing
+overhead swing.
+
+Bots wait behind the hitting point when there is time and run in through these
+steps (`BV_ApproachOffset` in `src/bots.qc`). They jump at the same moment as
+before. The contact zone, 0.5-second recovery and ball flight are unchanged.
+
+The poses and timing follow seven attacks and a slow-motion replay in the same
+Mol/Sørum and Åhman/Hellvig footage.
+
+The guide arm pulls down as the hitting elbow leads. Two frames after contact,
+the wrist has folded over the ball while the elbow is still high. The arm then
+decelerates across the body.
+
+## Blocking and serving
+
+A blocker sits low, raises both palms and extends vertically before pressing
+over the tape. For an attack heading toward the edge of the hand box,
+`BV_AnimateBlock` chooses a lateral press from the predicted crossing point.
+Both hands shift together and the outside palm turns in. The chosen direction
+holds through the rebound. This only changes the animation. The hand box and
+rebound normal still come from `src/block.qc`.
+
+On a float serve the left hand lifts the toss and the right palm stops behind
+the ball. A jump topspin serve starts with a right-hand toss ahead of the
+approach, then uses the two-arm backswing and the same high contact and wrist
+snap as a spike. The serve animation follows the toss apex at the selected
+gravity. A server who stays on the sand finishes with the standing stroke.
 
 ## References
 

@@ -21,7 +21,7 @@ from iqmharness.skin import CULL_JOINT, matrices
 
 # Title, named skins, camera target and distance, and a note for each model.
 MODELS = {
-    "bv_athlete": ("Beach athlete", ("Home 1", "Home 2", "Away 1", "Away 2"), (0, 0, 7), 96,
+    "bv_athlete": ("Beach athlete", ("Home 1", "Home 2", "Away 1", "Away 2"), (0, 0, 15), 106,
                    "One skeleton and four kits. Game physics moves the entity; clips stay in place."),
     "bv_hands": ("First-person hands", ("Skin",), (14, 0, -2), 46,
                  "Both hands share the athlete's clip timing, plus one wrist-away cut."),
@@ -79,6 +79,32 @@ def pack(model):
     return layout, floats.tobytes()+indices.tobytes()+poses.tobytes()+bones.tobytes()
 
 
+def stroke_reviews(manifest):
+    """Preview whole strokes from the same exported frames as the single clips.
+
+    Play the authored 24 Hz poses in place. Skip shared contact frames, enter
+    takeoff after the two-arm lift and land the block with the knees bent.
+    """
+    clips = {c["name"]: c for c in manifest["clips"]}
+    strokes = {}
+    for lane, label in (("", "front"), ("_l", "left"), ("_r", "right"), ("_low", "low")):
+        strokes["Pass · "+label] = [("pass_load", 0), ("pass_swing"+lane, 1), ("pass"+lane, 1)]
+    finish = [("spike", 1), ("attack_land", 0)]
+    strokes["Hit · spike"] = [("approach", 0), ("takeoff", 2), ("attack_swing", 1)] + finish
+    for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
+        strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
+    strokes["Serve · float"] = [("float_load", 0), ("float_serve", 1)]
+    strokes["Serve · jump topspin"] = [("jump_serve", 0)] + finish
+    reviews = []
+    for name, parts in strokes.items():
+        if not all(key in clips for key, _ in parts):
+            continue
+        order = [clips[key]["start"]+i for key, skip in parts for i in range(skip, clips[key]["count"])]
+        reviews.append(dict(name=name, order=order, count=len(order), seconds=(len(order)-1)/manifest["fps"],
+                            note="Full motion in place. Choose an individual clip below to isolate a phase."))
+    return reviews
+
+
 def generate_review(game, output, name):
     game, output = Path(game), Path(output)
     path = game/f"progs/{name}.iqm"
@@ -98,6 +124,9 @@ def generate_review(game, output, name):
         loop = name in ("bv_plants", "bv_props")
         manifest = dict(fps=fps, clips=[dict(name="all", start=0, count=report["frames"], loop=loop, note="",
                                              seconds=max(.1, (report["frames"]-(not loop))/fps))])
+    if name in ("bv_athlete", "bv_hands"):
+        manifest["strokes"] = stroke_reviews(manifest)
+        manifest["firstPerson"] = name == "bv_hands"
     manifest.update(layout, title=title, skins=skins, target=target, distance=distance, about=note,
                     triangles=report["triangles"], sha256=hashlib.sha256(path.read_bytes()).hexdigest())
     textures = {material: base64.b64encode(texture_png(game/f"{material}.tga")).decode()

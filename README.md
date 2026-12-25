@@ -156,7 +156,7 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **31 clips / 389 poses**; first-person hands have **32 clips / 402
+The body has **44 clips / 566 poses**; first-person hands have **45 clips / 579
 poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 

@@ -1,7 +1,7 @@
 {
   "schema": "beachvolley.animations.v1",
   "fps": 24,
-  "frames": 402,
+  "frames": 579,
   "axes": "X forward, Y athlete left, Z up; soles -24; entity motion owns translation",
   "reference": "Anders Mol / Christian S\u00f8rum: Norway kit, athletic silhouette, full mirrored sun shield",
   "clips": [
@@ -66,47 +66,146 @@
       "seconds": 0.25,
       "loop": false,
       "contact": null,
-      "note": "Join thumbs; rotate straight forearms into a level platform."
+      "note": "Sink into a wide stance; join the wrists low with long arms."
+    },
+    {
+      "name": "pass_swing",
+      "start": 106,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Swing the locked platform up in front of the body."
+    },
+    {
+      "name": "pass_swing_l",
+      "start": 111,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Swing the locked platform up over a lunge to the left."
+    },
+    {
+      "name": "pass_swing_r",
+      "start": 116,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Swing the locked platform up over a split step to the right."
+    },
+    {
+      "name": "pass_swing_low",
+      "start": 121,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Swing the locked platform up from one knee, under a short ball."
     },
     {
       "name": "pass",
-      "start": 106,
-      "count": 7,
-      "seconds": 0.24,
+      "start": 126,
+      "count": 19,
+      "seconds": 0.75,
       "loop": false,
       "contact": 0,
-      "note": ""
+      "note": "Lift to shoulder height and hold the joined finish in front of the body."
+    },
+    {
+      "name": "pass_l",
+      "start": 145,
+      "count": 19,
+      "seconds": 0.75,
+      "loop": false,
+      "contact": 0,
+      "note": "Lift to shoulder height and hold the joined finish over a lunge to the left."
+    },
+    {
+      "name": "pass_r",
+      "start": 164,
+      "count": 19,
+      "seconds": 0.75,
+      "loop": false,
+      "contact": 0,
+      "note": "Lift to shoulder height and hold the joined finish over a split step to the right."
+    },
+    {
+      "name": "pass_low",
+      "start": 183,
+      "count": 19,
+      "seconds": 0.75,
+      "loop": false,
+      "contact": 0,
+      "note": "Lift to shoulder height and hold the joined finish from one knee, under a short ball."
     },
     {
       "name": "set_load",
-      "start": 113,
-      "count": 9,
-      "seconds": 0.32,
+      "start": 202,
+      "count": 11,
+      "seconds": 0.42,
       "loop": false,
       "contact": null,
-      "note": "Hands rise near the forehead; spread fingers and opposed thumbs yield into a deep cradle."
+      "note": "Hands fold up in front of the chest, then open a window above the forehead."
+    },
+    {
+      "name": "set_touch",
+      "start": 213,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Spread fingers and opposed thumbs yield into a deep cradle as the ball arrives."
+    },
+    {
+      "name": "set_touch_split",
+      "start": 218,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": null,
+      "note": "Drive up from the sand under the ball as the wrists yield over a long split step."
     },
     {
       "name": "set",
-      "start": 122,
-      "count": 8,
-      "seconds": 0.28,
+      "start": 223,
+      "count": 19,
+      "seconds": 0.75,
       "loop": false,
       "contact": 0,
-      "note": "Fingers extend through release, then wrists and hands return to the relaxed pose."
+      "note": "Fingers extend through release, the reach is held, then the hands fold down past the face."
+    },
+    {
+      "name": "set_split",
+      "start": 242,
+      "count": 19,
+      "seconds": 0.75,
+      "loop": false,
+      "contact": 0,
+      "note": "Extend legs, arms and wrists; hold the reach, then fold the hands past the face over a long split step."
+    },
+    {
+      "name": "bump_set",
+      "start": 261,
+      "count": 19,
+      "seconds": 0.75,
+      "loop": false,
+      "contact": 0,
+      "note": "Carry the platform overhead for a forearm set, then open the arms high."
     },
     {
       "name": "back_set",
-      "start": 130,
-      "count": 11,
-      "seconds": 0.42,
+      "start": 280,
+      "count": 19,
+      "seconds": 0.75,
       "loop": false,
       "contact": 0,
       "note": ""
     },
     {
       "name": "jump_set",
-      "start": 141,
+      "start": 299,
       "count": 12,
       "seconds": 0.46,
       "loop": false,
@@ -115,52 +214,70 @@
     },
     {
       "name": "approach",
-      "start": 153,
-      "count": 14,
-      "seconds": 0.55,
+      "start": 311,
+      "count": 15,
+      "seconds": 0.6,
       "loop": false,
       "contact": null,
-      "note": "Right-left closing steps: BOTH arms sweep behind hips before driving upward."
+      "note": "Both hands sweep back out of view, then swing up together into the lift."
     },
     {
       "name": "takeoff",
-      "start": 167,
+      "start": 326,
       "count": 7,
-      "seconds": 0.26,
+      "seconds": 0.24,
       "loop": false,
       "contact": null,
-      "note": ""
+      "note": "Both arms finish the lift, then the hitting elbow draws back."
     },
     {
       "name": "attack_load",
-      "start": 174,
+      "start": 333,
       "count": 7,
-      "seconds": 0.27,
+      "seconds": 0.25,
       "loop": false,
       "contact": null,
-      "note": "Guide arm tracks the ball; hitting elbow draws back independently."
+      "note": "The left hand tracks the ball while the hitting hand waits drawn back past the ear."
+    },
+    {
+      "name": "attack_swing",
+      "start": 340,
+      "count": 5,
+      "seconds": 0.17,
+      "loop": false,
+      "contact": 1,
+      "note": "The hitting hand whips over the top as the left hand pulls down."
     },
     {
       "name": "spike",
-      "start": 181,
+      "start": 345,
       "count": 13,
       "seconds": 0.5,
       "loop": false,
       "contact": 0,
-      "note": "Trunk rotation, elbow extension, wrist snap; hitting arm follows across the body."
+      "note": "The wrist snaps through and the hitting hand crosses to the left hip."
+    },
+    {
+      "name": "attack_land",
+      "start": 358,
+      "count": 13,
+      "seconds": 0.5,
+      "loop": false,
+      "contact": null,
+      "note": "Hands stay across the body through the landing, then return to ready."
     },
     {
       "name": "roll",
-      "start": 194,
+      "start": 371,
       "count": 10,
       "seconds": 0.36,
       "loop": false,
       "contact": 0,
-      "note": ""
+      "note": "A softer, taller swing that lands on both feet."
     },
     {
       "name": "cut",
-      "start": 204,
+      "start": 381,
       "count": 13,
       "seconds": 0.5,
       "loop": false,
@@ -169,7 +286,7 @@
     },
     {
       "name": "poke",
-      "start": 217,
+      "start": 394,
       "count": 9,
       "seconds": 0.34,
       "loop": false,
@@ -178,7 +295,7 @@
     },
     {
       "name": "float_load",
-      "start": 226,
+      "start": 403,
       "count": 11,
       "seconds": 0.4,
       "loop": false,
@@ -187,7 +304,7 @@
     },
     {
       "name": "float_serve",
-      "start": 237,
+      "start": 414,
       "count": 12,
       "seconds": 0.45,
       "loop": false,
@@ -196,16 +313,16 @@
     },
     {
       "name": "jump_serve",
-      "start": 249,
+      "start": 426,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
       "contact": 1,
-      "note": ""
+      "note": "Right-hand toss ahead of the step-close, two-arm lift and topspin swing."
     },
     {
       "name": "block_load",
-      "start": 268,
+      "start": 445,
       "count": 8,
       "seconds": 0.28,
       "loop": false,
@@ -214,34 +331,34 @@
     },
     {
       "name": "block_pike",
-      "start": 276,
+      "start": 453,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
       "contact": 0.47,
-      "note": "Hips close into a pike; feet forward, shoulders and spread palms penetrate over the tape."
+      "note": "Reach straight up, press over the tape with spread fingers, then retract before landing."
     },
     {
       "name": "block_l",
-      "start": 292,
+      "start": 469,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
       "contact": 0.47,
-      "note": ""
+      "note": "Reach straight up, press over the tape with spread fingers, then retract before landing."
     },
     {
       "name": "block_r",
-      "start": 308,
+      "start": 485,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
       "contact": 0.47,
-      "note": ""
+      "note": "Reach straight up, press over the tape with spread fingers, then retract before landing."
     },
     {
       "name": "peel",
-      "start": 324,
+      "start": 501,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -250,7 +367,7 @@
     },
     {
       "name": "dive",
-      "start": 338,
+      "start": 515,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -259,7 +376,7 @@
     },
     {
       "name": "pancake",
-      "start": 351,
+      "start": 528,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -268,7 +385,7 @@
     },
     {
       "name": "getup",
-      "start": 364,
+      "start": 541,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -277,7 +394,7 @@
     },
     {
       "name": "land",
-      "start": 381,
+      "start": 558,
       "count": 8,
       "seconds": 0.3,
       "loop": false,
@@ -286,7 +403,7 @@
     },
     {
       "name": "cut_away",
-      "start": 389,
+      "start": 566,
       "count": 13,
       "seconds": 0.5,
       "loop": false,

@@ -25,12 +25,27 @@ void() BV_HandVisualObserve =
     local float view, frame;
     view = cvar("bv_handview");
     frame = BV_ANIM_READY;
-    if (view == 2) frame = BV_ANIM_SET_LOAD + BV_ANIM_SET_LOAD_COUNT - 1;
+    if (view == 2) frame = BV_ANIM_SET_TOUCH + BV_ANIM_SET_TOUCH_COUNT - 1;
     if (view == 3) frame = BV_ANIM_SET + 3;
-    if (view == 4) frame = BV_ANIM_FLOAT_LOAD + BV_ANIM_FLOAT_LOAD_COUNT - 1;
+    if (view == 4) frame = BV_ANIM_FLOAT_LOAD + 5;
     if (view == 5) frame = BV_ANIM_FLOAT_SERVE + 2;
     if (view == 6) frame = BV_ANIM_CUT + 3;
     if (view == 7) frame = BV_VIEW_ANIM_CUT_AWAY + 3;
+    if (view == 8) frame = BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT - 1;
+    if (view == 9) frame = BV_ANIM_PASS;
+    if (view == 10) frame = BV_ANIM_PASS_L + 5;
+    if (view == 11) frame = BV_ANIM_PASS_R + 5;
+    if (view == 12) frame = BV_ANIM_APPROACH + BV_ANIM_APPROACH_COUNT - 1;
+    if (view == 13) frame = BV_ANIM_ATTACK_LOAD;
+    if (view == 14) frame = BV_ANIM_ATTACK_SWING + 2;
+    if (view == 15) frame = BV_ANIM_SPIKE;
+    if (view == 16) frame = BV_ANIM_SPIKE + 4;
+    if (view == 17) frame = BV_ANIM_SPIKE + 2;
+    if (view == 18) frame = BV_ANIM_BLOCK_LOAD + BV_ANIM_BLOCK_LOAD_COUNT - 1;
+    if (view == 19) frame = BV_ANIM_BLOCK_PIKE + 7;
+    if (view == 20) frame = BV_ANIM_BLOCK_L + 7;
+    if (view == 21) frame = BV_ANIM_BLOCK_R + 7;
+    if (view == 22) frame = BV_ANIM_JUMP_SERVE + 2;
     self.weaponframe = frame;
     if (time > 2 && !self.bv_handview_capture)
     {

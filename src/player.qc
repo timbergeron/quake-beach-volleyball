@@ -101,6 +101,8 @@ void(entity player, vector contact) BV_BuildShot =
 void(entity player, vector contact) BV_Contact =
 {
     local vector cut_direction;
+    local float after_block;
+    after_block = bv_touch_was_block;
     player.bv_receive_contact = BV_IsReceiving(player);
     if (!BV_MatchContact(player))
     {
@@ -111,6 +113,19 @@ void(entity player, vector contact) BV_Contact =
     player.bv_contact_latched = TRUE;
     player.bv_latch_offset = bv_hand_position - player.origin;
     player.bv_latch_radius = bv_hand_radius;
+    BV_ReadPlatform(player);
+    player.bv_finish_started = 0;
+    if (bv_shot_kind == BV_PASS)
+    {
+        player.bv_finish_started = time;
+        if (bv_match && bv_touches == 2 && !after_block) player.bv_pass_lane = BV_LANE_BUMP;
+    }
+    if (bv_shot_kind == BV_SET && (player.flags & FL_ONGROUND))
+    {
+        player.bv_finish_started = time;
+        if (vlen(player.bv_aim) > 0.5 && player.bv_aim * BV_Heading(player.v_angle_y) < -0.25)
+            player.bv_pass_lane = BV_LANE_BACK;
+    }
     player.bv_timing = 0;
     if (player.bv_serve_contact) player.bv_timing = BV_ServeTiming(player);
     if (player.bv_receive_contact) player.bv_timing = BV_ReceiveTiming(player);
@@ -312,6 +327,7 @@ void(entity player, float action) BV_BeginPreparation =
     player.bv_charge = 0;
     player.bv_aim = BV_Heading(player.v_angle_y);
     player.bv_swing_aim = player.bv_aim;
+    player.bv_pass_lane = BV_LANE_FRONT;
     player.bv_last_pitch = player.v_angle_x;
     player.bv_aim_locked = TRUE;
     player.bv_armed_until = 0;

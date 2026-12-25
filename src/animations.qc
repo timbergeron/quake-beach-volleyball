@@ -23,6 +23,16 @@ void(entity player, float start, float count, float phase, float looping) BV_Ani
     player.bv_anim_clip = start;
 };
 
+// Seconds an athlete takes to swing or drive up to the ball, and the whole follow-through.
+const float BV_PASS_SWING = 0.17;
+const float BV_STROKE_FINISH = 0.75;
+// Seconds from the last long step to takeoff, from takeoff to a full bow, and from contact to a held finish.
+const float BV_ATTACK_APPROACH = 0.6;
+const float BV_ATTACK_DRAW = 0.24;
+const float BV_ATTACK_FINISH = 0.5;
+// The approach phase with both feet planted and the arms still behind.
+const float BV_ATTACK_LOADED = 0.52;
+
 void(entity player) BV_ResetAnimation =
 {
     player.bv_anim_clip = -1;
@@ -32,20 +42,245 @@ void(entity player) BV_ResetAnimation =
     player.bv_anim_air = FALSE;
     player.bv_anim_air_started = time;
     player.bv_anim_cut = FALSE;
+    player.bv_anim_swept = FALSE;
+    player.bv_pass_lane = BV_LANE_FRONT;
+    player.bv_finish_started = 0;
+};
+
+/* Distance drives the stride: stopping does not reset it, and changing speed
+ * cannot make the feet jump in phase.
+ */
+void(entity player, vector horizontal) BV_AnimateFootwork =
+{
+    local vector heading, left;
+    local float start, count, forward, sideways;
+    player.bv_anim_phase = player.bv_anim_phase + vlen(horizontal) * frametime / 100;
+    heading = BV_Heading(player.v_angle_y);
+    left = '-1 1 0';
+    left_x = -heading_y; left_y = heading_x;
+    forward = horizontal * heading;
+    sideways = horizontal * left;
+    start = BV_ANIM_RUN; count = BV_ANIM_RUN_COUNT;
+    if (forward < -fabs(sideways)) { start = BV_ANIM_BACKPEDAL; count = BV_ANIM_BACKPEDAL_COUNT; }
+    if (sideways > fabs(forward)) { start = BV_ANIM_SHUFFLE_L; count = BV_ANIM_SHUFFLE_L_COUNT; }
+    if (sideways < -fabs(forward)) { start = BV_ANIM_SHUFFLE_R; count = BV_ANIM_SHUFFLE_R_COUNT; }
+    BV_Animation(player, start, count, player.bv_anim_phase, TRUE);
+};
+
+/* Wait low with long arms, then swing the platform to the ball so the blended
+ * pose arrives with it. The view model keeps showing the prepared platform.
+ */
+void(entity player, float elapsed, vector horizontal) BV_AnimatePassLoad =
+{
+    local float start, count, phase, arrival;
+    arrival = BV_ReadPlatform(player);
+    if (arrival < BV_PASS_SWING + 0.1 && elapsed > 0.1)
+    {
+        start = BV_ANIM_PASS_SWING; count = BV_ANIM_PASS_SWING_COUNT;
+        if (player.bv_pass_lane == BV_LANE_LEFT) { start = BV_ANIM_PASS_SWING_L; count = BV_ANIM_PASS_SWING_L_COUNT; }
+        if (player.bv_pass_lane == BV_LANE_RIGHT) { start = BV_ANIM_PASS_SWING_R; count = BV_ANIM_PASS_SWING_R_COUNT; }
+        if (player.bv_pass_lane == BV_LANE_LOW) { start = BV_ANIM_PASS_SWING_LOW; count = BV_ANIM_PASS_SWING_LOW_COUNT; }
+        BV_Animation(player, start, count, 1 - (arrival - 0.1) / BV_PASS_SWING, FALSE);
+        return;
+    }
+    phase = elapsed / 0.25;
+    if (vlen(horizontal) > 60 && arrival > 0.45)
+    {
+        // Run to the ball with free arms; join them only on arrival.
+        BV_AnimateFootwork(player, horizontal);
+        if (player.bv_anim_next == time + 0.1)
+            player.weaponframe = BV_AnimationFrame(BV_ANIM_PASS_LOAD, BV_ANIM_PASS_LOAD_COUNT, phase, FALSE);
+        return;
+    }
+    BV_Animation(player, BV_ANIM_PASS_LOAD, BV_ANIM_PASS_LOAD_COUNT, phase, FALSE);
+};
+
+/* Hands wait folded at the chest under a high ball, rise above the forehead as
+ * it drops, and the legs drive so the blended pose arrives with it. The ball
+ * meets the fingertips a little before the centre of the contact zone.
+ */
+void(entity player, float elapsed, vector horizontal) BV_AnimateSetLoad =
+{
+    local float arrival, phase, driving;
+    arrival = BV_ReadPlatform(player) - 0.04;
+    // A low ball can hang around the hands; do not sink again once driving.
+    driving = BV_PASS_SWING + 0.1;
+    if (player.bv_anim_clip == BV_ANIM_SET_TOUCH || player.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT) driving = 0.6;
+    phase = elapsed / 0.38;
+    if (arrival < driving && elapsed > 0.1)
+    {
+        phase = 1 - (arrival - 0.1) / BV_PASS_SWING;
+        if (player.bv_pass_lane == BV_LANE_LOW)
+            BV_Animation(player, BV_ANIM_SET_TOUCH_SPLIT, BV_ANIM_SET_TOUCH_SPLIT_COUNT, phase, FALSE);
+        else BV_Animation(player, BV_ANIM_SET_TOUCH, BV_ANIM_SET_TOUCH_COUNT, phase, FALSE);
+        return;
+    }
+    if (arrival < 5 && phase > 0.42)
+        phase = BV_Clamp(1 - (arrival - 0.27) / 0.4, 0.42, BV_Clamp(phase, 0.42, 1));
+    if (vlen(horizontal) > 60 && arrival > 0.5)
+    {
+        // Run under the ball with free arms; the hands go up on arrival.
+        BV_AnimateFootwork(player, horizontal);
+        if (player.bv_anim_next == time + 0.1)
+            player.weaponframe = BV_AnimationFrame(BV_ANIM_SET_LOAD, BV_ANIM_SET_LOAD_COUNT, phase, FALSE);
+        return;
+    }
+    BV_Animation(player, BV_ANIM_SET_LOAD, BV_ANIM_SET_LOAD_COUNT, phase, FALSE);
+};
+
+/* The held finish outlasts the gameplay recovery. A new input ends it at once,
+ * and running off ends it when the hands would part.
+ */
+float(entity player, float airborne, vector horizontal) BV_StrokeFinishing =
+{
+    local float age;
+    if (!player.bv_finish_started || (player.bv_kind != BV_PASS && player.bv_kind != BV_SET) || airborne || player.bv_preparing || player.bv_armed_until > time) return FALSE;
+    if (player.bv_finish_started <= player.bv_dive_until) return FALSE;
+    age = time - player.bv_finish_started;
+    if (age < 0 || age >= BV_STROKE_FINISH) return FALSE;
+    if (age < 0.36 || vlen(horizontal) <= 60) return TRUE;
+    // Do not raise the arms again when this run stops.
+    player.bv_finish_started = 0;
+    return FALSE;
+};
+
+void(entity player) BV_AnimatePass =
+{
+    local float start, count;
+    start = BV_ANIM_PASS; count = BV_ANIM_PASS_COUNT;
+    if (player.bv_pass_lane == BV_LANE_LEFT) { start = BV_ANIM_PASS_L; count = BV_ANIM_PASS_L_COUNT; }
+    if (player.bv_pass_lane == BV_LANE_RIGHT) { start = BV_ANIM_PASS_R; count = BV_ANIM_PASS_R_COUNT; }
+    if (player.bv_pass_lane == BV_LANE_LOW) { start = BV_ANIM_PASS_LOW; count = BV_ANIM_PASS_LOW_COUNT; }
+    if (player.bv_pass_lane == BV_LANE_BUMP) { start = BV_ANIM_BUMP_SET; count = BV_ANIM_BUMP_SET_COUNT; }
+    // A lunge or a dropped knee digs in as the ball leaves.
+    if (player.bv_pass_lane && player.bv_pass_lane <= BV_LANE_LOW && player.bv_anim_clip != start && (player.flags & FL_ONGROUND))
+        BV_SandPuff(player.origin, 7);
+    BV_Animation(player, start, count, (time - player.bv_last_contact) / BV_STROKE_FINISH, FALSE);
+};
+
+void(entity player) BV_AnimateSet =
+{
+    local float start, count;
+    start = BV_ANIM_SET; count = BV_ANIM_SET_COUNT;
+    if (player.bv_pass_lane == BV_LANE_BACK) { start = BV_ANIM_BACK_SET; count = BV_ANIM_BACK_SET_COUNT; }
+    if (player.bv_pass_lane == BV_LANE_LOW)
+    {
+        start = BV_ANIM_SET_SPLIT; count = BV_ANIM_SET_SPLIT_COUNT;
+        if (player.bv_anim_clip != start) BV_SandPuff(player.origin, 7);
+    }
+    BV_Animation(player, start, count, (time - player.bv_last_contact) / BV_STROKE_FINISH, FALSE);
+};
+
+/* The last two steps count down to the jump that meets this ball at its peak.
+ * Until then the attacker keeps running or waiting with free arms.
+ */
+void(entity player, float elapsed, vector horizontal) BV_AnimateApproach =
+{
+    local float wait, phase, latest;
+    // An athlete who has not jumped yet stays loaded. Bots do jump on time, so
+    // theirs may swing the arms through while the feet are still down.
+    latest = BV_ATTACK_LOADED;
+    wait = BV_TakeoffTime();
+    if (player.bv_isbot && wait > -0.1 && vlen(player.bv_goal - player.origin) < 45) latest = 1;
+    if (wait > BV_ATTACK_APPROACH)
+    {
+        if (vlen(horizontal) > 20) BV_AnimateFootwork(player, horizontal);
+        else BV_Animation(player, BV_ANIM_READY, BV_ANIM_READY_COUNT, time / 1.2, TRUE);
+        return;
+    }
+    phase = elapsed / BV_ATTACK_APPROACH;
+    // Poses blend in over a tenth of a second, so show each a little early.
+    if (wait > -0.5) phase = 1 - (wait - 0.07) / BV_ATTACK_APPROACH;
+    BV_Animation(player, BV_ANIM_APPROACH, BV_ANIM_APPROACH_COUNT, BV_Clamp(phase, 0, latest), FALSE);
+};
+
+/* Draw the bow on the way up and hold it, then swing so the arm meets the ball. */
+void(entity player, float age) BV_AnimateAttackAir =
+{
+    local float arrival;
+    arrival = BV_SwingTime(player);
+    if (arrival < 0.16)
+    {
+        BV_Animation(player, BV_ANIM_ATTACK_SWING, BV_ANIM_ATTACK_SWING_COUNT, 1 - (arrival - 0.06) / 0.2, FALSE);
+        return;
+    }
+    if (player.bv_anim_swept) age = age + BV_ATTACK_DRAW * 0.3;
+    if (age < BV_ATTACK_DRAW)
+        BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT, age / BV_ATTACK_DRAW, FALSE);
+    else BV_Animation(player, BV_ANIM_ATTACK_LOAD, BV_ANIM_ATTACK_LOAD_COUNT, (age - BV_ATTACK_DRAW) / 0.25, FALSE);
+};
+
+// Whether the latest contact was an arm swing during the latest jump.
+float(entity player) BV_SwungInAir =
+{
+    if (player.bv_last_contact < player.bv_anim_air_started) return FALSE;
+    // Back on the sand before this contact: a standing hit.
+    if (!player.bv_anim_air && player.bv_anim_started < player.bv_last_contact) return FALSE;
+    if (player.bv_kind == BV_SERVE) return player.bv_serve_style == BV_TOPSPIN_SERVE;
+    return player.bv_kind == BV_SPIKE || player.bv_kind == BV_ROLL;
+};
+
+// Read an incoming attack at the hand plane. Once the blocker commits to
+// a side, keep it through the rebound. No change to the swept contact box.
+.float bv_guard_started;
+void(entity player, float airborne) BV_AnimateBlock =
+{
+    local vector heading, left, relative;
+    local float phase, sideways, crossing, start, count;
+    if (!airborne)
+    {
+        if (player.bv_anim_clip != BV_ANIM_BLOCK_LOAD) player.bv_guard_started = time;
+        phase = (time - player.bv_guard_started + 0.1) / 0.28;
+        BV_Animation(player, BV_ANIM_BLOCK_LOAD, BV_ANIM_BLOCK_LOAD_COUNT, phase, FALSE);
+        return;
+    }
+    heading = BV_Heading(player.v_angle_y);
+    left = '0 0 0';
+    left_x = -heading_y; left_y = heading_x;
+    sideways = player.bv_block_normal * left;
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_L) sideways = 1;
+    else if (player.bv_anim_clip == BV_ANIM_BLOCK_R) sideways = -1;
+    else if (!player.bv_block_contacted && bv_ball_state == BV_LIVE &&
+             bv_ball.velocity_x * BV_Team(player) > 80)
+    {
+        relative = bv_ball.origin - player.origin;
+        crossing = (-16 * BV_Team(player) - relative_x) / bv_ball.velocity_x;
+        if (crossing >= 0 && crossing < 0.32)
+        {
+            relative = relative + (bv_ball.velocity - player.velocity) * crossing;
+            if (fabs(relative_y) <= 14) sideways = relative_y * left_y / 32;
+        }
+    }
+    start = BV_ANIM_BLOCK_PIKE; count = BV_ANIM_BLOCK_PIKE_COUNT;
+    if (sideways > 0.14) { start = BV_ANIM_BLOCK_L; count = BV_ANIM_BLOCK_L_COUNT; }
+    if (sideways < -0.14) { start = BV_ANIM_BLOCK_R; count = BV_ANIM_BLOCK_R_COUNT; }
+    // Lead the blend into the press, then bring the arms back before touchdown.
+    phase = (time - player.bv_block_started + 0.08) / 0.62;
+    BV_Animation(player, start, count, phase, FALSE);
 };
 
 .float bv_puff_next;
 void(entity player) BV_Animate =
 {
-    local vector horizontal, heading, left;
-    local float start, count, elapsed, age, phase, forward, sideways, airborne, attack;
+    local vector horizontal;
+    local float start, count, elapsed, age, phase, airborne, attack, swung;
     horizontal = player.velocity;
     horizontal_z = 0;
     airborne = !(player.flags & FL_ONGROUND);
-    if (airborne && !player.bv_anim_air) player.bv_anim_air_started = time;
+    if (airborne && !player.bv_anim_air)
+    {
+        player.bv_anim_air_started = time;
+        player.bv_anim_swept = (player.bv_anim_clip == BV_ANIM_APPROACH &&
+            player.frame >= BV_ANIM_APPROACH + BV_ANIM_APPROACH_COUNT - 3);
+        if (player.bv_anim_clip == BV_ANIM_APPROACH) BV_SandPuff(player.origin, 10);
+    }
     if (!airborne && player.bv_anim_air)
     {
         player.bv_anim_started = time;
+        // Block clips already retract into bent knees. Skip the overhead
+        // takeoff pose at the start of a generic landing.
+        if (player.bv_anim_clip == BV_ANIM_BLOCK_PIKE || player.bv_anim_clip == BV_ANIM_BLOCK_L ||
+            player.bv_anim_clip == BV_ANIM_BLOCK_R) player.bv_anim_started = time - 0.14;
         if (time - player.bv_anim_air_started > 0.2)
             BV_SandPuff(player.origin, 14);
     }
@@ -60,19 +295,7 @@ void(entity player) BV_Animate =
     elapsed = time - player.bv_last_contact;
     if (player.bv_blocking || (airborne && player.bv_block_started && player.bv_block_contacted))
     {
-        if (!airborne)
-            BV_Animation(player, BV_ANIM_BLOCK_LOAD, BV_ANIM_BLOCK_LOAD_COUNT, 0.72, FALSE);
-        else
-        {
-            heading = BV_Heading(player.v_angle_y);
-            left = '-1 1 0';
-            left_x = -heading_y; left_y = heading_x;
-            sideways = player.bv_block_normal * left;
-            start = BV_ANIM_BLOCK_PIKE; count = BV_ANIM_BLOCK_PIKE_COUNT;
-            if (sideways > 0.14) { start = BV_ANIM_BLOCK_L; count = BV_ANIM_BLOCK_L_COUNT; }
-            if (sideways < -0.14) { start = BV_ANIM_BLOCK_R; count = BV_ANIM_BLOCK_R_COUNT; }
-            BV_Animation(player, start, count, (time - player.bv_block_started) / 0.62, FALSE);
-        }
+        BV_AnimateBlock(player, airborne);
         return;
     }
     if (player.bv_dive_until > time)
@@ -87,23 +310,40 @@ void(entity player) BV_Animate =
             (time - player.bv_dive_until) / 0.67, FALSE);
         return;
     }
-    if (player.bv_recover_until > time)
+    if (BV_StrokeFinishing(player, airborne, horizontal) ||
+        (player.bv_recover_until > time && (player.bv_kind == BV_PASS || (player.bv_kind == BV_SET && !airborne))))
     {
-        start = BV_ANIM_PASS; count = BV_ANIM_PASS_COUNT;
-        if (player.bv_kind == BV_SET)
+        if (player.bv_kind == BV_SET) BV_AnimateSet(player);
+        else BV_AnimatePass(player);
+        return;
+    }
+    swung = BV_SwungInAir(player);
+    if (swung && !airborne && player.bv_kind != BV_ROLL && !player.bv_preparing && player.bv_armed_until <= time)
+    {
+        // Down on the left foot, right leg still in front. Running off ends it for good.
+        age = time - player.bv_anim_started;
+        if (age >= 0.2 && vlen(horizontal) > 60) player.bv_anim_started = time - 0.5;
+        else if (age < 0.5)
         {
-            start = BV_ANIM_SET; count = BV_ANIM_SET_COUNT;
-            if (airborne) { start = BV_ANIM_JUMP_SET; count = BV_ANIM_JUMP_SET_COUNT; }
-            else if (vlen(player.bv_aim) > 0.5 &&
-                     player.bv_aim * BV_Heading(player.v_angle_y) < -0.25)
-            { start = BV_ANIM_BACK_SET; count = BV_ANIM_BACK_SET_COUNT; }
+            BV_Animation(player, BV_ANIM_ATTACK_LAND, BV_ANIM_ATTACK_LAND_COUNT, age / 0.5, FALSE);
+            return;
         }
+    }
+    swung = (swung && airborne && !player.bv_preparing);
+    // An attack keeps its finish until the feet are down.
+    if (player.bv_recover_until > time || swung)
+    {
+        phase = player.bv_recovery;
+        start = BV_ANIM_ROLL; count = BV_ANIM_ROLL_COUNT;
+        if (player.bv_kind == BV_SET) { start = BV_ANIM_JUMP_SET; count = BV_ANIM_JUMP_SET_COUNT; }
         if (player.bv_kind == BV_SPIKE) { start = BV_ANIM_SPIKE; count = BV_ANIM_SPIKE_COUNT; }
         if (player.bv_kind == BV_SPIKE && player.bv_anim_cut)
         { start = BV_ANIM_CUT; count = BV_ANIM_CUT_COUNT; }
-        if (player.bv_kind == BV_ROLL) { start = BV_ANIM_ROLL; count = BV_ANIM_ROLL_COUNT; }
-        if (player.bv_kind == BV_SERVE) { start = BV_ANIM_FLOAT_SERVE; count = BV_ANIM_FLOAT_SERVE_COUNT; }
-        BV_Animation(player, start, count, elapsed / player.bv_recovery, FALSE);
+        if (player.bv_kind == BV_SERVE || (player.bv_kind == BV_SPIKE && !BV_SwungInAir(player)))
+        { start = BV_ANIM_FLOAT_SERVE; count = BV_ANIM_FLOAT_SERVE_COUNT; }
+        if (player.bv_kind == BV_SERVE && swung)
+        { start = BV_ANIM_SPIKE; count = BV_ANIM_SPIKE_COUNT; phase = BV_ATTACK_FINISH; }
+        BV_Animation(player, start, count, elapsed / phase, FALSE);
         if (start == BV_ANIM_CUT && player.bv_anim_cut < 0)
             player.weaponframe = BV_VIEW_ANIM_CUT_AWAY + player.frame - BV_ANIM_CUT;
         return;
@@ -114,11 +354,14 @@ void(entity player) BV_Animate =
         if (player.bv_serve_contact)
         {
             start = BV_ANIM_FLOAT_LOAD; count = BV_ANIM_FLOAT_LOAD_COUNT;
-            phase = elapsed / 0.4;
+            // Time both loads to the actual toss apex. Allow one blend
+            // for the palm to reach contact, even at non-default gravity.
+            phase = (elapsed + 0.08) / (BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800));
             if (player.bv_serve_style == BV_TOPSPIN_SERVE)
             {
-                start = BV_ANIM_JUMP_SERVE; count = BV_ANIM_JUMP_SERVE_COUNT;
-                phase = elapsed / (BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800));
+                // A server who stays on the sand has no airborne bow.
+                if (!airborne && phase > 0.47) phase = BV_Clamp(phase, 0.7, 1);
+                else { start = BV_ANIM_JUMP_SERVE; count = BV_ANIM_JUMP_SERVE_COUNT; }
             }
             BV_Animation(player, start, count, phase, FALSE);
             return;
@@ -138,33 +381,18 @@ void(entity player) BV_Animate =
         if (BV_IsReceiving(player)) attack = FALSE;
         if (attack)
         {
-            if (airborne)
-            {
-                start = BV_ANIM_TAKEOFF; count = BV_ANIM_TAKEOFF_COUNT;
-                phase = BV_Clamp(age / 0.26, 0, 1) * 0.7;
-                if (age >= 0.26)
-                {
-                    start = BV_ANIM_ATTACK_LOAD; count = BV_ANIM_ATTACK_LOAD_COUNT;
-                    phase = (age - 0.26) / 0.27;
-                }
-            }
-            else
-            {
-                start = BV_ANIM_APPROACH; count = BV_ANIM_APPROACH_COUNT;
-                phase = BV_Clamp(elapsed / 0.55, 0, 0.7);
-            }
-            BV_Animation(player, start, count, phase, FALSE);
+            if (airborne) BV_AnimateAttackAir(player, age);
+            else BV_AnimateApproach(player, elapsed, horizontal);
             return;
         }
-        if (player.bv_action == 2)
-            BV_Animation(player, BV_ANIM_SET_LOAD, BV_ANIM_SET_LOAD_COUNT, elapsed / 0.32, FALSE);
-        else BV_Animation(player, BV_ANIM_PASS_LOAD, BV_ANIM_PASS_LOAD_COUNT, elapsed / 0.25, FALSE);
+        if (player.bv_action == 2) BV_AnimateSetLoad(player, elapsed, horizontal);
+        else BV_AnimatePassLoad(player, elapsed, horizontal);
         return;
     }
     if (airborne)
     {
         BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT,
-            BV_Clamp(age / 0.26, 0, 1) * 0.7, FALSE);
+            BV_Clamp(age / BV_ATTACK_DRAW, 0, 0.3), FALSE);
         return;
     }
     if (player.bv_anim_started > 0 && time < player.bv_anim_started + 0.3)
@@ -175,20 +403,7 @@ void(entity player) BV_Animate =
     }
     if (vlen(horizontal) > 20)
     {
-        /* Accumulate distance instead of global time: stopping does not reset
-         * the stride and changing speed cannot make the feet jump in phase.
-         */
-        player.bv_anim_phase = player.bv_anim_phase + vlen(horizontal) * frametime / 100;
-        heading = BV_Heading(player.v_angle_y);
-        left = '-1 1 0';
-        left_x = -heading_y; left_y = heading_x;
-        forward = horizontal * heading;
-        sideways = horizontal * left;
-        start = BV_ANIM_RUN; count = BV_ANIM_RUN_COUNT;
-        if (forward < -fabs(sideways)) { start = BV_ANIM_BACKPEDAL; count = BV_ANIM_BACKPEDAL_COUNT; }
-        if (sideways > fabs(forward)) { start = BV_ANIM_SHUFFLE_L; count = BV_ANIM_SHUFFLE_L_COUNT; }
-        if (sideways < -fabs(forward)) { start = BV_ANIM_SHUFFLE_R; count = BV_ANIM_SHUFFLE_R_COUNT; }
-        BV_Animation(player, start, count, player.bv_anim_phase, TRUE);
+        BV_AnimateFootwork(player, horizontal);
         return;
     }
     BV_Animation(player, BV_ANIM_READY, BV_ANIM_READY_COUNT, time / 1.2, TRUE);

@@ -3,21 +3,21 @@
   "models": [
     {
       "model": "bv_athlete.iqm",
-      "sha256": "21793170a803a797465a8368604340654ccc17298c9aac82771fc266c409f567",
-      "bytes": 2146844,
-      "vertices": 30300,
-      "triangles": 48205,
+      "sha256": "8bfa0ca8a689c0137fe7b5ea96460c57b6be5e4c30b1c446d8025c2d451436ad",
+      "bytes": 2259444,
+      "vertices": 30286,
+      "triangles": 48235,
       "joints": 64,
-      "frames": 389,
+      "frames": 566,
       "dimensions": [
-        17.8946,
+        17.7517,
         43.0278,
-        63.1667
+        63.1105
       ],
       "meshes": [
         {
           "name": "body",
-          "vertices": 17777,
+          "vertices": 17785,
           "triangles": 30369,
           "skins": [
             "progs/bv_athlete",
@@ -28,8 +28,8 @@
         },
         {
           "name": "kit",
-          "vertices": 12523,
-          "triangles": 17836,
+          "vertices": 12501,
+          "triangles": 17866,
           "skins": [
             "progs/bv_kit_home1",
             "progs/bv_kit_home2",
@@ -42,27 +42,27 @@
         "progs/bv_athlete": {
           "width": 2048,
           "height": 2048,
-          "sha256": "b5fde3d57216c07997ba5320bc6bac9dcc60f307368d44aff2b56221fc6d644c"
+          "sha256": "1066fcb3c449319aeb226609e2f3ea76417e73fe3ebba1241e1f404f42a9b765"
         },
         "progs/bv_kit_home1": {
           "width": 1024,
           "height": 1024,
-          "sha256": "57859d6b064e37a91e57d5930721c42f1006435f462f3ac9887cfeea18330fbf"
+          "sha256": "7e6b35aed1e5f23c72d16455af8bdbf6fb5d6ea2b84192192a87b948b851e546"
         },
         "progs/bv_kit_home2": {
           "width": 1024,
           "height": 1024,
-          "sha256": "a08168247981c5a559631bd542ace1a7729f4bf0ef22b29e2903c2cb5e458553"
+          "sha256": "c770e7eaccaf0d87be540c9276f03d61a66f665eba4942a2f9129531d6357a92"
         },
         "progs/bv_kit_away1": {
           "width": 1024,
           "height": 1024,
-          "sha256": "c32801a496ac6a422c047c054108a86afc15fd9eb8ea00adcc4dbd2295f9ce32"
+          "sha256": "162a0080706746ae0a6328c38a1a2aa9f883cdef78215cf5cdf286c9a919929f"
         },
         "progs/bv_kit_away2": {
           "width": 1024,
           "height": 1024,
-          "sha256": "d8ea2d0db95246cf77bc57fb7e0e10eda162b3e42d7c56f2ef732f2350418786"
+          "sha256": "a68306bb1c22641e5ce093fb503948062f73a068208be8721c4c270b81e1c7d1"
         }
       }
     },
@@ -99,22 +99,22 @@
     },
     {
       "model": "bv_hands.iqm",
-      "sha256": "51a2f40f886b4ba88d8e4673beecb5f3cf474b71af9382304344482cfa935f94",
-      "bytes": 1197708,
-      "vertices": 15120,
-      "triangles": 28121,
-      "joints": 57,
-      "frames": 402,
+      "sha256": "835848c3b58271f0bafd9c1160d88e22720125472367f8d0e7de68ec7293825c",
+      "bytes": 1313216,
+      "vertices": 15372,
+      "triangles": 28601,
+      "joints": 59,
+      "frames": 579,
       "dimensions": [
-        38.8547,
+        37.9001,
         5.3731,
-        11.0876
+        10.8943
       ],
       "meshes": [
         {
           "name": "hands",
-          "vertices": 15120,
-          "triangles": 28121,
+          "vertices": 15372,
+          "triangles": 28601,
           "skins": [
             "progs/bv_hands"
           ]
@@ -124,7 +124,7 @@
         "progs/bv_hands": {
           "width": 512,
           "height": 2048,
-          "sha256": "3ba426ff46c417501877ab7802599f89d6cda53f57bb399508ac7af7e762f56a"
+          "sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
         }
       }
     },

@@ -15,6 +15,7 @@ select,button{color:#e6edf2;background:#253a47;border:1px solid #436274;border-r
 <label for="scrub">Timeline <span id="pose"></span></label><input id="scrub" type="range" min="0" max="1" step=".001" value="0">
 <label for="skin">Skin</label><select id="skin"></select>
 <div class="row"><button id="front">Front</button><button id="quarter">Quarter</button><button id="side">Side</button></div>
+<button id="player" hidden>Player view</button>
 <p><small id="stats"></small></p>
 <label>Exact model SHA-256</label><code id="hash"></code>
 <p id="error" role="alert"></p>
@@ -50,17 +51,21 @@ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.frontFace(gl.CW);
 const loaded={};await Promise.all(Object.entries(textures).map(async([name,data])=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
 const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);loaded[name]=x}));
 const option=(parent,text,value)=>{const o=document.createElement('option');o.textContent=text;o.value=value;parent.append(o)};
-manifest.clips.forEach((c,i)=>option($('clip'),c.name.replaceAll('_',' '),i));manifest.skins.forEach((s,i)=>option($('skin'),s,i));
+const choices=[...(manifest.strokes||[]),...manifest.clips];
+choices.forEach((c,i)=>option($('clip'),c.name.replaceAll('_',' '),i));manifest.skins.forEach((s,i)=>option($('skin'),s,i));
 $('about').textContent=manifest.about;$('hash').textContent=manifest.sha256;
 $('stats').textContent=`${manifest.clips.length} clips · ${frames} poses · ${joints} joints · ${manifest.triangles.toLocaleString()} triangles`;
+let playerView=manifest.firstPerson;
+$('player').hidden=!playerView;
+$('player').onclick=()=>{playerView=true};
 let clip,time=0,playing=true,last=0,yaw=-.68,lift=.18,distance=manifest.distance,drag=null,shown='';
-const choose=i=>{clip=manifest.clips[i];time=0;$('note').textContent=clip.note||''};choose(0);
+const choose=i=>{clip=choices[i];time=0;$('note').textContent=clip.note||''};choose(0);
 const play=on=>{playing=on;$('play').textContent=on?'Pause':'Play'};
 $('clip').onchange=e=>choose(+e.target.value);$('play').onclick=()=>play(!playing);$('scrub').oninput=e=>{time=e.target.value*clip.seconds;play(false)};
-$('front').onclick=()=>{yaw=0;lift=.08};$('quarter').onclick=()=>{yaw=-.68;lift=.18};$('side').onclick=()=>{yaw=-Math.PI/2;lift=.08};
-canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=()=>drag=null;
+$('front').onclick=()=>{playerView=false;yaw=0;lift=.08};$('quarter').onclick=()=>{playerView=false;yaw=-.68;lift=.18};$('side').onclick=()=>{playerView=false;yaw=-Math.PI/2;lift=.08};
+canvas.onpointerdown=e=>{playerView=false;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=()=>drag=null;
 canvas.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.006;lift=Math.max(-.4,Math.min(1.4,lift+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
-canvas.onwheel=e=>{e.preventDefault();distance=Math.max(manifest.distance*.2,Math.min(manifest.distance*2.5,distance*Math.exp(e.deltaY*.001)))};
+canvas.onwheel=e=>{e.preventDefault();playerView=false;distance=Math.max(manifest.distance*.2,Math.min(manifest.distance*2.5,distance*Math.exp(e.deltaY*.001)))};
 const blend=new Float32Array(joints*12);
 function skin(a,b,t){const key=`${a} ${b} ${t}`;if(key===shown)return;shown=key;const A=a*joints*12,B=b*joints*12;
 for(let i=0;i<blend.length;i++)blend[i]=poses[A+i]+(poses[B+i]-poses[A+i])*t;
@@ -68,19 +73,27 @@ for(let i=0;i<vertices;i++){const s=i*15,o=i*6,x=source[s],y=source[s+1],z=sourc
 for(let k=0;k<4;k++){const f=source[s+11+k];if(!f)continue;const m=bones[i*4+k]*12;
 for(let r=0;r<3;r++){const q=m+r*4;moved[o+r]+=f*(blend[q]*x+blend[q+1]*y+blend[q+2]*z+blend[q+3]);moved[o+3+r]+=f*(blend[q]*u+blend[q+1]*v+blend[q+2]*w)}}}
 gl.bindBuffer(gl.ARRAY_BUFFER,live);gl.bufferSubData(gl.ARRAY_BUFFER,0,moved)}
-function camera(aspect){const [tx,ty,tz]=manifest.target,cy=Math.cos(yaw),sy=Math.sin(yaw),cl=Math.cos(lift),sl=Math.sin(lift);
+function camera(aspect){
+if(playerView){
+ // Camera at the origin, X forward and Y left. Keep the palms in frame
+ // on narrow canvases while the forearms continue behind the near plane.
+ const f=Math.min(4/3,aspect),near=.5,far=100;
+ return new Float32Array([0,0,(far+near)/(far-near),1,-f/aspect,0,0,0,0,f,0,0,0,0,-2*far*near/(far-near),0]);
+}
+const [tx,ty,tz]=manifest.target,cy=Math.cos(yaw),sy=Math.sin(yaw),cl=Math.cos(lift),sl=Math.sin(lift);
 const z=[cy*cl,sy*cl,sl],x=[-sy,cy,0],y=[-cy*sl,-sy*sl,cl],e=[tx+z[0]*distance,ty+z[1]*distance,tz+z[2]*distance],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const f=1/Math.tan(Math.PI/7),near=distance*.02,far=distance*6+2000,p=(far+near)/(near-far),q=2*far*near/(near-far),g=f/aspect,d=-dot(z,e);
 return new Float32Array([g*x[0],f*y[0],p*z[0],-z[0],g*x[1],f*y[1],p*z[1],-z[1],g*x[2],f*y[2],p*z[2],-z[2],-g*dot(x,e),-f*dot(y,e),p*d+q,-d])}
 const where=gl.getUniformLocation(program,'camera');
 function render(now){const delta=last?Math.min(.1,(now-last)/1000):0;last=now;if(playing)time=(time+delta*$('speed').value)%clip.seconds;
 const at=Math.min(clip.count-1e-4,time/clip.seconds*(clip.loop?clip.count:clip.count-1)),a=Math.floor(at),b=clip.loop?(a+1)%clip.count:Math.min(clip.count-1,a+1);
-skin(clip.start+a,clip.start+b,at-a);$('pose').textContent='· pose '+(clip.start+a);$('scrub').value=time/clip.seconds;
+const first=clip.order?clip.order[a]:clip.start+a,second=clip.order?clip.order[b]:clip.start+b;
+skin(first,second,at-a);$('pose').textContent='· pose '+first;$('scrub').value=time/clip.seconds;
 const w=Math.round(canvas.clientWidth*devicePixelRatio),h=Math.round(canvas.clientHeight*devicePixelRatio);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 gl.viewport(0,0,w,h);gl.clearColor(.13,.22,.28,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(where,false,camera(w/h));
 for(const m of meshes){gl.bindTexture(gl.TEXTURE_2D,loaded[m.skins[Math.min(m.skins.length-1,+$('skin').value)]]);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,m.start*4)}
 requestAnimationFrame(render)}
 requestAnimationFrame(render);
-window.review={manifest,pose:(name,t)=>{const i=manifest.clips.findIndex(c=>c.name===name);$('clip').value=i;choose(i);time=t*clip.seconds;play(false)}};
+window.review={manifest,pose:(name,t)=>{const i=choices.findIndex(c=>c.name===name);$('clip').value=i;choose(i);time=t*clip.seconds;play(false)}};
 })().catch(e=>{document.getElementById('error').textContent=e.message;console.error(e)});
 </script></html>
