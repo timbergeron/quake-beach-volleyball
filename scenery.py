@@ -484,37 +484,59 @@ def skin():
         for x in range(SIZE):
             grain = noise(x, y)
             if y < 160:
-                # The board is 120 by 27 units, so a texel is wider than tall.
+                # Court-side vinyl mesh board (120 x 27 units) with crisp framing & vinyl grain.
                 along, up = (x-512)/1024*120/11, .5+(80-y)/160*27/11
                 band = (x*120/1024+(y-80)*27/160*.5)
-                color = (28, 92, 168) if band < 5 or band > 115 else (240, 242, 240)
+                color = (24, 86, 162) if band < 5 or band > 115 else (239, 241, 238)
                 if 5 <= band < 8 or 112 < band <= 115:
-                    color = (246, 196, 44)
+                    color = (245, 194, 40)
                 if letters[0][0]-.2 < along < left+.2 and -.2 < up < 1.2:
                     near = min((stroke_distance(along-start, up, lines) for start, width, lines in letters
                                 if lines and start-.2 < along < start+width+.2), default=1)
-                    ink = 1-smoothstep(.075, .115, near)
-                    color = tuple(a+(b-a)*ink for a, b in zip(color, (18, 58, 116)))
-                if y < 5 or y > 154:
-                    color = (18, 58, 116)
-                color = tuple(c*(.985+.015*grain) for c in color)
+                    ink = 1-smoothstep(.074, .112, near)
+                    color = tuple(a+(b-a)*ink for a, b in zip(color, (16, 54, 112)))
+                if y < 6 or y > 153:
+                    color = (16, 54, 112)
+                elif y in (6, 7, 152, 153):
+                    color = tuple(c*.86 for c in color)
+                vinyl = .982 + .018*(grain-.5) + .010*math.sin(x*1.1)*math.sin(y*1.1)
+                color = tuple(c*vinyl for c in color)
             elif y < 416 and x < 256:
-                v = 232+10*math.sin(x*.16+1.6*math.sin(y*.021))+7*math.sin(x*.61+math.sin(y*.05))+8*(noise(x, y//9)-.5)
-                color = (v, v*.985, v*.965)
+                # Sun-bleached coastal timber planks with organic wood grain, knots & plank seams.
+                ly = y - 160
+                plank_seam = 1.0 - .18*math.exp(-((x % 64) / 1.8)**2)
+                knot = math.exp(-((x - 148)**2 / 140.0 + (ly - 110)**2 / 650.0))
+                ring = math.sin(x*.22 + 2.4*math.sin(ly*.024) + 5.5*knot)
+                fiber = math.sin(x*.75 + 1.2*math.sin(ly*.06)) + .7*(noise(x, ly//12)-.5)
+                v = (224 + 14*ring + 8*fiber + 6*(grain-.5) - 18*knot) * plank_seam
+                color = (v, v*.975, v*.945)
             elif y < 416 and x < 512:
-                v = 236+(6 if x % 4 < 2 else -3)+(5 if y % 4 < 2 else -3)+6*(grain-.5)
-                color = (v, v, v)
+                # Woven Sunbrella outdoor umbrella canvas with fine twill threads.
+                lx, ly = x - 256, y - 160
+                twill = 5.5*math.sin((lx + ly)*1.5708) + 3.0*math.sin((lx - ly)*0.785)
+                v = 236 + twill + 6*(grain-.5)
+                color = (v, v, v*.99)
             elif y < 416 and x < 768:
+                # Palm frond leaflet with central woody midrib, parallel veins & natural taper.
                 u, t = (x-512)/256, (y-160)/256
-                rib = math.exp(-((u-.5)*20)**2)
-                v = 205+34*rib+10*math.sin(u*70)+24*(1-t)+8*(grain-.5)
-                color = (v, v, v*.92)
+                dist = abs(u - .5)
+                rib = math.exp(-((u-.5)*22)**2)
+                vein = math.sin(dist*95 + t*16) * (1.0 - rib)
+                blade_var = 14*math.sin(t*22 + dist*8)
+                v = 198 + 40*rib + 12*vein + blade_var + 24*(1-t) + 9*(grain-.5)
+                color = (v*.97, v, v*.88)
             elif y < 672 and x < 256 and y >= 416:
-                ring = abs(((y-416)/256*30) % 1-.5)*2
-                v = 172+58*ring**.6+16*math.sin(x*.5+3*noise(x//3, y//3))+22*(grain-.5)
-                color = (v, v*.97, v*.93)
+                # Organic coconut-palm trunk bark: irregular leaf-scar growth rings & fibrous fissures.
+                ly = y - 416
+                wobble = 2.4*math.sin(x*.055) + 1.4*math.sin(x*.13 + 1.7)
+                ring_phase = ((ly + wobble) / 14.5) % 1.0
+                ridge = (1.0 - smoothstep(0.0, 0.25, ring_phase)) * 0.5 + smoothstep(0.25, 0.85, ring_phase)
+                fissure = math.sin(x*.42 + 2.8*noise(x//4, ly//10, 5))
+                cracks = math.sin(x*1.15 + 3.5*noise(x//2, ly//6, 9))
+                v = 158 + 56*ridge + 18*fissure + 10*cracks + 18*(grain-.5)
+                color = (v, v*.955, v*.90)
             else:
-                v = 246+5*(grain-.5)
+                v = 246 + 5*(grain-.5)
                 color = (v, v, v)
             pixels += bytes(max(0, min(255, round(c))) for c in color)+b"\xff"
     return bytes(pixels)

@@ -121,13 +121,14 @@ def panel_centres():
 
 
 def ball_skin(size=TEXTURE_SIZE):
-    """Twisted spherical panels with recessed seams and fine leather grain.
+    """Twisted spherical panels with recessed bonded seams, dimples and leather grain.
 
     All artwork is procedural: no product photography, logos or external maps.
     Direction-space sampling keeps both the UV meridian and pole caps seamless.
     """
     centres = panel_centres()
-    white, yellow, blue = (242, 241, 228), (248, 205, 36), (24, 88, 173)
+    # Warm athletic off-white, vivid sun yellow, deep pro cobalt blue.
+    white, yellow, blue = (238, 236, 224), (246, 200, 30), (22, 84, 168)
     colours = (white, white, yellow, blue, white, yellow, blue, yellow, white, blue)
     pixels = []
     letters, left = [], -0.5 * sum(STROKES[c][0] for c in "BEACH")
@@ -137,6 +138,8 @@ def ball_skin(size=TEXTURE_SIZE):
     for y in range(size // 2):
         latitude = math.pi * (0.5 - (y + 0.5) / (size // 2))
         cos_lat, sin_lat = math.cos(latitude), math.sin(latitude)
+        # Keep polar rows ultra-clean so pole caps stay uniform and crisp.
+        pole_damp = smoothstep(0.08, 0.28, cos_lat)
         for x in range(size):
             longitude = math.tau * (x + 0.5) / size
             # A smooth twist turns cell boundaries into flowing panel curves.
@@ -147,33 +150,55 @@ def ball_skin(size=TEXTURE_SIZE):
             separation = math.sqrt(sum((a - b) ** 2 for a, b in
                                        zip(centres[first], centres[second])))
             edge = (scores[first] - scores[second]) / separation
-            # Soft-edged narrow grooves stay readable without heavy black lines.
-            groove = math.exp(-(edge / 0.006) ** 2)
-            shoulder = math.exp(-(edge / 0.023) ** 2)
-            shade = 1 - 0.13 * shoulder - 0.48 * groove
+            # Bonded panel seam: narrow recessed groove, puffed edge cushion lip, soft rolloff.
+            groove = math.exp(-(edge / 0.0055) ** 2)
+            shoulder = math.exp(-(edge / 0.022) ** 2)
+            lip = math.exp(-((edge - 0.017) / 0.009) ** 2) * 0.032
+            shade = 1.0 - 0.14 * shoulder - 0.50 * groove + lip
             dx, dy, dz = direction
-            grain = (math.sin(dx * 417 + dy * 113) *
-                     math.sin(dy * 391 - dz * 157) * 1.5)
-            # Fine dimples sampled on three planes, continuous around the sphere.
-            dimple = sum(max(0, math.cos(a * 210) * math.cos(b * 210) - 0.65)
-                         for a, b in ((dx, dy), (dy, dz), (dz, dx))) * 7
-            color = [max(0, min(255, round(c * shade + grain - dimple)))
-                     for c in colours[first]]
+            # Fine embossed synthetic-leather pebble micro-grain in 3D direction space.
+            pebble = (math.sin(dx * 510 + dy * 173 + dz * 89) *
+                      math.sin(dy * 487 - dz * 211 + dx * 131) * 3.0 +
+                      math.sin(dz * 790 - dx * 313) * 1.4) * pole_damp
+            # Mikasa-style embossed spherical dimples with recessed pit & subtle rim highlight.
+            dimple_pit = 0.0
+            dimple_rim = 0.0
+            for a, b, w in ((dx, dy, dz * dz), (dy, dz, dx * dx), (dz, dx, dy * dy)):
+                cell = math.cos(a * 175) * math.cos(b * 175)
+                if cell > 0.52:
+                    dimple_pit += (cell - 0.52) * w
+                elif cell > 0.34:
+                    dimple_rim += (cell - 0.34) * (0.52 - cell) * w
+            tactile = (pebble - dimple_pit * 22.0 * pole_damp + dimple_rim * 38.0 * pole_damp)
+            # Subtle warm patina inside seam crevices, clean vivid panel centers.
+            base_c = colours[first]
+            seam_tint = 0.06 * shoulder * (1.0 - groove)
+            color = [max(0, min(255, round((c * (1.0 - seam_tint) + 210 * seam_tint) * shade + tactile)))
+                     for c in base_c]
 
             # Original BEACH wordmark centred on the northern white side panel.
             label_x = (angle % math.tau - math.pi) * cos_lat
             label_y = latitude - 0.38
-            if first == 4 and abs(label_y) < 0.1 and abs(label_x) < 0.35:
+            if first == 4 and abs(label_y) < 0.11 and abs(label_x) < 0.36:
                 along, up = label_x / 0.15, label_y / 0.15 + 0.5
                 near = min(stroke_distance(along - start, up, lines) for start, width, lines in letters
                            if start - 0.2 < along < start + width + 0.2) if abs(along) < 2.1 else 1
-                ink = 1 - smoothstep(0.075, 0.115, near)
-                color = [round(a + (b - a) * ink) for a, b in zip(color, (25, 57, 84))]
-            # A small inset inflation valve on the opposite white panel.
+                ink = 1 - smoothstep(0.072, 0.112, near)
+                # Subtle accent underline bar beneath BEACH wordmark.
+                bar = (1 - smoothstep(0.015, 0.032, abs(up + 0.12))) * (1 - smoothstep(1.65, 1.85, abs(along)))
+                if bar > 0:
+                    color = [round(a + (b - a) * bar * 0.85) for a, b in zip(color, (242, 188, 28))]
+                color = [round(a + (b - a) * ink) for a, b in zip(color, (20, 56, 102))]
+            # Detailed recessed rubber inflation valve with bevel ring on opposite white panel.
             valve_angle = (angle - 5 * math.pi / 4 + math.pi) % math.tau - math.pi
             valve_distance = math.hypot(valve_angle * cos_lat, latitude + 0.38)
-            if first == 8 and valve_distance < 0.025:
-                color = [61, 69, 74] if valve_distance > 0.013 else [29, 35, 40]
+            if first == 8 and valve_distance < 0.032:
+                if valve_distance > 0.022:
+                    color = [round(c * 0.84) for c in color]
+                elif valve_distance > 0.012:
+                    color = [56, 63, 70]
+                else:
+                    color = [22, 26, 32]
             pixels.append((*color, 255))
     return pixels
 

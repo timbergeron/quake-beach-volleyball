@@ -27,9 +27,9 @@ from iqmharness.skin import add_cull_bounds, halfway, merge, reduce_weights, rou
 
 CUT_CLIP = next(c for c in CLIPS if c.name == "cut")
 HAND_FRAME_COUNT = FRAME_COUNT + CUT_CLIP.count
-VIEW_EXTENSION_SCALE = .85
-FOREARM_LENGTH = 27
-ELBOW = (4, 12, -15)            # Below and outside the camera.
+VIEW_EXTENSION_SCALE = .74
+FOREARM_LENGTH = 26
+ELBOW = (8, 11.5, -15)          # Natural elbow anchor below/outside camera.
 SIDES = ((1, ".L"), (-1, ".R"))
 FINGERS = [f"finger{f}-{j}" for f in range(1, 6) for j in range(1, 4)]
 # Knuckle and middle joints bend furthest, so each gets a halfway helper.
@@ -57,75 +57,120 @@ def hand_manifest():
 
 
 def motion(clip, t, side):
-    """Camera-space wrist, finger direction, dorsal roll, three curl angles.
+    """Camera-space wrist, finger direction, dorsal roll, three curl angles,
+    finger spread, thumb opposition, and anatomical elbow anchor.
 
-    Setting yields under the forehead, then extends through the ball. A float
-    serve keeps the palm firm through contact. A cut has lateral wrist rotation
-    rather than the float's straight push. Each returns to the same relaxed pose.
+    Note: the MakeHuman bind mesh starts with ~5 deg of natural finger splay,
+    so negative spread (-5) closes fingers tightly together for firm serves,
+    passes and spikes, while positive spread (+4) widens them for sets/blocks.
+    Elbows track along each hand's natural forearm axis so wrist bends stay
+    anatomical (< 35 deg) with zero lateral Z-kinks.
     """
-    neutral = ((16, side*6.0, -10.5), (15, 0, -side*10), (10, 18, 10), 3, 8)
-    def compact(parameters):
-        # Retract stroke extension toward the relaxed wrists. Keep the hand
-        # anatomy and palm rotation intact while reducing the long-arm view.
-        return (mix(neutral[0], parameters[0], VIEW_EXTENSION_SCALE), *parameters[1:])
-    # Parameters: wrist xyz, pitch/roll/yaw (X is forward), MCP/PIP/DIP
-    # flexion in degrees, finger spread, and thumb opposition.
-    load = ((16, side*4.8, 0.2), (-105, -side*23, -side*22), (18, 30, 18), 9, 22)
-    dish = ((15.4, side*4.4, -.5), (-112, -side*26, -side*24), (23, 34, 20), 10, 27)
-    release = ((21, side*5.4, 7), (-85, -side*12, -side*14), (3, 8, 4), 7, 12)
-    bow = ((10, side*7, 4) if side < 0 else (19, side*6, 4),
-           (-85, -side*10, -side*6), (5, 10, 5), 3, 8)
-    strike = ((23, side*4.2, 9) if side < 0 else (18, side*8, -4),
-              (-79, -side*3, 0) if side < 0 else (-20, 0, 10), (4, 7, 4), 2, 8)
-    follow = ((25, 4, -5) if side < 0 else (16, side*8, -9),
-              (12, 12, 28) if side < 0 else (15, 0, -10), (12, 18, 10), 2, 10)
-    toss = ((18, 6, -4), (-10, 180, 15), (10, 18, 8), 7, 20)
-    float_bow = ((12, -7, 4), (-87, 0, -6), (3, 6, 3), 1, 6)
-    float_strike = ((23, -3.5, 8), (-92, 0, 0), (3, 6, 3), 1, 6)
-    float_follow = ((27, -2.5, 4), (-82, 0, 1), (4, 7, 4), 1, 6)
-    cut_strike = ((23, -1, 8), (-90, 32, 24), (9, 14, 8), 3, 12)
-    cut_follow = ((24, 9, -1), (-8, 52, 47), (24, 32, 18), 2, 14)
+    elbow_neutral = (7.2, side*11.2, -16.8)
+    # Relaxed beach-volleyball ready hands: palms angled inward, thumbs up,
+    # fingers loose and softly forward-upward.
+    neutral = ((16, side*6.0, -10.5), (-18, -side*68, -side*14), (12, 16, 10), -1.8, 12, elbow_neutral)
+    def compact(parameters, keep_y=False):
+        # Retract stroke X/Z extension toward neutral so arms stay compact.
+        # Clasped passes keep their exact Y alignment so hands stay joined.
+        w = mix(neutral[0], parameters[0], VIEW_EXTENSION_SCALE)
+        if keep_y:
+            w = (w[0], parameters[0][1], w[2])
+        e = mix(elbow_neutral, parameters[5], VIEW_EXTENSION_SCALE)
+        if keep_y:
+            e = (e[0], parameters[5][1], e[2])
+        return (w, *parameters[1:5], e)
+    # Setting hands form a true volleyball triangle window: palms cup inward
+    # toward the ball (+Y for right, -Y for left) and fingers angle up-and-in,
+    # continuing straight from wide elbows with ~19 deg smooth wrist extension.
+    load = ((16.2, side*4.6, 1.4), (-102, side*22, -side*16), (14, 22, 12), 2.8, 22, (17.2, side*11.0, -12.2))
+    dish = ((15.6, side*4.4, 1.0), (-108, side*24, -side*18), (17, 25, 14), 3.4, 26, (17.5, side*11.0, -12.2))
+    release = ((20.6, side*5.2, 6.4), (-78, side*14, -side*12), (2, 6, 3), 2.4, 14, (16.8, side*10.6, -10.8))
+    bow = (((11.5, -7.2, 4.0), (-84, 8, -8), (6, 10, 5), -3.5, 10, (10.5, -12.5, -11.5)) if side < 0 else
+           ((18.5, 5.8, 3.6), (-74, -20, 8), (6, 10, 5), -2.5, 10, (14.5, 11.0, -11.5)))
+    strike = (((22.0, -3.6, 8.0), (-78, 4, -8), (4, 6, 3), -5.2, 10, (17.5, -8.5, -10.0)) if side < 0 else
+              ((16.5, 7.6, -7.8), (-16, -58, -10), (14, 20, 12), -2.0, 12, (7.5, 12.2, -15.5)))
+    follow = (((22.8, 3.8, -4.4), (10, 22, 26), (14, 20, 12), -3.8, 12, (13.0, -4.2, -13.5)) if side < 0 else
+              ((16.0, 7.4, -9.8), (-18, -66, -12), (12, 16, 10), -1.8, 12, (7.2, 11.8, -16.5)))
+    toss = ((18.5, 5.2, -3.8), (-8, 180, 12), (8, 14, 7), -1.5, 16, (9.5, 11.0, -15.2))
+    float_bow = ((12.5, -7.2, 3.6), (-86, 4, -6), (3, 5, 2), -5.8, 10, (11.5, -12.2, -11.2))
+    float_strike = ((21.8, -3.4, 6.8), (-91, 2, 0), (3, 5, 2), -5.8, 10, (18.8, -8.2, -11.2))
+    float_follow = ((24.2, -2.6, 4.6), (-82, 2, 2), (4, 6, 3), -5.2, 10, (19.5, -7.5, -11.8))
+    cut_strike = ((21.5, -1.5, 7.0), (-86, 22, 14), (7, 11, 6), -4.8, 12, (17.8, -7.2, -10.5))
+    cut_follow = ((22.2, 5.6, -1.6), (-8, 34, 28), (16, 22, 12), -4.2, 14, (13.8, -2.8, -13.0))
     keys = [(0, neutral), (1, neutral)]
-    if clip == "set_load":
+    keep_y = False
+    if clip == "ready":
+        breathe = ((16, side*6.0, -10.1), (-17, -side*68, -side*13.5), (11, 15, 9), -1.6, 11.5,
+                   (7.2, side*11.2, -16.5))
+        keys = [(0, neutral), (.5, breathe), (1, neutral)]
+    elif clip == "set_load":
         keys = [(0, neutral), (.65, load), (1, dish)]
     elif clip in ("set", "back_set", "jump_set"):
         keys = [(0, dish), (.33, release), (.62, release), (1, neutral)]
     elif clip == "float_load":
+        toss_lift = ((21.0, 5.4, 4.8), (-22, 158, 14), (4, 8, 4), -1.0, 12, (12.2, 11.5, -11.5))
+        toss_drop = ((17.2, 7.0, -6.5), (-24, -56, -12), (10, 15, 8), -1.8, 12, (8.2, 11.8, -15.0))
         keys = [(0, neutral), (.35, toss if side > 0 else float_bow),
-                (.72, ((22, 6, 6), (-25, 155, 15), (4, 10, 4), 7, 12) if side > 0 else float_bow),
-                (1, ((20, 7, 3), (-70, -15, -8), (7, 12, 6), 3, 8) if side > 0 else float_bow)]
+                (.72, toss_lift if side > 0 else float_bow),
+                (1, toss_drop if side > 0 else float_bow)]
     elif clip == "float_serve":
-        keys = [(0, float_strike if side < 0 else ((20, 7, 3), (-70, -15, -8), (7, 12, 6), 3, 8)),
+        toss_drop = ((17.2, 7.0, -6.5), (-24, -56, -12), (10, 15, 8), -1.8, 12, (8.2, 11.8, -15.0))
+        keys = [(0, float_strike if side < 0 else toss_drop),
                 (.28, float_follow if side < 0 else neutral), (.5, float_follow if side < 0 else neutral), (1, neutral)]
     elif clip in ("attack_load", "takeoff"):
         keys = [(0, neutral), (.65, bow), (1, bow)]
     elif clip == "approach":
-        keys = [(0, neutral), (.7, ((4, side*9, -15), (20, 0, 0), (14, 20, 10), 2, 8)), (1, bow)]
+        backswing = ((6.5, side*9.0, -14.2), (16, -side*48, -side*6), (14, 20, 12), -2.5, 10, (2.0, side*12.5, -18.0))
+        keys = [(0, neutral), (.7, backswing), (1, bow)]
     elif clip == "jump_serve":
         keys = [(0, neutral), (.2, toss if side > 0 else bow), (.55, neutral), (.8, bow), (1, strike)]
     elif clip in ("cut", "cut_away"):
         if clip == "cut_away":
-            cut_strike = ((23, -7, 8), (-90, -32, -24), (9, 14, 8), 3, 12)
-            cut_follow = ((24, -13, -1), (-8, -42, -35), (24, 32, 18), 2, 14)
+            # Wrist-away cut: clean open outward-right wrist follow-through aligned with forearm.
+            cut_strike = ((21.5, -6.2, 7.0), (-84, -22, -16), (6, 10, 5), -4.8, 12, (17.0, -12.0, -10.5))
+            cut_follow = ((22.2, -9.8, .4), (-34, -38, -22), (10, 14, 8), -3.8, 12, (13.8, -15.5, -12.0))
         keys = [(0, cut_strike if side < 0 else strike), (.32, cut_follow if side < 0 else neutral), (.64, cut_follow if side < 0 else neutral), (1, neutral)]
     elif clip in ("spike", "roll"):
-        keys = [(0, strike), (.32, follow), (.64, follow), (1, neutral)]
+        if clip == "roll":
+            roll_strike = (((21.2, -3.4, 7.2), (-62, 6, -6), (9, 14, 8), -4.5, 11, (15.5, -9.2, -10.2)) if side < 0 else strike)
+            roll_follow = (((22.4, -1.2, 4.4), (-22, 14, 14), (14, 20, 12), -4.0, 12, (13.8, -7.8, -11.5)) if side < 0 else neutral)
+            keys = [(0, roll_strike), (.35, roll_follow), (.62, roll_follow), (1, neutral)]
+        else:
+            keys = [(0, strike), (.32, follow), (.64, follow), (1, neutral)]
     elif clip.startswith("block"):
-        block = ((21, side*7, 8), (-72, -side*5, 0), (0, 4, 2), 10, 10)
+        # Strong athletic blocking hands aligned straight onto the forearms
+        # with palms angled slightly inward to seal the seam (< 10 deg bend).
+        block = ((19.4, side*5.8, 6.0), (-78, side*14, -side*12), (2, 4, 2), 3.4, 14, (16.2, side*10.5, -11.4))
         keys = [(0, neutral), (.35, block), (.7, block), (1, block if clip == "block_load" else neutral)]
     elif clip in ("pass_load", "pass", "peel", "dive", "pancake", "poke"):
-        platform = ((22, side*2.0, -8), (3, -side*65, -side*8), (30, 40, 25), 0, 35)
+        # Authentic supinated beach volleyball passing platform (roll ±128):
+        # inner forearms face upward, left hand cups neatly outside right hand,
+        # and both thumbs lie side-by-side parallel along the top centerline.
+        keep_y = clip in ("pass_load", "pass", "dive", "pancake")
+        if side < 0:
+            platform = ((20.2, -1.25, -7.8), (24, 128, -4), (42, 54, 32), -3.5, 22, (8.6, -7.8, -15.8))
+            pass_lift = ((21.4, -1.25, -5.8), (18, 126, -4), (40, 52, 30), -3.5, 22, (9.8, -7.8, -14.2))
+        else:
+            platform = ((20.7, 1.50, -7.8), (24, -128, 4), (38, 48, 28), -3.2, 22, (8.8, 8.0, -15.8))
+            pass_lift = ((21.9, 1.50, -5.8), (18, -126, 4), (36, 46, 26), -3.2, 22, (10.0, 8.0, -14.2))
         if clip == "poke":
-            platform = ((22, side*4, 7), (-78, 0, 0), (30, 40, 25), 0, 32)
-        keys = [(0, neutral if clip in ("pass_load", "peel") else platform), (1, neutral if clip in ("pass", "poke") else platform)]
+            platform = ((20.5, side*3.6, 6.2), (-78, side*8, -side*8), (36, 48, 28), -3.2, 22, (16.0, side*9.2, -11.0))
+        if clip == "pass":
+            keys = [(0, platform), (.35, pass_lift), (1, neutral)]
+        else:
+            keys = [(0, neutral if clip in ("pass_load", "peel") else platform),
+                    (1, neutral if clip == "poke" else platform)]
     elif clip in ("run", "shuffle_l", "shuffle_r", "backpedal"):
-        amplitude = math.sin(t*math.tau)*1.1
-        return (add(neutral[0], (0, 0, side*amplitude)), *neutral[1:])
+        amplitude = math.sin(t*math.tau)*1.0
+        swing = math.cos(t*math.tau)*0.55
+        return (add(neutral[0], (side*swing, 0, side*amplitude)), *neutral[1:5],
+                add(elbow_neutral, (side*swing*.5, 0, side*amplitude*.5)))
     for (ta, a), (tb, b) in zip(keys, keys[1:]):
         if t <= tb:
             u = smooth((t-ta)/(tb-ta))
-            return compact(tuple(mix(x, y, u) for x, y in zip(a, b)))
-    return compact(keys[-1][1])
+            return compact(tuple(mix(x, y, u) for x, y in zip(a, b)), keep_y=keep_y)
+    return compact(keys[-1][1], keep_y=keep_y)
 
 
 def flip(point, side):
@@ -145,17 +190,38 @@ def rig():
     data = json.loads((HERE/"resources/hands/hand-rig.json").read_text())
     for _ in range(2):
         refine_quads(data, lambda p: p[0] > -3, min_edge=.12)
+    # Strengthen the narrow MakeHuman wrist & distal forearm so the wrist-to-palm
+    # ratio reads as a sturdy athletic male arm rather than a pinched doll wrist.
+    arm_axis = unit(data["bones"]["lowerarm01"]["head"])
+    sculpted = []
+    for p in data["vertices"]:
+        x, y, z = p
+        if x < 2.2:
+            # Project onto the forearm shaft centerline so we widen radially.
+            t_shaft = max(0.0, dot(p, arm_axis))
+            center_p = mul(arm_axis, t_shaft)
+            rad = sub(p, center_p)
+            # Peak widening right through the thin wrist (x = -3..+0.4), fading to 0 at palm.
+            girth = smooth((2.2-x)/2.6) * (.18 - .04*smooth((-3.0-x)/3.0))
+            p = add(center_p, (rad[0]*(1+girth*.5), rad[1]*(1+girth*1.25), rad[2]*(1+girth*1.05)))
+        sculpted.append(p)
+    data["vertices"] = sculpted
     triangulate(data)
 
     def joint(name):
-        return "hand" if name.startswith(("wrist", "metacarpal")) else "lowerarm" if name.startswith("lowerarm") else name
+        return "hand" if name.startswith(("wrist", "metacarpal")) else "forearm_mid" if name.startswith("lowerarm") else name
 
     weights = []
-    for source in data["weights"]:
+    for p, source in zip(data["vertices"], data["weights"]):
         w = {}
         for name, value in source.items():
             w[joint(name)] = w.get(joint(name), 0)+value
-        w = route_weights(w, "lowerarm", "hand", "wrist")
+        # Broaden the wrist blend band across x = -2.0..+1.0 so dorsal/palmar
+        # wrist flexion rolls smoothly instead of creasing at a sharp hinge.
+        if -2.4 < p[0] < 1.2 and not any(k.startswith("finger") for k in w):
+            t_wrist = smooth((p[0]+2.2)/3.2)
+            w = {"forearm_mid": 1-t_wrist, "hand": t_wrist}
+        w = route_weights(w, "forearm_mid", "hand", "wrist")
         for name in KNUCKLES:
             parent = "hand" if name[-1] == "1" else name[:-1]+"1"
             w = route_weights(w, parent, name, name+"_half")
@@ -184,22 +250,40 @@ def rig():
         radial.append((sub(offset, mul(axis, dot(offset, axis))), dot(offset, axis)))
     lengths = [math.sqrt(dot(r, r)) for r, _ in radial]
     mean = sum(lengths)/len(lengths)
-    rows, previous = 14, loop
+    # Local anatomical cross-section axes perpendicular to the forearm shaft:
+    # u_rad points toward thumb (+Y), u_dor points toward dorsum (+Z).
+    u_rad = unit(sub((0, 1, 0), mul(axis, dot((0, 1, 0), axis))))
+    u_dor = unit(cross(u_rad, axis))
+    if dot(u_dor, (0, 0, 1)) < 0:
+        u_dor = mul(u_dor, -1)
+    rows, previous = 20, loop
     x0, y0, x1, y1 = data["forearm_uv_rect"]
 
     def forearm_uv(column, row):
         return x0+(x1-x0)*column/len(loop), y0+(y1-y0)*row/rows
     for row in range(1, rows+1):
         t = row/rows
-        # Keep the wrist's taper going into the muscle, so light crosses the
-        # join without a step, then narrow again at the elbow.
-        size = 1+.42*(1-math.exp(-t*5))-.12*smooth((t-.7)/.3)
+        # Sturdy, proportional athletic forearm contour without bloating near
+        # the bottom of the camera frustum.
+        base_size = 1.0 + .22*(1-math.exp(-t*4.0)) - .08*smooth((t-.72)/.28)
+        arch = add(mul(u_rad, .14*math.sin(t*math.pi)), mul(u_dor, -.10*math.sin(t*math.pi)))
         ring = []
         for (r, along), length in zip(radial, lengths):
             ring.append(len(surface.p))
-            shape = mul(unit(r), mix(length, mean, smooth(t*2))*size)
-            surface.p.append(add(add(center, mul(axis, along*(1-smooth(t*3))+FOREARM_LENGTH*t)), shape))
-            surface.w.append({"lowerarm": 1})
+            ur = unit(r)
+            ry, rz = dot(ur, u_rad), dot(ur, u_dor)
+            oval = mix(length, mean, .35*smooth(t*2.4))
+            brachio = .15*math.exp(-((t-.56)/.26)**2)*max(0, .82*ry + .45*rz)**1.3
+            flexor = .14*math.exp(-((t-.50)/.25)**2)*max(0, -.75*ry - .58*rz)**1.2
+            extensor = .09*math.exp(-((t-.45)/.24)**2)*max(0, .25*ry + .92*rz)**1.3
+            ulnar_flat = -.05*smooth(t/.25)*smooth((1-t)/.25)*max(0, -.78*ry + .55*rz)**1.4
+            styloid = .04*math.exp(-((t-.05)/.06)**2)*max(0, -.7*ry + .65*rz)**1.5
+            radius = oval*(base_size + brachio + flexor + extensor + ulnar_flat + styloid)
+            pos = add(add(center, mul(axis, along*(1-smooth(t*3))+FOREARM_LENGTH*t)), add(arch, mul(ur, radius)))
+            surface.p.append(pos)
+            w_prox = smooth((t-.15)/.65)
+            surface.w.append({"lowerarm": w_prox, "forearm_mid": 1-w_prox} if 0 < w_prox < 1 else
+                             ({"lowerarm": 1} if w_prox >= 1 else {"forearm_mid": 1}))
         for column in range(len(loop)):
             after = (column+1) % len(loop)
             a, b, c, d = previous[column], previous[after], ring[column], ring[after]
@@ -215,7 +299,7 @@ def rig():
 def joint_list():
     result = []
     for _, s in SIDES:
-        result += [("hand"+s, None), ("lowerarm"+s, "hand"+s), ("wrist"+s, "hand"+s)]
+        result += [("hand"+s, None), ("lowerarm"+s, "hand"+s), ("forearm_mid"+s, "hand"+s), ("wrist"+s, "hand"+s)]
         for name in FINGERS:
             parent = "hand" if name[-1] == "1" else name[:-1]+str(int(name[-1])-1)
             if name in KNUCKLES:
@@ -230,30 +314,59 @@ JOINTS = joint_list()
 def solve(parameters, side):
     """Skinning transforms for one hand, keyed without its side suffix."""
     bones = rig()["bones"]
-    wrist, angles, curls, spread, opposition = parameters
+    if len(parameters) == 6:
+        wrist, angles, curls, spread, opposition, elbow = parameters
+    else:
+        wrist, angles, curls, spread, opposition = parameters
+        elbow = (ELBOW[0], side*ELBOW[1], ELBOW[2])
     result = {"hand": REST}
+    # Subtle natural human cascade across index..pinky when fingers are flexed.
+    flex_avg = sum(curls)/3
+    cascade_strength = smooth((flex_avg-8)/14)
     for name in FINGERS:
         finger, joint = map(int, name[6:].split("-"))
         bone = bones[name]
-        bend = unit(cross(sub(bone["tail"], bone["head"]), (0, 0, -1)))
+        bone_dir = sub(bone["tail"], bone["head"])
         if finger == 1:
-            local = axis_rotation(bend, curls[joint-1]*.32)
+            # Anatomical thumb kinematics: flex inward across the palm toward
+            # the index/middle fingers (not straight down like a claw), and
+            # oppose at the CMC joint with natural pad rotation.
+            thumb_plane = unit((0.0, 0.58, -0.82))
+            bend = unit(cross(bone_dir, thumb_plane))
+            local = axis_rotation(bend, curls[joint-1]*(.22, .45, .52)[joint-1])
             if joint == 1:
-                local = rotation_product(axis_rotation((1, 0, 0), -opposition*.45), local)
+                # Swing thumb gently across/forward into opposition rather than drooping.
+                opp_swing = axis_rotation((0.25, -0.25, 0.94), -opposition*.55)
+                opp_roll = axis_rotation(unit(bone_dir), opposition*.45)
+                local = rotation_product(opp_swing, rotation_product(opp_roll, local))
         else:
-            local = axis_rotation(bend, curls[joint-1])
+            bend = unit(cross(bone_dir, (0, 0, -1)))
+            scale = 1 + cascade_strength*(-.08, 0.0, .06, .12)[finger-2]
+            local = axis_rotation(bend, curls[joint-1]*scale)
             if joint == 1:
-                local = rotation_product(axis_rotation((0, 0, 1), spread*(3.5-finger)), local)
+                # Apply abduction/adduction in knuckle plane, plus subtle palm
+                # cupping on ring/pinky when opposing.
+                cup = max(0, finger-3)*opposition*.12
+                abduct = axis_rotation((0, 0, 1), spread*(3.3-finger))
+                if cup > 0:
+                    abduct = rotation_product(axis_rotation((1, 0, 0), cup), abduct)
+                local = rotation_product(abduct, local)
         parent = result["hand" if joint == 1 else name[:-1]+str(joint-1)]
         result[name] = concat(parent, about(local, bone["head"], bone["head"]))
         if name in KNUCKLES:
             result[name+"_half"] = halfway(parent, result[name], bone["head"])
-    # Swing the forearm from the palm, so the wrist bends but never wrings.
+    # Swing the forearm from the palm toward the pose's anatomical elbow, and
+    # spread forearm pronation/supination smoothly across forearm_mid & wrist.
     hand = euler(angles)
-    toward = sub((ELBOW[0], side*ELBOW[1], ELBOW[2]), wrist)
+    toward = sub(elbow, wrist)
     toward = flip(tuple(sum(hand[r][c]*toward[r] for r in range(3)) for c in range(3)), side)
-    result["lowerarm"] = align(bones["lowerarm01"]["head"], toward), (0, 0, 0)
-    result["wrist"] = halfway(result["lowerarm"], result["hand"], (0, 0, 0))
+    forearm_axis = unit(bones["lowerarm01"]["head"])
+    swing = align(forearm_axis, toward)
+    untwist = -max(-28, min(28, angles[1]*side*.34))
+    lower_rot = rotation_product(swing, axis_rotation(forearm_axis, untwist))
+    result["lowerarm"] = lower_rot, (0, 0, 0)
+    result["forearm_mid"] = halfway(result["lowerarm"], (swing, (0, 0, 0)), (0, 0, 0))
+    result["wrist"] = halfway(result["forearm_mid"], result["hand"], (0, 0, 0))
     place = hand, wrist
     return {name: concat(place, (flip_rotation(r, side), flip(t, side))) for name, (r, t) in result.items()}
 
@@ -267,7 +380,7 @@ def bind_point(name):
 def geometry():
     surface, names = rig()["surface"], [n for n, _ in JOINTS]
     normals = surface.normals()
-    light = [max(.5, v) for v in occlusion(surface.p, normals, surfels(surface, .35), .55, 1.6)]
+    light = [max(.62, v) for v in occlusion(surface.p, normals, surfels(surface, .35), .42, 1.5)]
     source = corners(surface, normals, lambda c: c, light)
     meshes = []
     for side, s in SIDES:
@@ -297,7 +410,7 @@ def model():
 
 
 def texture(path):
-    """Paint the forearm's island from the skin at the crop, so no band shows."""
+    """Feather the forearm strip's wrist seam while preserving authored skin detail."""
     data = bytearray((HERE/"resources/hands/bv_hands.tga").read_bytes())
     width, height = int.from_bytes(data[12:14], "little"), int.from_bytes(data[14:16], "little")
     pixels, top = data[18+data[0]:], data[17] & 32
@@ -314,16 +427,26 @@ def texture(path):
     mean = [sorted(p[c] for p in crop)[len(crop)//2] for c in range(3)]
     crop = [p if max(abs(a-b) for a, b in zip(p, mean)) < 40 else mean for p in crop]
     x0, y0, x1, y1 = rig()["forearm_uv_rect"]
+    # Measure mean RGB of the authored forearm strip so we preserve its fine
+    # pores, hairs and veins while feathering any colour shift at the wrist join.
+    strip_samples = [[], [], []]
+    for y in range(int(y0*height)+8, int(y1*height)-8, 4):
+        for x in range(int(x0*width)+8, int(x1*width)-8, 4):
+            j = at(x, y)
+            for c in range(3):
+                strip_samples[c].append(pixels[j+c])
+    strip_mean = [sum(s)/max(1, len(s)) for s in strip_samples]
     for y in range(max(0, int(y0*height)-4), min(height, int(y1*height)+4)):
-        fade = smooth(((y+.5)/height-y0)/(y1-y0)*2.2)
+        # Smoothly feather the exact wrist-ring colour into the strip over the top 28%.
+        fade = smooth(((y+.5)/height-y0)/(y1-y0)*3.5)
         for x in range(max(0, int(x0*width)-4), min(width, int(x1*width)+4)):
             position = ((x+.5)/width-x0)/(x1-x0)*len(crop)
             i, t = math.floor(position), position % 1
-            grain = 5*(noise(x, y)-.5)+3*(noise(x//3, y//3, 1)-.5)
             j = at(x, y)
             for c in range(3):
-                value = mix(mix(crop[i % len(crop)][c], crop[(i+1) % len(crop)][c], t), mean[c], fade)
-                pixels[j+c] = max(0, min(255, round(value+grain)))
+                seam_target = mix(mix(crop[i % len(crop)][c], crop[(i+1) % len(crop)][c], t), mean[c], fade)
+                detail = pixels[j+c] - strip_mean[c]
+                pixels[j+c] = max(0, min(255, round(seam_target + detail)))
     # The writer takes RGBA; the source is BGRA.
     pixels[0::4], pixels[2::4] = pixels[2::4], pixels[0::4]
     if not top:

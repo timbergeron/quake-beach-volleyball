@@ -321,13 +321,21 @@ def net_model():
     return add_cull_bounds(Model(joints, [merge("net", [SHADER], parts)], frames, 12.5))
 
 
-def pad_colour(x, y, weave):
-    """Blue vinyl with yellow bands and BEACH reading up both court faces."""
-    colour = (22 + weave, 72 + weave, 138 + weave)
-    if 58 <= y < 92 or 420 <= y < 454:
-        return 244 + weave, 196 + weave, 40 + weave
-    if 54 <= y < 96 or 416 <= y < 458:
-        return 236 + weave, 238 + weave, 236 + weave
+def pad_colour(x, y, pebble):
+    """Pebbled marine-grade blue vinyl with yellow bands and crisp BEACH lettering."""
+    # Subtle foam-wrap sheen + fine vinyl leatherette pebble texture.
+    tone = 1.0 + 0.028 * math.sin(x * 0.045) + pebble * 0.016
+    colour = (22 * tone, 72 * tone, 138 * tone)
+    # Yellow sponsor-free court bands with crisp white borders & heat-welded seam groove.
+    for band_lo, band_hi in ((58, 92), (420, 454)):
+        if band_lo <= y < band_hi:
+            if y in (band_lo, band_hi - 1):
+                return 198 * tone, 158 * tone, 30 * tone
+            return 244 * tone, 196 * tone, 38 * tone
+        if band_lo - 4 <= y < band_hi + 4:
+            if y in (band_lo - 4, band_hi + 3):
+                return 16 * tone, 52 * tone, 102 * tone
+            return 234 * tone, 237 * tone, 236 * tone
     # The pad is far taller than it is round, so letters stretch across x.
     around = (x / 512 * 2) % 1 * 22
     up = (y - 112) / 512 * 81.6  # Atlas rows climb the post.
@@ -339,44 +347,70 @@ def pad_colour(x, y, weave):
             if left <= along / height < left + width:
                 across = 0.5 - (around - 11) / height
                 near = stroke_distance(along / height - left, across, lines)
-                ink = 1 - smoothstep(0.09, 0.13, near)
-                return tuple(a + (b - a) * ink for a, b in zip(colour, (238, 241, 240)))
+                ink = 1 - smoothstep(0.088, 0.125, near)
+                border = 1 - smoothstep(0.125, 0.155, near)
+                if border > ink:
+                    colour = tuple(c * (1 - 0.25 * (border - ink)) for c in colour)
+                return tuple(a + (b - a) * ink for a, b in zip(colour, (240, 243, 242)))
             left += width
     return colour
 
 
 def net_skin():
-    """Original woven canvas, braided cord, pad seams, metal and fibreglass."""
+    """Heavy woven canvas, helical braided cord, vinyl pad seams, brushed steel & fiberglass."""
     pixels = []
     for y in range(TEXTURE_SIZE):
         for x in range(TEXTURE_SIZE):
-            grain = ((x * 73 + y * 37 + (x ^ y) * 19) % 11 - 5) * 0.35
+            h = ((x * 374761393 + y * 668265263) & 0xffffffff)
+            h = (((h ^ (h >> 13)) * 1274126177) & 0xffffffff)
+            grain = (((h ^ (h >> 16)) & 0xffff) / 65535 - 0.5) * 4.0
             if x < 512 and y < 512:
-                weave = (2 if x % 4 < 2 else -2) + (1 if y % 4 < 2 else -1)
+                # Heavy outdoor polyester basket weave + double-row industrial lockstitching.
+                warp = math.sin(x * 1.5708) * (1 if (y // 2) % 2 == 0 else -0.5)
+                weft = math.sin(y * 1.5708) * (1 if (x // 2) % 2 == 0 else -0.5)
+                weave = 4.2 * (warp + weft) * 0.5 + 1.5 * math.sin(x * 0.18 + y * 0.05)
                 colour = (24 + weave, 84 + weave, 152 + weave)
-                if y in (226, 227, 284, 285) and x % 12 < 7:
-                    colour = (226, 232, 234)
-                elif y in (225, 230, 281, 286):
-                    colour = (16, 58, 108)
+                if y in (226, 227, 284, 285):
+                    if x % 12 < 7:
+                        thread = 1.0 - 0.12 * abs((x % 12) - 3) / 3
+                        colour = (228 * thread, 234 * thread, 236 * thread)
+                    elif x % 12 in (7, 11):
+                        colour = (12, 42, 82)  # Needle puncture shadow.
+                elif y in (225, 228, 283, 286):
+                    colour = (15, 56, 106)
             elif x >= 512 and y < 256:
-                braid = 3 * math.sin((x + y * 1.7) * 0.24)
-                colour = (22 + braid, 30 + braid, 34 + braid)
+                # Tightly braided dark polyethylene cord: twin opposing helical strands.
+                s1 = math.sin((x + y * 1.5) * 0.34)
+                s2 = math.sin((x - y * 1.5) * 0.34)
+                braid = 4.5 * (s1 * s1 - 0.5) + 3.0 * (s2 * s2 - 0.5)
+                colour = (22 + braid, 29 + braid, 34 + braid)
             elif x >= 512 and y < 512:
-                satin = 8 * math.sin(x * 0.045) + 2 * math.sin(y * 1.7)
-                colour = (137 + satin, 150 + satin, 158 + satin)
+                # Brushed satin stainless steel with fine lathe-turning striations.
+                lx, ly = x - 512, y - 256
+                satin = (11.0 * math.sin(lx * 0.042) + 4.0 * math.cos(lx * 0.11)
+                         + 3.2 * math.sin(ly * 2.1 + 0.5 * math.sin(lx * 0.07))
+                         + 1.6 * math.sin(ly * 5.3))
+                colour = (142 + satin, 153 + satin, 162 + satin)
             elif x < 512:
-                weave = (1 if x % 3 else -1) + (1 if y % 3 else -1)
-                colour = pad_colour(x, y - 512, weave)
-                if x in (14, 15, 496, 497) and y % 10 < 6:
-                    colour = (150, 176, 196)
-                elif 475 <= x <= 479:
-                    colour = (12, 40, 76)
-                elif x in (480, 482) and y % 5 < 3:
-                    colour = (150, 176, 196)
+                # Pebbled marine vinyl post padding with Velcro seam & reinforced stitching.
+                px, py = x, y - 512
+                pebble = (math.sin(px * 0.85 + math.sin(py * 0.4)) *
+                          math.sin(py * 0.85 - math.sin(px * 0.4)))
+                colour = pad_colour(px, py, pebble)
+                if px in (14, 15, 496, 497) and py % 10 < 6:
+                    colour = (168, 192, 210)
+                elif 474 <= px <= 479:
+                    colour = (11, 36, 70)
+                elif px in (480, 482) and py % 5 < 3:
+                    colour = (168, 192, 210)
             elif y < 768:
-                colour = (218, 41, 43)
+                # Red fiberglass antenna with subtle longitudinal fiber grain & satin sheen.
+                fiber = 3.5 * math.sin(x * 0.42) + 1.8 * math.sin(y * 1.2)
+                colour = (218 + fiber, 39 + fiber * 0.4, 42 + fiber * 0.4)
             else:
-                colour = (239, 239, 225)
+                # Warm white fiberglass antenna with subtle longitudinal fiber grain.
+                fiber = 3.0 * math.sin(x * 0.42) + 1.5 * math.sin(y * 1.2)
+                colour = (238 + fiber, 237 + fiber, 224 + fiber)
             pixels.append((*[max(0, min(255, round(c + grain))) for c in colour], 255))
     return pixels
 

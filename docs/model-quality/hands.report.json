@@ -1,22 +1,22 @@
 {
   "schema": "iqmharness.report.v1",
   "passed": true,
-  "bytes": 1197708,
-  "vertices": 15120,
-  "triangles": 28121,
+  "bytes": 1226112,
+  "vertices": 15372,
+  "triangles": 28601,
   "frames": 402,
-  "joints": 57,
+  "joints": 59,
   "poses_checked": 402,
   "dimensions": [
-    38.8547,
+    37.9001,
     5.3731,
-    11.0876
+    10.8943
   ],
   "meshes": [
     {
       "name": "hands",
-      "vertices": 15120,
-      "triangles": 28121,
+      "vertices": 15372,
+      "triangles": 28601,
       "skins": [
         "progs/bv_hands"
       ]
@@ -26,10 +26,10 @@
     "progs/bv_hands": {
       "width": 512,
       "height": 2048,
-      "sha256": "3ba426ff46c417501877ab7802599f89d6cda53f57bb399508ac7af7e762f56a"
+      "sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
     }
   },
   "issues": [],
   "model": "bv_hands.iqm",
-  "sha256": "51a2f40f886b4ba88d8e4673beecb5f3cf474b71af9382304344482cfa935f94"
+  "sha256": "de5f00bcd7877adccb489df8a86a9a12978c9fa937f50d3c2082db61d2b389d9"
 }

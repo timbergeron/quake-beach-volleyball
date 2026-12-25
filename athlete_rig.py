@@ -25,7 +25,10 @@ ARM, LEG = (10.6, 10.2), (15.4, 14.6)
 HIP_JOINT = (0, 3.5, -2)
 HEAD_PIVOT_Z = 27
 SIDES = ((1, ".L", "left", "lp", "lf"), (-1, ".R", "right", "rp", "rf"))
-FINGERS = [f"finger{f}-{j}" for f in range(1, 6) for j in range(1, 4) if (f, j) != (5, 3)]
+# Fold ring and pinky distal tips into their middle phalanges so two joints
+# are freed for an articulated lumbar/thoracic spine within QSS-M's 64-joint cap.
+FINGERS = [f"finger{f}-{j}" for f in range(1, 6) for j in range(1, 4)
+           if (f, j) not in ((4, 3), (5, 3))]
 
 
 def axis_rotation(axis, degrees):
@@ -114,11 +117,113 @@ def fit_limbs(data):
         bones[name] = dict(bone, head=moved(bone["head"], {name: 1}), tail=moved(bone["tail"], {name: 1}))
 
 
+def sculpt_athlete(data):
+    """Subtle athletic sculpting on the bind mesh: deltoids, arms, quads, calves, jaw.
+
+    Preserves exact standing height, sole elevation, limb bone lengths, UVs and
+    topology while replacing the soft default physique with lean beach-athlete
+    muscle contours.
+    """
+    bones = data["bones"]
+    segments = []
+    for side, s, *_ in SIDES:
+        sh = bones["upperarm01"+s]["head"]
+        el = bones["lowerarm01"+s]["head"]
+        wr = bones["wrist"+s]["head"]
+        hip = bones["upperleg01"+s]["head"]
+        kn = bones["lowerleg01"+s]["head"]
+        an = bones["foot"+s]["head"]
+        segments.append((side, s, sh, el, wr, hip, kn, an))
+
+    def proj(p, a, b):
+        ab = sub(b, a)
+        ab2 = max(dot(ab, ab), 1e-9)
+        t = dot(sub(p, a), ab)/ab2
+        closest = add(a, mul(ab, max(0, min(1, t))))
+        radial = sub(p, closest)
+        r = math.sqrt(dot(radial, radial))
+        return t, radial, r
+
+    sculpted = []
+    for p, w in zip(data["vertices"], data["weights"]):
+        dx, dy, dz = 0.0, 0.0, 0.0
+        x, y, z = p
+        # Subtle masculine jaw/chin definition and athletic trapezius transition.
+        if 20.8 < z < 24.4 and x > 0.2 and abs(y) < 3.2:
+            jaw = math.exp(-((z-22.4)/.85)**2)*smooth((x-.5)/1.8)*smooth((abs(y)-.6)/1.0)
+            dy += math.copysign(.11*jaw, y)
+            dx += .05*jaw
+        if 17.5 < z < 21.8 and abs(y) < 5.2 and x < 1.2:
+            trap = math.exp(-((z-19.2)/1.4)**2)*math.exp(-((abs(y)-2.8)/1.7)**2)*smooth((1.2-x)/2.2)
+            dz += .18*trap
+            dx -= .06*trap
+
+        for side, s, sh, el, wr, hip, kn, an in segments:
+            if side*y <= 0.2:
+                continue
+            # Upper arm: deltoid cap, bicep/tricep separation, lean elbow taper.
+            if any(k.startswith(("upperarm", "shoulder", "clavicle")) and k.endswith(s) for k in w):
+                t, radial, r = proj(p, sh, el)
+                if -.15 < t < 1.05 and r > .2:
+                    u = unit(radial)
+                    # Rounded lateral-anterior deltoid cap.
+                    deltoid = math.exp(-((t-.14)/.18)**2)*smooth((side*u[1]+.35)/1.1)
+                    # Bicep anterior (+X) and tricep posterior-lateral (-X) contour.
+                    bicep = math.exp(-((t-.52)/.20)**2)*max(0, u[0])**.8
+                    tricep = math.exp(-((t-.46)/.22)**2)*max(0, -u[0]+.25*side*u[1])**.9
+                    # Subtle narrowing above elbow so the arm does not read tubular.
+                    elbow_taper = math.exp(-((t-.90)/.12)**2)
+                    push = .24*deltoid + .14*bicep + .15*tricep - .08*elbow_taper
+                    dx += u[0]*push
+                    dy += u[1]*push
+                    dz += u[2]*push
+            # Forearm: proximal brachioradialis fullness tapering cleanly to wrist.
+            if any(k.startswith("lowerarm") and k.endswith(s) for k in w):
+                t, radial, r = proj(p, el, wr)
+                if 0.0 < t < 1.0 and r > .2:
+                    u = unit(radial)
+                    belly = math.exp(-((t-.28)/.20)**2)*smooth((side*u[1]+u[0]+.6)/1.6)
+                    wrist_trim = math.exp(-((t-.84)/.16)**2)
+                    push = .13*belly - .08*wrist_trim
+                    dx += u[0]*push
+                    dy += u[1]*push
+                    dz += u[2]*push
+            # Thigh: athletic vastus lateralis & rectus femoris quad sweep.
+            if any(k.startswith("upperleg") and k.endswith(s) for k in w):
+                t, radial, r = proj(p, hip, kn)
+                if .15 < t < .95 and r > .3:
+                    u = unit(radial)
+                    quad = math.exp(-((t-.58)/.22)**2)*max(0, .75*u[0]+.45*side*u[1])**.9
+                    knee_trim = math.exp(-((t-.90)/.10)**2)*max(0, -u[0]+.2)
+                    push = .20*quad - .09*knee_trim
+                    dx += u[0]*push
+                    dy += u[1]*push
+                    dz += u[2]*push
+            # Lower leg: sculpted gastrocnemius calf tapering to a lean Achilles tendon.
+            if any(k.startswith("lowerleg") and k.endswith(s) for k in w):
+                t, radial, r = proj(p, kn, an)
+                if .05 < t < .95 and r > .2:
+                    u = unit(radial)
+                    calf_back = max(0, -u[0]+.25*abs(u[1]))**.85
+                    calf = math.exp(-((t-.33)/.16)**2)*calf_back
+                    # Medial/lateral gastroc heads slightly fuller than center groove.
+                    gastroc_split = math.exp(-((t-.36)/.15)**2)*max(0, -u[0])*smooth((abs(u[1])-.2)/.5)
+                    achilles = math.exp(-((t-.78)/.15)**2)*(1-.4*max(0, u[0]))
+                    push = .24*calf + .10*gastroc_split - .14*achilles
+                    dx += u[0]*push
+                    dy += u[1]*push
+                    dz += u[2]*push
+        sculpted.append((x+dx, y+dy, z+dz))
+    data["vertices"] = sculpted
+
+
 def joint_name(bone):
     """The game joint that carries a MakeHuman bone."""
     stem, _, side = bone.partition(".")
     side = "."+side if side else ""
     if stem.startswith("finger"):
+        if stem == "finger4-3":
+            return "finger4-2"+side
         return "finger5-2"+side if stem == "finger5-3" else bone
     for prefixes, target in ((("clavicle", "shoulder"), "clavicle"), (("upperarm",), "upperarm"),
                              (("lowerarm",), "lowerarm"), (("wrist", "metacarpal"), "hand"),
@@ -126,14 +231,18 @@ def joint_name(bone):
                              (("lowerleg",), "lowerleg"), (("foot", "toe"), "foot")):
         if stem.startswith(prefixes):
             return target+side
-    return "torso" if stem.startswith(("root", "spine", "breast")) else "head"
+    if stem in ("spine01",) or stem.startswith("breast"):
+        return "chest"
+    if stem in ("spine02", "spine03"):
+        return "spine"
+    return "torso" if stem.startswith(("root", "spine")) else "head"
 
 
 def skeleton():
     """Joint names and parents, in file order."""
-    result = [("torso", None), ("neck", "torso"), ("head", "torso")]
+    result = [("torso", None), ("spine", "torso"), ("chest", "spine"), ("neck", "chest"), ("head", "chest")]
     for _, s, *_ in SIDES:
-        result += [("clavicle"+s, "torso"), ("shoulder_a"+s, "clavicle"+s), ("shoulder_b"+s, "clavicle"+s),
+        result += [("clavicle"+s, "chest"), ("shoulder_a"+s, "clavicle"+s), ("shoulder_b"+s, "clavicle"+s),
                    ("upperarm"+s, "clavicle"+s), ("elbow"+s, "upperarm"+s), ("lowerarm"+s, "upperarm"+s),
                    ("forearm_twist"+s, "lowerarm"+s), ("wrist"+s, "lowerarm"+s), ("hand"+s, "lowerarm"+s)]
         result += [(name+s, "hand"+s if name[-1] == "1" else name[:-1]+str(int(name[-1])-1)+s) for name in FINGERS]
@@ -179,13 +288,13 @@ def game_weights(point, weights, bones):
             axis = sub(b, a)
             turning = arm*smooth((dot(sub(point, a), axis)/dot(axis, axis)-.12)/.80)
             result["lowerarm"+s], result["forearm_twist"+s] = arm-turning, turning
-        result = route(result, ("torso", "clavicle"+s), ("shoulder_a"+s, "shoulder_b"+s, "upperarm"+s))
+        result = route(result, ("chest", "spine", "torso", "clavicle"+s), ("shoulder_a"+s, "shoulder_b"+s, "upperarm"+s))
         result = route(result, ("upperarm"+s,), ("elbow"+s, "lowerarm"+s))
         result = route(result, ("forearm_twist"+s,), ("wrist"+s, "hand"+s))
         result = route(result, ("torso", "pelvis"+s), ("hip"+s, "upperleg"+s))
         result = route(result, ("upperleg"+s,), ("knee"+s, "lowerleg"+s))
         result = route(result, ("lowerleg"+s,), ("ankle"+s, "foot"+s))
-    result = route(result, ("torso",), ("neck", "head"))
+    result = route(result, ("chest", "spine", "torso"), ("neck", "head"))
     return {name: w for name, w in result.items() if w > 1e-6}
 
 
@@ -194,12 +303,15 @@ def rig():
     """The fitted body: triangles, UV corners, joint weights and bind joints."""
     data = json.loads((player.HERE/"resources/anatomy/body-rig.json").read_text())
     fit_limbs(data)
+    sculpt_athlete(data)
     triangulate(data)
     data["joint_weights"] = [game_weights(p, w, data["bones"]) for p, w in zip(data["vertices"], data["weights"])]
     bones, bind = data["bones"], {"torso": (0, 0, 0)}
     head = bones["head"]
     center = mix(head["head"], head["tail"], .5)
     data["head_center"] = center
+    bind["spine"] = tuple(bones["spine03"]["head"])
+    bind["chest"] = tuple(bones["spine01"]["head"])
     bind["neck"] = bind["head"] = bones["neck02"]["head"]
     for _, s, *_ in SIDES:
         for joint, bone in (("clavicle", "clavicle"), ("shoulder_a", "upperarm01"), ("shoulder_b", "upperarm01"),
@@ -218,6 +330,17 @@ def rig():
     return data
 
 
+def _shoulder_world(state, side):
+    torso_rot = euler(state["torso"])
+    chest_angles = state.get("chest", (0, 0, 0))
+    hip = add(state["hip"], (0, 0, 8*(1-smooth((state["torso"][0]-40)/25))))
+    p = (0, side*6.6, 16.1)
+    if any(chest_angles):
+        spine_p = (-0.79, 0, 5.54)
+        p = add(spine_p, rotate(sub(p, spine_p), chest_angles))
+    return add(hip, math3.rotate(torso_rot, p))
+
+
 def sample(clip, t):
     """One authored state, with arms that swing past the shoulder in an arc.
 
@@ -230,10 +353,10 @@ def sample(clip, t):
             break
     share = smooth((t-ta)/(tb-ta))
     for side, _, hand_key, *_ in SIDES:
-        shoulder = lambda s: add(add(s["hip"], (0, 0, 8)), rotate((0, side*6.6, 16.1), s["torso"]))
         size = lambda v: math.sqrt(dot(v, v))
-        wanted = min(19, mix(size(sub(a[hand_key], shoulder(a))), size(sub(b[hand_key], shoulder(b))), share))
-        reach = sub(state[hand_key], shoulder(state))
+        wanted = min(19, mix(size(sub(a[hand_key], _shoulder_world(a, side))),
+                             size(sub(b[hand_key], _shoulder_world(b, side))), share))
+        reach = sub(state[hand_key], _shoulder_world(state, side))
         missing = wanted-size(reach)
         if missing > 2:
             forward = math.sqrt(max(0, wanted**2-size(reach)**2))*smooth((missing-2)/4)
@@ -249,17 +372,39 @@ def solve(state, data=None):
     # keep their low hip origin.
     hip = add(state["hip"], (0, 0, 8*(1-smooth((state["torso"][0]-40)/25))))
     torso = euler(state["torso"]), hip
-    result, wrists = {"torso": torso}, []
-    world = lambda p: math3.apply(torso, p)
-    pitch, roll, yaw = state["hands"]
+    chest_angles = state.get("chest", (0, 0, 0))
+    # Split thoracic arch/flexion and hip-shoulder separation smoothly across
+    # the mid-spine and upper ribcage joints.
+    spine_local = about(euler(mul(chest_angles, .45)), bind["spine"], bind["spine"])
+    spine = math3.concat(torso, spine_local)
+    chest_local = about(euler(mul(chest_angles, .55)), bind["chest"], bind["chest"])
+    chest = math3.concat(spine, chest_local)
+    result, wrists = {"torso": torso, "spine": spine, "chest": chest}, []
+    upper_world = lambda p: math3.apply(chest, p)
+    foot_yaws = state.get("foot_yaw", (10, -10))
     for side, s, hand_key, pole_key, foot_key in SIDES:
         target = state[hand_key]
-        # Real shoulders rise with the arm. Without this, overhead arms leave
-        # the trapezius flat and the armpit torn open.
+        hand_angles = state["lh"] if side > 0 and "lh" in state else (
+            state["rh"] if side < 0 and "rh" in state else state["hands"])
+        pitch, roll, yaw = hand_angles
+        # If explicit per-hand angles were given, apply them directly without
+        # re-mirroring roll/yaw; shared `hands` mirrors left/right automatically.
+        if (side > 0 and "lh" in state) or (side < 0 and "rh" in state):
+            hand_rot_angles = (pitch, roll, yaw)
+        else:
+            hand_rot_angles = (pitch, side*roll, side*yaw)
+        finger_val = state["lfingers"] if side > 0 and "lfingers" in state else (
+            state["rfingers"] if side < 0 and "rfingers" in state else state["fingers"])
+        # Real shoulders rise with overhead reach and protract slightly when
+        # reaching forward (pass platform, pike block) or retract on bow windup.
         clavicle, shoulder = bind["clavicle"+s], bind["upperarm"+s]
-        reach = math3.rotate(math3.transpose(torso[0]), sub(target, world(shoulder)))
-        lift = 24*smooth((unit(reach)[2]+.35)/1.25)
-        result["clavicle"+s] = math3.concat(torso, about(axis_rotation((1, 0, 0), side*lift), clavicle, clavicle))
+        reach = math3.rotate(math3.transpose(chest[0]), sub(target, upper_world(shoulder)))
+        ur = unit(reach)
+        lift = 24*smooth((ur[2]+.35)/1.25)
+        protract = 10*max(-1, min(1, ur[0]*.85 - .15*max(0, -ur[0])))
+        clav_rot = math3.rotation_product(axis_rotation((0, 0, 1), -side*protract),
+                                          axis_rotation((1, 0, 0), side*lift))
+        result["clavicle"+s] = math3.concat(chest, about(clav_rot, clavicle, clavicle))
         shoulder = math3.apply(result["clavicle"+s], shoulder)
         elbow, wrist = player.ik(shoulder, target, ARM, state[pole_key])
         # Orient both bones by the bending plane, so the forearm always folds
@@ -274,7 +419,7 @@ def solve(state, data=None):
         lateral = sub(bones["finger2-1"+s]["head"], bones["finger5-1"+s]["head"])
         lateral = unit(sub(lateral, mul(longitudinal, dot(lateral, longitudinal))))
         dorsal = mul(cross(longitudinal, lateral), -side)
-        columns = [rotate(a, (pitch, side*roll, side*yaw)) for a in IDENTITY]
+        columns = [rotate(a, hand_rot_angles) for a in IDENTITY]
         columns[1] = mul(columns[1], -side)
         hand = math3.rotation_product(math3.transpose(columns), (longitudinal, lateral, dorsal))
         result["hand"+s] = about(hand, bind_wrist, wrist)
@@ -288,19 +433,24 @@ def solve(state, data=None):
             number, joint = int(name[6]), int(name[8])
             parent = result["hand"+s if joint == 1 else name[:-1]+str(joint-1)+s]
             bone = bones[name+s]
-            curl = min(state["fingers"], .62)*(48, 65, 40)[joint-1]
+            # Natural human cascade: index slightly straighter, pinky slightly more curled.
+            cascade = (1.0, .88, .96, 1.04, 1.12)[number-1]
+            curl = min(finger_val*cascade, .64)*(48, 65, 40)[joint-1]
             bend = unit(cross(sub(bone["tail"], bone["head"]), mul(dorsal, -1)))
             local = axis_rotation(bend, curl*(.35 if number == 1 else 1))
             if number == 1 and joint == 1:
-                local = math3.rotation_product(axis_rotation(longitudinal, -side*state["fingers"]*18), local)
+                local = math3.rotation_product(axis_rotation(longitudinal, -side*finger_val*18), local)
             result[name+s] = math3.concat(parent, about(local, bone["head"], bone["head"]))
         root = add(hip, (HIP_JOINT[0], side*HIP_JOINT[1], HIP_JOINT[2]))
-        knee, ankle = player.ik(root, add(state[foot_key], (0, 0, data["ankle_lift"])), LEG, (1, 0, 0))
-        result["pelvis"+s] = (math3.slerp(torso[0], IDENTITY, .5), hip)
+        knee_pole = state.get("lknee" if side > 0 else "rknee", (1, side*.22, 0))
+        knee, ankle = player.ik(root, add(state[foot_key], (0, 0, data["ankle_lift"])), LEG, knee_pole)
+        result["pelvis"+s] = (math3.slerp(torso[0], IDENTITY, .45), hip)
         for name, start, end, following in (("upperleg", root, knee, "lowerleg"), ("lowerleg", knee, ankle, "foot")):
             swing = align(sub(bind[following+s], bind[name+s]), sub(end, start))
             result[name+s] = about(swing, bind[name+s], start)
-        foot = euler((state["feet"][0 if side > 0 else 1], 0, -side*8))
+        foot_pitch = state["feet"][0 if side > 0 else 1]
+        foot_yaw = foot_yaws[0 if side > 0 else 1]
+        foot = euler((foot_pitch, 0, -foot_yaw))
         result["foot"+s] = about(foot, bind["foot"+s], ankle)
         for helper, first, second, amount in (("shoulder_a", "clavicle", "upperarm", 1/3),
                                               ("shoulder_b", "clavicle", "upperarm", 2/3),
@@ -309,9 +459,9 @@ def solve(state, data=None):
                                               ("knee", "upperleg", "lowerleg", .5), ("ankle", "lowerleg", "foot", .5)):
             result[helper+s] = halfway(result[first+s], result[second+s], bind[helper+s], amount)
         wrists.append(wrist)
-    angles = tuple(a+b for a, b in zip(state["torso"], state["head"]))
-    result["head"] = about(euler(angles), bind["head"], world(bind["head"]))
-    result["neck"] = halfway(result["torso"], result["head"], bind["neck"])
+    angles = tuple(a+b+c for a, b, c in zip(state["torso"], chest_angles, state["head"]))
+    result["head"] = about(euler(angles), bind["head"], upper_world(bind["head"]))
+    result["neck"] = halfway(result["chest"], result["head"], bind["neck"])
     return result, wrists
 
 
@@ -328,7 +478,7 @@ def arm_strain(state, side):
     joint = math3.apply(pose["lowerarm"+s], bind["lowerarm"+s])
     shoulder, hand = math3.apply(pose["upperarm"+s], bind["upperarm"+s]), math3.apply(pose["hand"+s], bind["hand"+s])
     strain += .14*max(0, joint[2]-(shoulder[2]+hand[2])/2+3)*smooth((shoulder[2]-hand[2]+2)/6)
-    elbow = math3.apply(math3.invert(pose["torso"]), joint)
+    elbow = math3.apply(math3.invert(pose["chest"]), joint)
     if elbow[2] < 19:
         strain += 4*max(0, 1-(abs(elbow[1]) if elbow[0] > -6 else 9)/9)**2*10*(elbow[0] < 6)
     return strain+max(0, 3-side*elbow[1])**2*.2
@@ -338,7 +488,7 @@ def natural_arms(state):
     """Choose each elbow's direction. Authored poses fix hands, not elbows."""
     result = dict(state)
     for side, _, hand_key, pole_key, _ in SIDES:
-        direction = unit(sub(state[hand_key], add(state["hip"], rotate((0, side*7, 24), state["torso"]))))
+        direction = unit(sub(state[hand_key], _shoulder_world(state, side)))
         first = unit(cross(direction, (0, 0, 1) if abs(direction[2]) < .95 else (1, 0, 0)))
         second = cross(direction, first)
         options = []

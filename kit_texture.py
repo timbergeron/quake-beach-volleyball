@@ -169,34 +169,63 @@ def paint(kit, number):
 
     place = garment(JERSEY)
 
+    def stitch_dash(t, period=.42):
+        phase = (t % period)/period
+        return 1.0 if phase < .58 else 0.0
+
     def jersey(x, y):
         s, z = place(x, y)
         around = abs((s+lap/2) % lap-lap/2)            # 0 at the chest, lap/2 at the spine
         side = abs(around-lap/4)
         edge = 1.5+.9*math.cos((z-8)*.16)
-        color = over(c["main"], c["side"], 1-smoothstep(edge-.05, edge+.05, side))
-        color = over(color, c["accent"], (1-smoothstep(.13, .20, abs(side-edge-.22))))
-        # A chevron yoke across the shoulders.
+        side_mask = 1-smoothstep(edge-.04, edge+.04, side)
+        color = over(c["main"], c["side"], side_mask)
+        # Subtle contrast piping along side panels + double-needle seam stitching.
+        piping = 1-smoothstep(.12, .19, abs(side-edge-.22))
+        color = over(color, c["accent"], piping)
+        # Subtle dark seam groove right next to side panel border.
+        seam_groove = 1-smoothstep(.02, .08, abs(side-edge))
+        color = tuple(v*(1-.14*seam_groove) for v in color)
+        if abs(side-edge-.09) < .035 and stitch_dash(z, .36):
+            color = over(color, c["text"], .32)
+        # Athletic V-chevron yoke across chest and upper back with topstitching.
         yoke = z-(15.4-.55*min(around, lap/2-around))
-        color = over(color, c["accent"], (1-smoothstep(.30, .37, abs(yoke-.35)))*.96)
-        mesh = .965 if (x//2+y//2) % 2 else 1.0
-        light = folds(s, z, 1)*mesh*(1+.03*(noise(x//2, y//2)-.5))
+        color = over(color, c["accent"], (1-smoothstep(.28, .35, abs(yoke-.35)))*.96)
+        if abs(yoke-.78) < .035 and stitch_dash(s, .38):
+            color = over(color, c["text"], .28)
+        # Lower hem double-needle coverstitch detail.
+        if -1.45 < z < -.85 and (abs(z+1.05) < .032 or abs(z+1.25) < .032) and stitch_dash(s, .34):
+            color = over(color, tuple(min(255, v*1.28+14) for v in color), .38)
+        # Fine birdseye athletic micro-mesh knit weave + soft cloth drape folds.
+        mx = (x % 4) - 1.5
+        my = ((y + (2 if (x // 4) % 2 else 0)) % 4) - 1.5
+        pore = math.exp(-(mx*mx + my*my*1.3)/1.4)
+        rib = .012*math.sin(y*1.57)
+        mesh = 1.0 - .052*pore + rib
+        drape = folds(s, z, 1) * (1 + .022*math.sin(s*4.8+z*.6))
+        micro = 1 + .024*(noise(x, y)-.5) + .018*(noise(x//3, y//3, 2)-.5)
+        light = drape * mesh * micro
         return tuple(v*light for v in color)
     canvas.fill(JERSEY[:4], jersey)
-    canvas.text(JERSEY, "NOR", 0, 9.9, 2.7, c["text"], .10)
-    canvas.text(JERSEY, number, 0, 3.0, 5.6, c["text"], .115, c["side"])
-    canvas.text(JERSEY, "NOR", lap/2, 12.2, 1.7, c["text"], .10)
-    canvas.text(JERSEY, number, lap/2, 4.0, 7.2, c["text"], .115, c["side"])
+    canvas.text(JERSEY, "NOR", 0, 9.9, 2.7, c["text"], .102, c["side"])
+    canvas.text(JERSEY, number, 0, 3.0, 5.6, c["text"], .118, c["side"])
+    canvas.text(JERSEY, "NOR", lap/2, 12.2, 1.7, c["text"], .102, c["side"])
+    canvas.text(JERSEY, number, lap/2, 4.0, 7.2, c["text"], .118, c["side"])
 
     def flag(s, z):
         x, y = (s+.95)/1.9*22, (14.75-z)/1.38*16
         if not (0 <= x < 22 and 0 <= y < 16):
-            return (238, 240, 240), 1 if -.9 <= x < 22.9 and -.9 <= y < 16.9 else 0
+            if -.9 <= x < 22.9 and -.9 <= y < 16.9:
+                # Subtle satin-stitched woven patch border.
+                weave = .94 + .06*math.sin((x+y)*3.2)
+                return tuple(v*weave for v in (236, 239, 241)), 1
+            return (0, 0, 0), 0
+        weave = .96 + .04*math.sin(x*4.0)*math.cos(y*4.0)
         if 7 <= x < 9 or 7 <= y < 9:
-            return (20, 36, 84), 1
+            return tuple(v*weave for v in (18, 36, 86)), 1
         if 6 <= x < 10 or 6 <= y < 10:
-            return (240, 242, 242), 1
-        return (196, 38, 48), 1
+            return tuple(v*weave for v in (240, 242, 244)), 1
+        return tuple(v*weave for v in (198, 36, 46)), 1
     canvas.stamp(JERSEY, (-1.1, 1.1, 13.2, 14.9), flag)
 
     place_shorts = garment(SHORTS)
@@ -204,42 +233,127 @@ def paint(kit, number):
     def shorts(x, y):
         s, z = place_shorts(x, y)
         side = abs(abs((s+lap/2) % lap-lap/2)-lap/4)
-        color = over(c["shorts"], c["stripe"], 1-smoothstep(.62, .69, side))
-        color = over(color, c["text"], 1-smoothstep(.07, .14, abs(side-.86)))
-        color = over(color, tuple(v*.72 for v in color), 1-smoothstep(.05, .12, abs(z-.55)))
-        light = folds(s*1.2, z, 4)*(1 if (x+y) % 3 else .97)
+        color = over(c["shorts"], c["stripe"], 1-smoothstep(.60, .67, side))
+        color = over(color, c["text"], 1-smoothstep(.06, .13, abs(side-.84)))
+        # Elasticated waistband channels + subtle vertical gathering pleats.
+        in_waist = z > .05
+        if in_waist:
+            gather = 1 + .055*math.sin(s*5.5) + .025*math.sin(s*11.0+1.1)
+            color = tuple(v*gather for v in color)
+            for channel in (.20, .75, 1.30):
+                seam = 1-smoothstep(.03, .08, abs(z-channel))
+                color = tuple(v*(1-.24*seam) for v in color)
+        # Subtle center-front drawstring tie detail at waistband.
+        if -1.4 < s < 1.4 and -.95 < z < .95:
+            cord_l = abs(s + .32 + .18*math.sin(z*2.2))
+            cord_r = abs(s - .32 - .18*math.sin(z*2.2))
+            if z < .55 and min(cord_l, cord_r) < .09:
+                braid = .92 + .08*math.sin(z*28)
+                color = over(color, tuple(v*braid for v in c["text"]), .88)
+            knot = math.hypot(s, z-.55)
+            if knot < .19:
+                color = over(color, c["text"], 1-smoothstep(.11, .19, knot))
+        # Lower leg hem double topstitch.
+        if -9.8 < z < -9.0 and (abs(z+9.35) < .035 or abs(z+9.55) < .035) and stitch_dash(s, .35):
+            color = over(color, c["text"], .24)
+        # Fine performance ripstop crosshatch microfiber weave.
+        rip = .965 if (x % 6 == 0 or y % 6 == 0) else (1.015 if (x+y) % 2 == 0 else .99)
+        light = folds(s*1.2, z, 4)*rip*(1+.024*(noise(x, y)-.5))
         return tuple(v*light for v in color)
     canvas.fill(SHORTS[:4], shorts)
 
     def cap(x, y):
-        # u runs around the crown and v from the button to the band.
+        # Structured 6-panel athletic twill cap with stitched seams & eyelets.
         u, v = x/256, (y-768)/256
-        seam = abs((u*6) % 1-.5)
+        panel_pos = (u*6) % 1
+        seam = abs(panel_pos-.5)
         color = c["cap"]
-        color = over(color, tuple(k*.80 for k in color), 1-smoothstep(.01, .03, seam))
-        if v > .86:
+        # Recessed panel seam + twin topstitch tracks.
+        color = over(color, tuple(k*.74 for k in color), 1-smoothstep(.008, .022, seam))
+        if .024 < seam < .038 and (y % 6) < 3:
+            color = over(color, tuple(min(255, k*1.22+18) for k in color), .45)
+        # Embroidered ventilation eyelets near the upper crown of each panel.
+        eye_d = math.hypot((panel_pos-.5)*1.0, (v-.24)*1.6)
+        if .032 < eye_d < .060:
+            color = over(color, tuple(min(255, k*1.15+12) for k in color), .55)
+        elif eye_d <= .032:
+            color = tuple(k*.45 for k in color)
+        if v > .84:
             color = tuple(k*.86 for k in color)
-        return tuple(k*(1+.05*(noise(x, y)-.5)+.02*((x+y) % 2)) for k in color)
+            if abs(v-.855) < .008 and (x % 6) < 3:
+                color = over(color, tuple(min(255, k*1.2+16) for k in color), .4)
+        # Fine diagonal cotton/poly twill weave.
+        twill = 1.0 + .032*math.sin((x+y)*1.57) + .042*(noise(x, y)-.5)
+        return tuple(k*twill for k in color)
     canvas.fill(PATCHES["cap"], cap)
 
+    def snoise(fx, fy, seed=0):
+        ix, iy = math.floor(fx), math.floor(fy)
+        tx, ty = fx-ix, fy-iy
+        ux, uy = tx*tx*(3-2*tx), ty*ty*(3-2*ty)
+        a = noise(ix, iy, seed)+(noise(ix+1, iy, seed)-noise(ix, iy, seed))*ux
+        b = noise(ix, iy+1, seed)+(noise(ix+1, iy+1, seed)-noise(ix, iy+1, seed))*ux
+        return a+(b-a)*uy
+
     def hair(x, y):
-        strand = .5+.5*math.sin(x*1.7+1.6*math.sin(y*.04)+5*noise(x//2, 0))
-        light = .84+.16*strand+.14*(noise(x, y//11)-.5)+.07*math.sin(x*.21+y*.02)
-        return tuple(k*light for k in (142, 108, 70))
+        # Smooth organic multi-scale golden-blond athletic hair strands.
+        u, v = (x-256)/256, (y-768)/256
+        wave = .45*math.sin(v*9.0 + u*4.0) + .22*math.sin(v*19.0 - u*6.0)
+        clump = .5 + .5*math.sin((u*16.0 + wave)*2.1 + 1.8*snoise(u*14.0, v*4.5, 3))
+        fine = .5 + .5*math.sin((u*62.0 + wave*1.6)*2.4 + 2.4*snoise(u*44.0, v*8.0, 7))
+        micro = .5 + .5*math.sin((u*128.0 - wave*1.1)*2.2 + 2.0*snoise(u*85.0, v*14.0, 11))
+        root_depth = .84 + .22*smoothstep(0.0, .65, v)
+        base = over((108, 84, 52), (170, 136, 84), .32 + .68*clump)
+        base = over(base, (216, 186, 124), .46*fine*(.45+.55*clump))
+        glint = max(0.0, fine*micro - .46)*1.25
+        base = over(base, (238, 214, 160), min(.52, glint))
+        tone = root_depth*(.96 + .08*(snoise(u*96.0, v*20.0, 13)-.5))
+        return tuple(k*tone for k in base)
     canvas.fill(PATCHES["hair"], hair)
 
     def lens(x, y):
+        # Iridescent sport beach-horizon mirrored shield (sapphire/cyan to sunlit gold).
         u, v = (x-512)/256, (y-768)/256
-        glint = math.exp(-((u*.8+v*.6-.52)/.055)**2)+.5*math.exp(-((u*.8+v*.6-.68)/.02)**2)
-        sky = over((38, 112, 158), (232, 150, 72), smoothstep(.35, 1, v))
-        return tuple(k*.80+150*glint for k in sky)
+        # Curved wrap horizon line with subtle coastal sky/ocean/sand reflection.
+        horizon = .56 + .06*math.sin((u-.5)*math.pi)
+        sky_top = (16, 62, 134)
+        sky_mid = (30, 146, 188)
+        sea_band = (20, 118, 146)
+        sand_warm = (224, 162, 78)
+        if v < horizon - .08:
+            t = smoothstep(0.0, horizon-.08, v)
+            col = over(sky_top, sky_mid, t)
+            cloud = math.exp(-((v-.24-.04*math.sin(u*6.5))/.065)**2)*(.45+.55*math.sin(u*9.2+1.0))
+            col = over(col, (186, 224, 240), .28*max(0, cloud))
+        elif v < horizon + .04:
+            col = over(sky_mid, sea_band, smoothstep(horizon-.08, horizon+.04, v))
+        else:
+            col = over(sea_band, sand_warm, smoothstep(horizon+.04, 1.0, v))
+        # Iridescent sapphire/emerald edge coat shift + crisp double specular sweep.
+        edge = abs(2*u-1)
+        col = over(col, (48, 188, 176), .24*edge*edge)
+        diag = u*.78 + v*.62
+        glint = (math.exp(-((diag-.50)/.048)**2) + .55*math.exp(-((diag-.64)/.018)**2)
+                 + .22*math.exp(-((diag-.32)/.09)**2))
+        return tuple(k*.82 + 155*glint for k in col)
     canvas.fill(PATCHES["lens"], lens)
-    canvas.fill(PATCHES["frame"], lambda x, y: tuple(k+3*noise(x, y) for k in (34, 36, 40)))
-    canvas.fill(PATCHES["trim"], lambda x, y: tuple(k+3*noise(x, y) for k in c["accent"]))
+
+    def frame(x, y):
+        # Matte woven carbon-polymer sport frame micro-texture.
+        weave = 3.5 if ((x//2 + y//2) % 2) else -3.5
+        return tuple(k + weave + 3*(noise(x, y)-.5) for k in (30, 33, 38))
+    canvas.fill(PATCHES["frame"], frame)
+    canvas.fill(PATCHES["trim"], lambda x, y: tuple(k+4*(noise(x, y)-.5) for k in c["accent"]))
 
     def brim(x, y):
+        # Structured twill visor with 5 crisp concentric topstitch rows.
         v = (y-896)/128
-        ring = 1 if math.sin(v*70) > .72 else 0
-        return tuple(k*(1-.13*ring)*(1+.04*(noise(x, y)-.5)) for k in c["cap"])
+        stitch = any(abs(v-row) < .014 for row in (.18, .34, .50, .66, .82)) and (x % 6) < 4
+        groove = any(abs(v-row) < .024 for row in (.18, .34, .50, .66, .82))
+        twill = 1.0 + .035*math.sin((x+y)*1.57) + .04*(noise(x, y)-.5)
+        base = tuple(k*(.90 if groove else 1.0)*twill for k in c["cap"])
+        if stitch:
+            base = over(base, tuple(min(255, k*1.26+16) for k in c["cap"]), .52)
+        return base
     canvas.fill(PATCHES["brim"], brim)
     return bytes(canvas.data)

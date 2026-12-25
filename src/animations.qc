@@ -61,10 +61,18 @@ void(entity player) BV_Animate =
     if (player.bv_blocking || (airborne && player.bv_block_started && player.bv_block_contacted))
     {
         if (!airborne)
-            BV_Animation(player, BV_ANIM_BLOCK_LOAD, BV_ANIM_BLOCK_LOAD_COUNT, 0.85, FALSE);
+            BV_Animation(player, BV_ANIM_BLOCK_LOAD, BV_ANIM_BLOCK_LOAD_COUNT, 0.72, FALSE);
         else
-            BV_Animation(player, BV_ANIM_BLOCK_PIKE, BV_ANIM_BLOCK_PIKE_COUNT,
-                (time - player.bv_block_started) / 0.62, FALSE);
+        {
+            heading = BV_Heading(player.v_angle_y);
+            left = '-1 1 0';
+            left_x = -heading_y; left_y = heading_x;
+            sideways = player.bv_block_normal * left;
+            start = BV_ANIM_BLOCK_PIKE; count = BV_ANIM_BLOCK_PIKE_COUNT;
+            if (sideways > 0.14) { start = BV_ANIM_BLOCK_L; count = BV_ANIM_BLOCK_L_COUNT; }
+            if (sideways < -0.14) { start = BV_ANIM_BLOCK_R; count = BV_ANIM_BLOCK_R_COUNT; }
+            BV_Animation(player, start, count, (time - player.bv_block_started) / 0.62, FALSE);
+        }
         return;
     }
     if (player.bv_dive_until > time)
@@ -82,7 +90,14 @@ void(entity player) BV_Animate =
     if (player.bv_recover_until > time)
     {
         start = BV_ANIM_PASS; count = BV_ANIM_PASS_COUNT;
-        if (player.bv_kind == BV_SET) { start = BV_ANIM_SET; count = BV_ANIM_SET_COUNT; }
+        if (player.bv_kind == BV_SET)
+        {
+            start = BV_ANIM_SET; count = BV_ANIM_SET_COUNT;
+            if (airborne) { start = BV_ANIM_JUMP_SET; count = BV_ANIM_JUMP_SET_COUNT; }
+            else if (vlen(player.bv_aim) > 0.5 &&
+                     player.bv_aim * BV_Heading(player.v_angle_y) < -0.25)
+            { start = BV_ANIM_BACK_SET; count = BV_ANIM_BACK_SET_COUNT; }
+        }
         if (player.bv_kind == BV_SPIKE) { start = BV_ANIM_SPIKE; count = BV_ANIM_SPIKE_COUNT; }
         if (player.bv_kind == BV_SPIKE && player.bv_anim_cut)
         { start = BV_ANIM_CUT; count = BV_ANIM_CUT_COUNT; }

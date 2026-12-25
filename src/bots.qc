@@ -52,9 +52,9 @@ void(float height) BV_Forecast =
 /* Correct the ordinary ballistic estimate for drag. The result is still a
  * launch flight_velocity: every later frame is integrated and can hit the net.
  */
-vector(vector contact, vector target, float apex) BV_AimArc =
+vector(vector contact, vector target, float apex, vector spin) BV_AimArcSpin =
 {
-    local vector launch, position, flight_velocity, correction;
+    local vector launch, position, flight_velocity, active_spin, correction;
     local float iteration, age;
     launch = BV_BallisticVelocity(contact, target, apex);
     iteration = 0;
@@ -62,12 +62,14 @@ vector(vector contact, vector target, float apex) BV_AimArc =
     {
         position = contact;
         flight_velocity = launch;
+        active_spin = spin;
         age = 0;
         while (age < 3)
         {
-            BV_Integrate(position, flight_velocity, '0 0 0', BV_STEP * 2);
+            BV_Integrate(position, flight_velocity, active_spin, BV_STEP * 2);
             position = bv_step_position;
             flight_velocity = bv_step_velocity;
+            active_spin = bv_step_spin;
             age = age + BV_STEP * 2;
             if (flight_velocity_z < 0 && position_z <= target_z) break;
         }
@@ -77,6 +79,11 @@ vector(vector contact, vector target, float apex) BV_AimArc =
         iteration = iteration + 1;
     }
     return launch;
+};
+
+vector(vector contact, vector target, float apex) BV_AimArc =
+{
+    return BV_AimArcSpin(contact, target, apex, '0 0 0');
 };
 
 /* Time to move into hand reach, including slower recovery movement and the
@@ -105,25 +112,33 @@ float(entity actor, vector point, float reach) BV_ArrivalTime =
 
 void(entity player, vector contact, vector target, float kind) BV_BotTargetShot =
 {
-    local vector travel;
+    local vector travel, heading;
     local float duration;
     bv_shot_kind = kind;
+    travel = target - contact;
+    travel_z = 0;
+    heading = normalize(travel);
+    if (vlen(heading) < 0.5) heading = BV_Heading(player.v_angle_y);
+    bv_shot_spin = '0 0 0';
     if (bv_shot_kind == BV_SPIKE)
     {
-        travel = target - contact;
-        travel_z = 0;
-        duration = BV_Clamp(vlen(travel) / 500, 0.42, 1.2);
+        // FIVB-style topspin drive: dips sharply after clearing the tape.
+        duration = BV_Clamp(vlen(travel) / 515, 0.40, 1.15);
+        bv_shot_spin = BV_Cross('0 0 1', heading) * 44;
         bv_shot_velocity = (target - contact) * (1 / duration);
         bv_shot_velocity_z = bv_shot_velocity_z +
-            BV_Clamp(autocvar_bv_gravity, 100, 800) * duration * 0.5;
+            (BV_Clamp(autocvar_bv_gravity, 100, 800) + 52) * duration * 0.5;
     }
     else if (bv_shot_kind == BV_ROLL)
-        bv_shot_velocity = BV_AimArc(contact, target,
-            BV_Clamp(contact_z + 25, BV_NET_HEIGHT + 35, 230));
+    {
+        // High dipping roll / rainbow shot over a committed blocker.
+        bv_shot_spin = BV_Cross('0 0 1', heading) * 28;
+        bv_shot_velocity = BV_AimArcSpin(contact, target,
+            BV_Clamp(contact_z + 28, BV_NET_HEIGHT + 38, 232), bv_shot_spin);
+    }
     else bv_shot_velocity = BV_AimArc(contact, target, player.bv_shot_apex);
     if (vlen(bv_shot_velocity) > 600)
         bv_shot_velocity = normalize(bv_shot_velocity) * 600;
-    bv_shot_spin = '0 0 0';
 };
 
 /* Validate the actual graded flight, then score the earliest interception
@@ -189,17 +204,23 @@ void(entity player, vector contact) BV_ChooseAttack =
     best_aim = original_aim;
     BV_GradeContact(player, contact);
     i = 0;
-    while (i < 9)
+    while (i < 12)
     {
         target = '0 0 3.4';
         target_x = -side * 80;
         if (i >= 3 && i < 6) target_x = -side * 220;
         target_y = -92 + (i - floor(i / 3) * 3) * 92;
         kind = BV_SPIKE;
-        if (i >= 6)
+        if (i >= 6 && i < 9)
         {
             kind = BV_ROLL;
-            target_x = -side * 65;
+            target_x = -side * 68;
+        }
+        else if (i >= 9)
+        {
+            // Deep FIVB rainbow/roll over a committed block into the open corner.
+            kind = BV_ROLL;
+            target_x = -side * 212;
         }
         player.bv_aim = normalize(target - contact);
         player.bv_aim_z = 0;
@@ -484,10 +505,35 @@ void(entity actor, float side, float forecast) BV_PlanBot =
         actor.bv_preparing = 0;
         actor.bv_armed_until = 0;
         actor.bv_goal = '0 0 24';
-        actor.bv_goal_x = side * 78;
-        if (actor == bv_opponent2) actor.bv_goal_x = side * 185;
-        actor.bv_goal_y = 58;
-        if (actor == bv_opponent1) actor.bv_goal_y = -58;
+        if (bv_touch_team == side && bv_touches == 1)
+        {
+            // Transition into the front-middle setting pocket for touch 2.
+            actor.bv_goal_x = side * 78;
+            actor.bv_goal_y = BV_Clamp(point_y * 0.35, -48, 48);
+        }
+        else if (bv_touch_team == side && bv_touches == 2)
+        {
+            // Pull back into an attacking approach lane for touch 3.
+            actor.bv_goal_x = side * 124;
+            actor.bv_goal_y = 58;
+            if (actor == bv_opponent1) actor.bv_goal_y = -58;
+        }
+        else
+        {
+            actor.bv_goal_x = side * 78;
+            if (actor == bv_opponent2) actor.bv_goal_x = side * 185;
+            actor.bv_goal_y = 58;
+            if (actor == bv_opponent1) actor.bv_goal_y = -58;
+        }
+        // Keep eyes on the ball while moving off-ball so lateral shuffles and
+        // backpedals match real FIVB court tracking.
+        heading = bv_ball.origin - actor.origin;
+        heading_z = 0;
+        if (vlen(heading) > 8)
+        {
+            actor.v_angle_y = vectoyaw(normalize(heading));
+            actor.angles_y = actor.v_angle_y;
+        }
         return;
     }
     partner = bv_match_owner;
@@ -508,13 +554,13 @@ void(entity actor, float side, float forecast) BV_PlanBot =
     actor.bv_plan_kind = kind;
     target = partner.origin;
     target_z = 69;
-    actor.bv_shot_apex = 145;
+    actor.bv_shot_apex = 158;
     if (kind == BV_SET)
     {
         target_x = side * 65;
         target_y = BV_Clamp(partner.origin_y, -80, 80);
         target_z = BV_ATTACK_HEIGHT;
-        actor.bv_shot_apex = 195;
+        actor.bv_shot_apex = 202;
     }
     if (kind == BV_SPIKE)
     {

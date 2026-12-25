@@ -30,21 +30,25 @@ CONTRACT = dict(frames=player.FRAME_COUNT, skins=len(kit.SKINS), triangle_budget
 
 def neckline(p):
     """Positive above the jersey's neck scoop, which is deeper in front."""
-    drop = 16.1 if p[0] > .4 else 17.3
-    return p[2]-(drop+(19.2-drop)*min(1, abs(p[1])/3.1)**2.2)
+    drop = 15.8 if p[0] > .4 else 17.4
+    return p[2]-(drop+(19.2-drop)*min(1, abs(p[1])/3.15)**2.1)
 
 
 def armhole(p):
-    return abs(p[1])-(6.15-.35*smooth((p[2]-13)/3)-.55*smooth((p[2]-15.5)/2))
+    # Athletic singlet strap with generous front/back deltoid clearance so
+    # overhead spikes and blocks never clip skin through the armhole hem.
+    strap = 6.08 - .35*smooth((p[2]-13.0)/3.0) - .55*smooth((p[2]-15.6)/2.0)
+    return abs(p[1]) - strap
 
 
 def cap_line(p):
-    return 25.35+.13*(p[0]+1.8)
+    # Slight athletic rise toward the front forehead, curving down over the back.
+    return 25.25 + .14*(p[0]+1.8)
 
 
 def hairline(p):
-    over_ears = max(24.95-p[2], p[0]-(1.55+.9*(p[2]-24.95)))
-    nape = max(p[0]-.25, 22.35-p[2]+.12*abs(p[1]))
+    over_ears = max(24.75-p[2], p[0]-(1.68+.85*(p[2]-24.75)))
+    nape = max(p[0]-.35, 22.15-p[2]+.14*abs(p[1]))
     return min(over_ears, nape)
 
 
@@ -61,12 +65,19 @@ def jersey(data):
     for boundary in (lambda p: -1.6-p[2], armhole, neckline):
         cloth.clip(boundary)
     cloth.keep_largest()
-    cloth.drape(lambda p: .34+.30*smooth((7-p[2])/8), passes=14, minimum=.2)
-    # The hem hangs clear of the shorts instead of clinging to the hips.
-    for i, p in enumerate(cloth.p):
-        flare = .34*smooth((4-p[2])/5)
+    cloth.drape(lambda p: .34+.24*smooth((7-p[2])/8), passes=14, minimum=.24)
+    # Tailored athletic hem with gentle fabric drape folds and subtle collar/armhole binding.
+    normals = cloth.normals()
+    for i, (p, n) in enumerate(zip(cloth.p, normals)):
+        flare = .18*smooth((3.2-p[2])/4.5)
         out = unit((p[0]-.4, p[1], 0))
-        cloth.p[i] = add(p, mul(out, flare))
+        angle = math.atan2(p[1], p[0]-.8)
+        # Soft vertical drape pleats near the waist/hem, damped over the chest.
+        ripple = .05*smooth((8-p[2])/7)*(math.sin(angle*7+.35*p[2])+.45*math.sin(angle*11-.22*p[2]))
+        # Subtle ribbed binding ridge along neck and armhole edges.
+        neck_trim = .055*math.exp(-(neckline(p)/.34)**2)
+        arm_trim = .07*math.exp(-(armhole(p)/.42)**2)
+        cloth.p[i] = add(add(p, mul(out, flare)), mul(n, ripple+neck_trim+arm_trim))
     cloth.smooth_weights(4)
     # A loose vest slides over the shoulder. Skin weights would drag its yoke
     # up the arm, so most of the arm's pull goes back to the collarbone.
@@ -82,15 +93,21 @@ def jersey(data):
 
 def shorts(data):
     cloth = body_surface(data)
-    for boundary in (lambda p: p[2]-1.4, lambda p: -10.4-p[2], lambda p: abs(p[1])-9):
+    for boundary in (lambda p: p[2]-1.4, lambda p: -10.0-p[2], lambda p: abs(p[1])-9):
         cloth.clip(boundary)
     cloth.keep_largest()
-    cloth.drape(lambda p: .22+.42*smooth((-1-p[2])/7), passes=12, minimum=.16)
-    for i, p in enumerate(cloth.p):
-        # Each leg opens around its own thigh.
-        t = smooth((-2.5-p[2])/7)
+    # Tailored athletic volley shorts: snug elastic waistband tapering to clean
+    # straight-cut leg openings rather than a stiff flared bell.
+    cloth.drape(lambda p: .19+.22*smooth((-1.8-p[2])/6.8), passes=12, minimum=.15)
+    normals = cloth.normals()
+    for i, (p, n) in enumerate(zip(cloth.p, normals)):
+        t = smooth((-3.2-p[2])/6.5)
         out = (p[0]-.9, p[1]-math.copysign(3.9, p[1]), 0)
-        cloth.p[i] = add(p, mul(unit(out), .42*t))
+        # Distinct elastic waistband roll at top, gentle drape pleats below.
+        waistband = .075*math.exp(-((p[2]-.65)/.45)**2)
+        angle = math.atan2(p[1]-math.copysign(3.9, p[1]), p[0]-.9)
+        pleat = .045*smooth((-1.0-p[2])/5.0)*math.sin(angle*6+.28*p[2])
+        cloth.p[i] = add(add(p, mul(unit(out), .18*t)), mul(n, waistband+pleat))
     return cloth.smooth_weights(3).map(lambda p: (kit.wrap(p), p[2]), kit.perimeter())
 
 
@@ -103,8 +120,15 @@ def cap(data):
     crown = body_surface(data)
     crown.clip(lambda p: cap_line(p)-p[2])
     crown.keep_largest()
-    # A structured crown stands off the scalp and hides its small features.
-    crown.drape(lambda p: .36+.24*smooth((p[2]-26)/2.2), passes=24, minimum=.32)
+    # A structured 6-panel athletic crown stands cleanly off the scalp.
+    crown.drape(lambda p: .34+.20*smooth((p[2]-26.0)/2.2), passes=24, minimum=.30)
+    crown_normals = crown.normals()
+    for i, (p, n) in enumerate(zip(crown.p, crown_normals)):
+        # Subtle 6-panel athletic crown puff and crisp sweatband rim lip.
+        angle = math.atan2(p[1], p[0]-1.7)
+        panel = .032*abs(math.sin(angle*3))*smooth((p[2]-25.4)/1.6)*smooth((28.6-p[2])/1.2)
+        band = .035*math.exp(-((p[2]-cap_line(p)-.15)/.22)**2)
+        crown.p[i] = add(p, mul(n, panel+band))
     crown.w = [HEAD]*len(crown.p)
     rim = [crown.p[i] for i in crown.boundary()]
 
@@ -115,14 +139,15 @@ def cap(data):
 
     def brim(lower):
         def place(u, v):
-            angle = (u-.5)*2.5
+            angle = (u-.5)*2.45
             inner = radius(angle)-.12
-            reach = 3.3*max(0, math.cos((u-.5)*math.pi))**.55
+            reach = 3.45*max(0, math.cos((u-.5)*math.pi))**.52
             x, y = 1.7+math.cos(angle)*inner, math.sin(angle)*inner
-            x, y = x+reach*v*(.86+.14*math.cos(angle)), y*(1+.10*v)
-            z = cap_line((x if v == 0 else 1.7+math.cos(angle)*inner, 0, 0))+.10
-            z -= .055*y*y*v+.20*v+.16*v*v                # Curved down at the sides and nose.
-            return x, y, z-(.13*(1-.5*v) if lower else 0)
+            x, y = x+reach*v*(.88+.12*math.cos(angle)), y*(1+.08*v)
+            z = cap_line((x if v == 0 else 1.7+math.cos(angle)*inner, 0, 0))+.08
+            # Authentic pre-curved athletic baseball/beach visor arc.
+            z -= .068*y*y*v+.16*v+.22*v*v
+            return x, y, z-(.12*(1-.45*v) if lower else 0)
         return place
     top, under = sheet(28, 6, brim(False), HEAD), sheet(28, 6, brim(True), HEAD)
     for surface, up in ((top, 1), (under, -1)):
@@ -143,11 +168,10 @@ def cap(data):
             if dot(n, n) > 1e-10:
                 edge.faces.append(face if n[0] >= 0 else (face[0], face[2], face[1]))
                 edge.uv.append(((.5, 1),)*3)
-    button = Surface()
     summit = max(crown.p, key=lambda p: p[2])
     ball = sheet(10, 5, lambda u, v: add((summit[0], 0, summit[2]-.04),
-                 (.24*math.cos(math.tau*u)*math.sin(v*math.pi/2), .24*math.sin(math.tau*u)*math.sin(v*math.pi/2),
-                  .16*math.cos(v*math.pi/2))), HEAD)
+                 (.23*math.cos(math.tau*u)*math.sin(v*math.pi/2), .23*math.sin(math.tau*u)*math.sin(v*math.pi/2),
+                  .14*math.cos(v*math.pi/2))), HEAD)
     if sum(n[2] for n in ball.normals()) < 0:
         ball.faces = [(a, c, b) for a, b, c in ball.faces]
     crown.map(head_map, 1)
@@ -157,41 +181,52 @@ def cap(data):
 def hair(data):
     scalp = body_surface(data)
     scalp.clip(hairline)
-    scalp.clip(lambda p: p[2]-cap_line(p)-.5)
-    scalp.clip(lambda p: abs(p[1])-2.62 if p[2] < 25 else -1)
+    scalp.clip(lambda p: p[2]-cap_line(p)-.45)
+    scalp.clip(lambda p: abs(p[1])-2.68 if p[2] < 24.9 else -1)
     scalp.keep_largest()
-    scalp.drape(lambda p: .03+.17*smooth((p[2]-22.4)/2.2)*smooth((2.5-p[0])/1.2), passes=5, minimum=.02)
+    # Fuller tousled athletic beach hair peeking below the cap at temples & nape.
+    scalp.drape(lambda p: .06+.24*smooth((p[2]-22.2)/2.0)*smooth((2.6-p[0])/1.4), passes=5, minimum=.04)
+    normals = scalp.normals()
+    for i, (p, n) in enumerate(zip(scalp.p, normals)):
+        angle = math.atan2(p[1], p[0]-1.7)
+        # Organic tousled hair locks so the hair reads as 3D volume, not painted scalp.
+        locks = (.055*math.sin(angle*13+p[2]*.9)+.035*math.sin(angle*21-p[2]*1.3))*smooth((p[2]-22.3)/1.4)
+        tuft = .08*smooth((p[2]-23.4)/1.2)*smooth((1.8-p[0])/2.0)
+        scalp.p[i] = add(p, mul(n, max(-.03, locks+tuft)))
     scalp.w = [HEAD]*len(scalp.p)
     return scalp.map(head_map, 1)
 
 
 def eyewear():
-    """A wraparound shield with a rim and temple arms that reach the ears."""
+    """A sleek wraparound sport shield with sculpted browbar and ear-hugging temples."""
     def height(u):
         end = abs(2*u-1)
-        nose = math.exp(-((u-.5)/.085)**2)
-        top = 25.42-.10*end**2-.50*max(0, end-.80)/.20
-        bottom = 23.72+.78*nose+.62*end**3+.35*max(0, end-.80)/.20
+        nose = math.exp(-((u-.5)/.078)**2)
+        top = 25.38-.08*end**2-.42*max(0, end-.78)/.22
+        bottom = 23.74+.82*nose+.56*end**3+.38*max(0, end-.78)/.22
         return top, bottom
 
     def point(u, v, inset=0.0):
-        angle = (u-.5)*2.52
+        angle = (u-.5)*2.48
         top, bottom = height(u)
         z = mix(top, bottom, v)
-        bulge = .10*math.sin(v*math.pi)-.22*v
-        return (2.15+(3.92+bulge-inset)*math.cos(angle), (2.98+bulge-inset)*math.sin(angle), z)
+        bulge = .12*math.sin(v*math.pi)-.20*v
+        return (2.10+(3.82+bulge-inset)*math.cos(angle), (2.94+bulge-inset)*math.sin(angle), z)
     front = sheet(48, 8, point, HEAD)
-    back = sheet(48, 8, lambda u, v: point(u, v, .10), HEAD)
+    back = sheet(48, 8, lambda u, v: point(u, v, .09), HEAD)
     n = front.normals()
     if sum(dot(a, sub(p, (2, 0, 24.5))) for a, p in zip(n, front.p)) < 0:
         front.faces, front.uv = [(a, c, b) for a, b, c in front.faces], [(a, c, b) for a, b, c in front.uv]
     else:
         back.faces, back.uv = [(a, c, b) for a, b, c in back.faces], [(a, c, b) for a, b, c in back.uv]
-    rims = [tube([point(i/40, v, .05) for i in range(41)], r, HEAD) for v, r in ((0, .105), (1, .06))]
+    # Sport half-frame browbar + sleek minimal lower lip + contoured ear-hook temples.
+    rims = [tube([point(i/40, 0.0, .04) for i in range(41)], .095, HEAD),
+            tube([point(i/40, 1.0, .04) for i in range(41)], .048, HEAD)]
     arms = []
     for u, side in ((0, -1), (1, 1)):
-        hinge = point(u, .25, .05)
-        arms.append(tube([hinge, (2.4, side*2.92, 25.05), (1.2, side*2.94, 25.0), (.55, side*2.86, 24.75)], .10, HEAD))
+        hinge = point(u, .24, .04)
+        arms.append(tube([hinge, (2.65, side*2.88, 25.08), (1.75, side*2.90, 25.06),
+                          (.85, side*2.84, 24.92), (.38, side*2.72, 24.58)], .082, HEAD))
     return front, back, rims+arms
 
 
@@ -232,8 +267,8 @@ def geometry():
 
     def hidden(p):
         """Skin well inside a garment; it could only poke through."""
-        shirted = max(-.7-p[2], armhole(p), neckline(p)) < -.75
-        return shirted or -9.3 < p[2] < .9 and abs(p[1]) < 9 or p[2]-cap_line(p) > .5
+        shirted = max(-.7-p[2], armhole(p), neckline(p)) < -.45
+        return shirted or -9.0 < p[2] < .9 and abs(p[1]) < 9 or p[2]-cap_line(p) > .5
     visible = [i for i, f in enumerate(body.faces) if not all(hidden(body.p[v]) for v in f)]
     # QSS-M casts a model's shadow from its first mesh alone. Keep the covered
     # skin, drawn in well below the cloth, so the shadow is a whole athlete.
@@ -252,7 +287,7 @@ def geometry():
     # The arms are left out because they move far from the bind pose.
     def static(surface):
         moving = {i for i, w in enumerate(surface.w) if max(w, key=w.get).partition(".")[0] not in
-                  ("torso", "clavicle", "neck", "head", "pelvis", "hip", "upperleg", "shoulder_a")}
+                  ("torso", "spine", "chest", "clavicle", "neck", "head", "pelvis", "hip", "upperleg", "shoulder_a")}
         rest = Surface(surface.p, surface.w, [f for f in surface.faces if not all(i in moving for i in f)])
         return surfels(rest)
     blockers = [b for s in (shirt, trunks, body, crown, top) for b in static(s)]
