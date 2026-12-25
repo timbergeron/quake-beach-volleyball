@@ -20,9 +20,10 @@ Soft contact shading between the fingers is baked into vertex colours.
 
 ## Motion
 
-- Deep dish: hands rise near the forehead, fingers spread and flex through
-  three joints, thumbs oppose, and wrists yield into a cradle before extending
-  through the ball and relaxing. The ball is never attached to the animation.
+- Deep dish. Both hands open high, sink together and turn up and inward.
+  The thumbs stay apart under the ball as the fingers cup its sides, then
+  straighten through release. A split step reaches farther forward. A back
+  set takes the hands above the eyes. The ball stays free throughout.
 - Float serve: the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
@@ -56,7 +57,7 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first ten choices show entire movements, followed by single clips. Drag
+The first fourteen choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
 579 poses before it replaces an existing file.
@@ -67,7 +68,7 @@ Actual first-person QSS-M captures:
 python3 hand_view.py --bin /path/to/quakespasm --basedir /path/to/quake
 ```
 
-This captures ready, the setting cradle and release, float preparation/contact,
+This captures ready, the setting window, dish and four releases, float preparation/contact,
 both cuts, the passing platforms, attack phases, jump toss, block guard and
 three presses in `artifacts/hands-qssm`. Capture metadata records exact frames
 and engine/model/skin hashes. The optional `bv_handview` fixture is disabled

@@ -26,6 +26,7 @@ void(entity player, float start, float count, float phase, float looping) BV_Ani
 // Seconds an athlete takes to swing or drive up to the ball, and the whole follow-through.
 const float BV_PASS_SWING = 0.17;
 const float BV_STROKE_FINISH = 0.75;
+const float BV_JUMP_SET_FINISH = 0.46;
 // Seconds from the last long step to takeoff, from takeoff to a full bow, and from contact to a held finish.
 const float BV_ATTACK_APPROACH = 0.6;
 const float BV_ATTACK_DRAW = 0.24;
@@ -110,7 +111,7 @@ void(entity player, float elapsed, vector horizontal) BV_AnimateSetLoad =
     if (arrival < driving && elapsed > 0.1)
     {
         phase = 1 - (arrival - 0.1) / BV_PASS_SWING;
-        if (player.bv_pass_lane == BV_LANE_LOW)
+        if (player.bv_pass_lane == BV_LANE_LOW && (player.flags & FL_ONGROUND))
             BV_Animation(player, BV_ANIM_SET_TOUCH_SPLIT, BV_ANIM_SET_TOUCH_SPLIT_COUNT, phase, FALSE);
         else BV_Animation(player, BV_ANIM_SET_TOUCH, BV_ANIM_SET_TOUCH_COUNT, phase, FALSE);
         return;
@@ -134,10 +135,13 @@ void(entity player, float elapsed, vector horizontal) BV_AnimateSetLoad =
 float(entity player, float airborne, vector horizontal) BV_StrokeFinishing =
 {
     local float age;
-    if (!player.bv_finish_started || (player.bv_kind != BV_PASS && player.bv_kind != BV_SET) || airborne || player.bv_preparing || player.bv_armed_until > time) return FALSE;
+    if (!player.bv_finish_started || (player.bv_kind != BV_PASS && player.bv_kind != BV_SET) || player.bv_preparing || player.bv_armed_until > time) return FALSE;
     if (player.bv_finish_started <= player.bv_dive_until) return FALSE;
     age = time - player.bv_finish_started;
     if (age < 0 || age >= BV_STROKE_FINISH) return FALSE;
+    if (player.bv_kind == BV_SET && player.bv_pass_lane == BV_LANE_JUMP)
+        return age < BV_JUMP_SET_FINISH;
+    if (airborne) return FALSE;
     if (age < 0.36 || vlen(horizontal) <= 60) return TRUE;
     // Do not raise the arms again when this run stops.
     player.bv_finish_started = 0;
@@ -161,6 +165,13 @@ void(entity player) BV_AnimatePass =
 void(entity player) BV_AnimateSet =
 {
     local float start, count;
+    if (player.bv_pass_lane == BV_LANE_JUMP)
+    {
+        // Landing during recovery must not replay a standing set.
+        BV_Animation(player, BV_ANIM_JUMP_SET, BV_ANIM_JUMP_SET_COUNT,
+            (time - player.bv_last_contact) / BV_JUMP_SET_FINISH, FALSE);
+        return;
+    }
     start = BV_ANIM_SET; count = BV_ANIM_SET_COUNT;
     if (player.bv_pass_lane == BV_LANE_BACK) { start = BV_ANIM_BACK_SET; count = BV_ANIM_BACK_SET_COUNT; }
     if (player.bv_pass_lane == BV_LANE_LOW)
@@ -311,7 +322,7 @@ void(entity player) BV_Animate =
         return;
     }
     if (BV_StrokeFinishing(player, airborne, horizontal) ||
-        (player.bv_recover_until > time && (player.bv_kind == BV_PASS || (player.bv_kind == BV_SET && !airborne))))
+        (player.bv_recover_until > time && (player.bv_kind == BV_PASS || player.bv_kind == BV_SET)))
     {
         if (player.bv_kind == BV_SET) BV_AnimateSet(player);
         else BV_AnimatePass(player);
@@ -335,7 +346,6 @@ void(entity player) BV_Animate =
     {
         phase = player.bv_recovery;
         start = BV_ANIM_ROLL; count = BV_ANIM_ROLL_COUNT;
-        if (player.bv_kind == BV_SET) { start = BV_ANIM_JUMP_SET; count = BV_ANIM_JUMP_SET_COUNT; }
         if (player.bv_kind == BV_SPIKE) { start = BV_ANIM_SPIKE; count = BV_ANIM_SPIKE_COUNT; }
         if (player.bv_kind == BV_SPIKE && player.bv_anim_cut)
         { start = BV_ANIM_CUT; count = BV_ANIM_CUT_COUNT; }
@@ -371,13 +381,15 @@ void(entity player) BV_Animate =
          * when the team is calling for an attack. Airborne RMB may be a roll.
          */
         attack = FALSE;
-        if (player.bv_action == 1 || airborne)
+        if (player.bv_action == 1)
         {
             if (player.bv_mode == 3) attack = TRUE;
             if (player.bv_match_hint == BV_HINT_ATTACK) attack = TRUE;
             if (player.bv_plan_kind == BV_SPIKE) attack = TRUE;
             if (airborne && bv_ball.origin_z > player.origin_z + 36) attack = TRUE;
         }
+        // Below the tape, airborne RMB still meets the ball with two hands.
+        if (player.bv_action == 2 && airborne) attack = bv_ball.origin_z > BV_NET_HEIGHT;
         if (BV_IsReceiving(player)) attack = FALSE;
         if (attack)
         {

@@ -55,6 +55,47 @@ def stroke_contract(clips, bones, *, view):
                     measure(clip, "extended elbow "+side, ["upperarm"+side, "lowerarm"+side, "hand"+side],
                             0, last, min=145)
 
+    # Measure the dish relative to the brow on the body. A rising torso
+    # can hide the depth of the wrist drop in absolute coordinates.
+    up, forward = (0, 0, 1), (1, 0, 0)
+    for touch in ("set_touch", "set_touch_split"):
+        join("set_load", touch)
+        end = counts[touch]-1
+        measure(touch, "set thumb window", [tip(".R"), tip(".L")], 0, end, axis=(0, 1, 0), min=.8, max=2.8)
+        for side in (".L", ".R"):
+            hand = "hand"+side
+            height = [hand] if view else ["head", hand]
+            measure(touch, "high window "+side, height, 0, 0, axis=up, min=0 if view else 9)
+            measure(touch, "deep dish "+side, height, end, end, axis=up,
+                    min=-4.5 if view else 4, max=-2.5 if view else 7)
+            measure(touch, "fan around ball "+side, ["finger2-3"+side, "finger5-2"+side],
+                    0, end, min=3 if view else 3.3)
+            measure(touch, "cup index "+side, [f"finger2-{i}"+side for i in (1, 2, 3)],
+                    end, end, min=130, max=149)
+            palm(touch, end, side, up, .45)
+            palm(touch, end, side, (0, -1 if side == ".L" else 1, 0), .35)
+            if not view:
+                measure(touch, "soft elbows "+side, ["upperarm"+side, "lowerarm"+side, hand],
+                        end, end, min=55, max=90)
+
+    for clip in ("set", "set_split", "back_set", "jump_set"):
+        join("set_touch_split" if clip == "set_split" else "set_touch", clip)
+        last = (counts[clip]-1)//2
+        for side in (".L", ".R"):
+            hand = "hand"+side
+            measure(clip, "held set "+side, [hand] if view else ["head", hand], 3, last,
+                    axis=up, min=1.5 if view else 15)
+            measure(clip, "extend index "+side, [f"finger2-{i}"+side for i in (1, 2, 3)],
+                    3, last, min=158)
+            if clip == "back_set":
+                measure(clip, "back release "+side, [hand], 3, last, axis=forward, max=15 if view else -2)
+                palm(clip, 3, side, up, .3)
+            else:
+                measure(clip, "forward release "+side, [hand], 3, last, axis=forward, min=19 if view else 11)
+            if not view:
+                measure(clip, "reach through set "+side, ["upperarm"+side, "lowerarm"+side, hand],
+                        3, last, min=150)
+
     for clip, lane in (("block_pike", 0), ("block_l", 1), ("block_r", -1)):
         join("block_load", clip)
         for side, sign in ((".L", 1), (".R", -1)):

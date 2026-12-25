@@ -72,9 +72,9 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | dive, pancake, getup, land | Low platform, one-hand pancake, push-up recovery and bent-knee landing |
 
 Pass, set, attack, cut, roll, serve, block, dive and movement clips are connected
-to human and bot states in `src/animations.qc`. Back sets, jump sets, pokes,
-split steps, peeling and pancakes are ready for review and future
-mechanics.
+to human and bot states in `src/animations.qc`. Back sets, jump sets and split
+steps follow the contact and approach. Pokes, peeling and pancakes are
+available for review.
 
 `python3 -m unittest -v test_player_assets` checks standing height, planted
 soles, limb lengths, kits, engine limits, agreement with the QC constants, and
@@ -103,10 +103,15 @@ Mol/Sørum and Åhman/Hellvig.
 
 A set uses the same arrival prediction. The forearms fold up past the chest,
 then wait above the forehead with the elbows pointing ahead and the knees bent.
-The legs drive about a quarter-second before contact. The release finishes tall
-on the toes, holds its reach for about a third of a second, and folds down past
-the face. A ball far in front or low, or a setter still running at the touch,
-uses the split step. In a match, a forearm second ball uses `bump_set`.
+As the hips start to rise, the elbows bend and the wrists sink toward the brow.
+The palms turn up and in. The fingers stay spread as they flex around the ball.
+The setter then drives through the fingertips, finishes tall on the toes and
+holds the reach for about a third of a second before folding the arms down.
+
+A low or distant ball, or a setter still running at the touch, calls for a
+split step. A backward aim sends the hands up behind the head. An airborne
+hand set keeps its own release through landing. In a match, a forearm second
+ball uses `bump_set`.
 
 Only the motion differs: the contact zone, timing, 0.28-second recovery and ball
 flight are the same as before. Any new input ends the finish at once, and so does

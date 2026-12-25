@@ -89,6 +89,9 @@ def stroke_reviews(manifest):
     strokes = {}
     for lane, label in (("", "front"), ("_l", "left"), ("_r", "right"), ("_low", "low")):
         strokes["Pass · "+label] = [("pass_load", 0), ("pass_swing"+lane, 1), ("pass"+lane, 1)]
+    for label, touch, finish in (("front", "set_touch", "set"), ("split", "set_touch_split", "set_split"),
+                                 ("back", "set_touch", "back_set"), ("jump", "set_touch", "jump_set")):
+        strokes["Set · "+label] = [("set_load", 0), (touch, 1), (finish, 1)]
     finish = [("spike", 1), ("attack_land", 0)]
     strokes["Hit · spike"] = [("approach", 0), ("takeoff", 2), ("attack_swing", 1)] + finish
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):

@@ -46,6 +46,10 @@ void() BV_HandVisualObserve =
     if (view == 20) frame = BV_ANIM_BLOCK_L + 7;
     if (view == 21) frame = BV_ANIM_BLOCK_R + 7;
     if (view == 22) frame = BV_ANIM_JUMP_SERVE + 2;
+    if (view == 23) frame = BV_ANIM_SET_TOUCH;
+    if (view == 24) frame = BV_ANIM_BACK_SET + 3;
+    if (view == 25) frame = BV_ANIM_SET_SPLIT + 3;
+    if (view == 26) frame = BV_ANIM_JUMP_SET + 3;
     self.weaponframe = frame;
     if (time > 2 && !self.bv_handview_capture)
     {

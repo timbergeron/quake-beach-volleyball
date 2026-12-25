@@ -65,10 +65,10 @@
   },
   "issues": [],
   "motion_checks": {
-    "rules": 69,
-    "measurements": 371,
-    "transitions": 14
+    "rules": 133,
+    "measurements": 619,
+    "transitions": 20
   },
   "model": "bv_athlete.iqm",
-  "sha256": "8bfa0ca8a689c0137fe7b5ea96460c57b6be5e4c30b1c446d8025c2d451436ad"
+  "sha256": "99f34a04825074245a1e5fd448e9d52be763d65d1d5dd2b49b6cc9bb5fb45789"
 }

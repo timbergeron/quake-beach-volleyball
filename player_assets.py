@@ -121,7 +121,7 @@ def ready(**changes):
         left=(9.5, 8.8, 6.2), right=(9.5, -8.8, 6.2), lp=(1, 1, -1), rp=(1, -1, -1),
         lf=(2.5, 6.0, -22.5), rf=(-2.5, -6.0, -22.5), feet=(0, 0), foot_yaw=(12, -12),
         lknee=(1, .28, 0), rknee=(1, -.28, 0),
-        elbows=0, spread=0, joined=0, platform_arc=(0, 0, 0), hands=(22, -30, -8), lh=(22, -30, -8), rh=(22, 30, 8),
+        elbows=0, spread=0, dish=0, joined=0, platform_arc=(0, 0, 0), hands=(22, -30, -8), lh=(22, -30, -8), rh=(22, 30, 8),
         fingers=.34, lfingers=.34, rfingers=.34)
     state.update(changes)
     return _sync_hands(state, changes)
@@ -226,25 +226,32 @@ SET_GATHER = ready(hip=(0, 0, -3.0), torso=(5, 0, 0), chest=(2, 0, 0), head=(-14
                    lp=(0, .3, -1), rp=(0, -.3, -1), elbows=1,
                    lf=(-8.5, 5.6, -21.4), rf=(5.4, -5.2, -22.5), feet=(18, 0), foot_yaw=(16, -10),
                    hands=(-48, -40, -14), fingers=.36)
-SET_WAIT = pose(SET_GATHER, hip=(-1.6, 0, -7.6), torso=(-1, 0, 0), chest=(-4, 0, 0), head=(-15, 0, 0),
-                left=(9.2, 3.8, 28.4), right=(9.2, -3.8, 28.4),
+# Both rigs use the same palm turns. Meet the ball high, then let the
+# wrists come down and back even as the hips start to rise. The thumb
+# pads stay under the ball while the outer fingers wrap around its sides.
+SET_WINDOW_ANGLES = (-99, 20, -17)
+SET_DISH_ANGLES = (-122, 22, -20)
+SET_PUSH_ANGLES = (-83, 14, -12)
+SET_BACK_ANGLES = (-112, 14, -12)
+SET_WAIT = pose(SET_GATHER, hip=(-1.6, 0, -7.6), torso=(-1, 0, 0), chest=(-4, 0, 0), head=(-24, 0, 0),
+                left=(8.8, 4.9, 31.5), right=(8.8, -4.9, 31.5),
                 lp=(.8, .42, -.6), rp=(.8, -.42, -.6),
-                lf=(-5.4, 5.6, -21.8), feet=(8, 0), hands=(-66, -14, -18), fingers=.3)
-SET = pose(SET_WAIT, hip=(-.6, 0, -4.4), torso=(1, 0, 0), chest=(-5, 0, 0), head=(-14, 0, 0),
-           left=(9.4, 3.9, 35.4), right=(9.4, -3.9, 35.4), hands=(-78, -14, -18), fingers=.48)
+                lf=(-5.4, 5.6, -21.8), feet=(8, 0), hands=SET_WINDOW_ANGLES, fingers=.18, spread=4, dish=1)
+SET = pose(SET_WAIT, hip=(-.6, 0, -4.4), torso=(1, 0, 0), chest=(-5, 0, 0), head=(-23, 0, 0),
+           left=(8.4, 4.8, 29.3), right=(8.4, -4.8, 29.3), hands=SET_DISH_ANGLES, fingers=.42, spread=6)
 SET_RELEASE = pose(SET, hip=(1.0, 0, 5.2), torso=(3, 0, 0), chest=(-5, 0, 0), head=(-16, 0, 0),
-                   left=(9.6, 4.2, 50.2), right=(9.6, -4.2, 50.2),
+                   left=(11.6, 5.2, 50.2), right=(11.6, -5.2, 50.2),
                    lf=(-4.0, 5.4, -19.8), rf=(4.0, -5.2, -20.2), feet=(32, 26),
-                   elbows=.1, hands=(-62, -6, -12), fingers=.06)
+                   elbows=.1, hands=SET_PUSH_ANGLES, fingers=.06, spread=3, dish=0)
 SET_FOLD = pose(SET_RELEASE, hip=(.4, 0, -.8), torso=(5, 0, 0), chest=(0, 0, 0), head=(-14, 0, 0),
                 left=(10.8, 6.2, 27.0), right=(10.8, -6.2, 28.5), lp=(.1, .3, -1), rp=(.1, -.3, -1), elbows=1,
-                lf=(-3.6, 5.8, -22.5), rf=(3.4, -5.6, -22.5), feet=(0, 0), hands=(-50, -34, -14), fingers=.26)
+                lf=(-3.6, 5.8, -22.5), rf=(3.4, -5.6, -22.5), feet=(0, 0), hands=(-50, -34, -14), fingers=.26, spread=0)
 SET_TUCK = pose(READY, left=(10.0, 7.4, 13.5), right=(10.0, -7.4, 13.5), lp=(-.2, .3, -1), rp=(-.2, -.3, -1), elbows=1,
                 hands=(-12, -34, -10))
 # Arriving late: the lead knee loads over a long trailing leg.
-SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(-3, 0, 0), left=(10.6, 4.0, 30.5), right=(10.6, -4.0, 30.5),
+SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(-3, 0, 0), left=(10.0, 4.8, 26.2), right=(10.0, -4.8, 26.2),
                  lf=(-20.5, 5.8, -19.2), rf=(8.6, -5.4, -22.5), feet=(32, 0), rknee=(1, -.35, 0))
-SET_SPLIT_RELEASE = pose(SET_RELEASE, hip=(2.0, 0, -1.4), torso=(9, 0, 0), left=(12.4, 4.2, 43.6), right=(12.4, -4.2, 43.6),
+SET_SPLIT_RELEASE = pose(SET_RELEASE, hip=(2.0, 0, -1.4), torso=(9, 0, 0), left=(14.4, 5.2, 43.6), right=(14.4, -5.2, 43.6),
                          lf=(-17.5, 5.8, -18.2), rf=(8.0, -5.4, -22.5), feet=(44, 0))
 # A second ball too low for the hands: the platform carries on overhead, then opens.
 BUMP_REACH = platform(pose(PASS_STANCE, hip=(1.6, 0, .4), torso=(2, 0, 0), chest=(-4, 0, 0), head=(-14, 0, 0),
@@ -484,7 +491,7 @@ def clips():
           for name, contact, lift, note in PASS_LANES),
         Clip("set_load", .42, [(0, READY), (.42, SET_GATHER), (1, SET_WAIT)],
              note="Fold the forearms up past the chest over the last step; wait low with the hands above the forehead."),
-        *(Clip("set_touch"+name, .17, [(0, SET_WAIT), (1, contact)], note="Drive up from the sand under the ball as the wrists yield "+note)
+        *(Clip("set_touch"+name, .17, [(0, SET_WAIT), (1, contact)], note="Soften the elbows and cradle the ball above the brow through contact "+note)
           for name, contact, _, note in SET_FEET),
         *(Clip("set"+name, SET_SECONDS, set_follow(contact, release), contact=0,
                note="Extend legs, arms and wrists; hold the reach, then fold the hands past the face "+note)
@@ -492,10 +499,13 @@ def clips():
         Clip("bump_set", PASS_SECONDS, [(0, PASS), (.18, BUMP_REACH), (.36, BUMP_OPEN), (.5, BUMP_OPEN), (.74, SET_FOLD), (.87, SET_TUCK), (1, READY)], contact=0,
              note="Carry the platform overhead for a forearm set, then open the arms high."),
         Clip("back_set", SET_SECONDS, set_follow(SET, pose(SET_RELEASE, torso=(-8, 0, 0), chest=(-14, 0, 0),
-                                                           left=(-1.0, 4.4, 51.0), right=(-1.0, -4.4, 51.0))), contact=0),
+                                                           left=(-4, 5.2, 52), right=(-4, -5.2, 52),
+                                                           hands=SET_BACK_ANGLES)), contact=0,
+             note="From the same dish, open the chest and push up behind the head."),
         Clip("jump_set", .46, [(0, SET),
-                               (.35, pose(SET_RELEASE, lf=(-3, 4.2, -18.5), rf=(-3, -4.2, -18.5), feet=(26, 26))),
-                               (.65, SET_RELEASE), (1, LAND)], contact=.2),
+                               (.24, pose(SET_RELEASE, lf=(-3, 4.2, -18.5), rf=(-3, -4.2, -18.5), feet=(26, 26))),
+                               (.55, SET_RELEASE), (1, LAND)], contact=0,
+             note="Extend from the dish in the air and soften the knees for landing."),
         Clip("approach", APPROACH_SECONDS, [(0, READY), (.2, APPROACH_STEP), (.4, BACKSWING), (.55, LOADED), (.78, DRIVE), (1, LIFT)],
              note="Long right step with both arms straight back, quick left close, then both arms drive up as the legs extend."),
         Clip("takeoff", TAKEOFF_SECONDS, [(0, pose(DRIVE, hip=(.2, 0, 3.6), torso=(8, 0, -8), left=(12.5, 7.0, 11.0), right=(11.5, -7.6, 9.5), lf=LIFT["lf"], rf=LIFT["rf"], feet=LIFT["feet"])),

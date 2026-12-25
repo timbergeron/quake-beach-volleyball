@@ -62,7 +62,11 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("block-press", clips["block_pike"].start+7),
             ("block-left", clips["block_l"].start+7),
             ("block-right", clips["block_r"].start+7),
-            ("jump-toss", clips["jump_serve"].start+2)]
+            ("jump-toss", clips["jump_serve"].start+2),
+            ("set-window", clips["set_touch"].start),
+            ("set-back", clips["back_set"].start+3),
+            ("set-split", clips["set_split"].start+3),
+            ("set-jump", clips["jump_set"].start+3)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
         skin_sha256=hashlib.sha256((game/"progs/bv_hands.tga").read_bytes()).hexdigest(), captures=[])
@@ -117,7 +121,7 @@ if __name__ == "__main__":
         "float-toss", "float-contact", "cut-inward", "cut-away", "pass-joined", "pass-contact",
         "pass-left", "pass-right", "attack-lift", "attack-bow", "attack-swing",
         "attack-contact", "attack-follow", "attack-snap", "block-guard", "block-press",
-        "block-left", "block-right", "jump-toss"), help="capture selected views; repeat to select several")
+        "block-left", "block-right", "jump-toss", "set-window", "set-back", "set-split", "set-jump"), help="capture selected views; repeat to select several")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")

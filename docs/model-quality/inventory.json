@@ -3,7 +3,7 @@
   "models": [
     {
       "model": "bv_athlete.iqm",
-      "sha256": "8bfa0ca8a689c0137fe7b5ea96460c57b6be5e4c30b1c446d8025c2d451436ad",
+      "sha256": "99f34a04825074245a1e5fd448e9d52be763d65d1d5dd2b49b6cc9bb5fb45789",
       "bytes": 2259444,
       "vertices": 30286,
       "triangles": 48235,
@@ -99,7 +99,7 @@
     },
     {
       "model": "bv_hands.iqm",
-      "sha256": "835848c3b58271f0bafd9c1160d88e22720125472367f8d0e7de68ec7293825c",
+      "sha256": "c0203b02a951e385f64c92aeb084fd8d58aec4227e7317da2a055c5a840a1fa1",
       "bytes": 1313216,
       "vertices": 15372,
       "triangles": 28601,

@@ -122,6 +122,8 @@ void(entity player) BV_RunSetAnimationTests =
     bv_ball.velocity = '0 0 -200';
     BV_Animate(player);
     BV_Assert("set-keeps-the-step-it-took", player.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT);
+    BV_Assert("set-split-dish-at-arrival", player.frame == BV_ANIM_SET_TOUCH_SPLIT + BV_ANIM_SET_TOUCH_SPLIT_COUNT - 1 &&
+        player.frame == player.weaponframe);
     BV_ResetAnimation(player);
 
     setorigin(bv_ball, bv_hand_position + '0 0 10');
@@ -132,6 +134,9 @@ void(entity player) BV_RunSetAnimationTests =
     BV_Animate(player);
     BV_Assert("set-contact-starts-release", player.bv_kind == BV_SET && player.frame == BV_ANIM_SET);
     BV_Assert("set-recovery-length-unchanged", player.bv_recover_until == contact + 0.28);
+    time = contact + 0.11;
+    BV_Animate(player);
+    BV_Assert("set-push-on-first-blend", player.frame == BV_ANIM_SET + 2 && player.weaponframe == player.frame);
     time = contact + 0.34;
     BV_Animate(player);
     BV_Assert("set-reach-outlasts-recovery", time > player.bv_recover_until && player.bv_anim_clip == BV_ANIM_SET);
@@ -160,6 +165,30 @@ void(entity player) BV_RunSetAnimationTests =
     BV_Contact(player, bv_ball.origin);
     BV_Animate(player);
     BV_Assert("set-behind-the-setter-uses-back-set", player.bv_kind == BV_SET && player.bv_anim_clip == BV_ANIM_BACK_SET);
+
+    BV_PassTestBall(player, '0 0 40', '0 0 -200');
+    BV_BeginPreparation(player, 2);
+    time = time + 0.4;
+    player.flags = player.flags - (player.flags & FL_ONGROUND);
+    BV_ContactZone(player, player.origin);
+    player.bv_mode = 2;
+    setorigin(bv_ball, bv_hand_position + '0 0 20');
+    BV_Animate(player);
+    BV_Assert("set-above-tape-still-loads-roll", player.bv_anim_clip == BV_ANIM_TAKEOFF ||
+        player.bv_anim_clip == BV_ANIM_ATTACK_SWING);
+    setorigin(bv_ball, bv_hand_position);
+    BV_Animate(player);
+    BV_Assert("set-below-tape-loads-both-hands", player.bv_anim_clip == BV_ANIM_SET_TOUCH);
+    BV_Contact(player, bv_ball.origin);
+    BV_Animate(player);
+    BV_Assert("set-air-contact-starts-in-dish", player.frame == BV_ANIM_JUMP_SET && player.frame == player.weaponframe);
+    time = time + 0.12;
+    player.flags = player.flags | FL_ONGROUND;
+    BV_Animate(player);
+    BV_Assert("set-landing-keeps-jump-release", player.frame == BV_ANIM_JUMP_SET + 2 && player.frame == player.weaponframe);
+    time = time + 0.2;
+    BV_Animate(player);
+    BV_Assert("set-jump-folds-after-recovery", player.bv_anim_clip == BV_ANIM_JUMP_SET && player.frame >= BV_ANIM_JUMP_SET + 7);
 
     match = bv_match; touches = bv_touches; team = bv_touch_team;
     BV_PassTestBall(player, '0 0 2', '0 0 -200');

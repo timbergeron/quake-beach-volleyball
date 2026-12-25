@@ -131,7 +131,8 @@ The compact layout keeps them readable on a smaller viewport.
 <details>
 <summary><strong>Look closer: hands, strokes, and equipment</strong></summary>
 
-Deep-dish setting uses flexed fingers and opposed thumbs. Separate motions show
+On a deep-dish set, the wrists sink toward the forehead before both hands
+extend through the ball. Separate motions show
 a firm-palm float contact, an inward cut, and a wrist-away cut.
 
 ![First-person deep-dish setting with flexed fingers and opposed thumbs](docs/hands.png)

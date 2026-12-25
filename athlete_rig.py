@@ -460,7 +460,8 @@ def solve(state, data=None):
                 # closes as the hitting hand opens.
                 spread = state["spread"]
                 if spread > 0:
-                    spread *= 1-smooth((finger_val-.15)/.25)
+                    # A setter cups a sphere with spread, flexed fingers.
+                    spread *= 1-(1-state["dish"])*smooth((finger_val-.15)/.25)
                 local = math3.rotation_product(axis_rotation(dorsal, -side*spread*(3.3-number)), local)
             if number == 1 and joint == 1:
                 local = math3.rotation_product(axis_rotation(longitudinal, -side*finger_val*18), local)

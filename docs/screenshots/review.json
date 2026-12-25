@@ -289,11 +289,16 @@
       "image": "../hands.png",
       "width": 1280,
       "height": 720,
-      "sha256": "df079416acb92d980c16dcea370595d02f47da2bd3b4767606e699ea0f4d91a0",
+      "sha256": "30c8dcf2cb1a68f3fd3c19957c1ed425e7e896e3d343d6535c38abad9bd65a70",
       "settings": {
         "bv_handview": 2,
         "host_framerate": 0.05
-      }
+      },
+      "frame": 217,
+      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
+      "progs_sha256": "15599186f0afc113a2bcccdaaa1dd97c4ff5c82384512f7afbf08a311e0f90ea",
+      "model_sha256": "c0203b02a951e385f64c92aeb084fd8d58aec4227e7317da2a055c5a840a1fa1",
+      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
     },
     {
       "name": "float-contact",

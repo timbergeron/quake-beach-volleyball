@@ -120,10 +120,11 @@ void(entity player, vector contact) BV_Contact =
         player.bv_finish_started = time;
         if (bv_match && bv_touches == 2 && !after_block) player.bv_pass_lane = BV_LANE_BUMP;
     }
-    if (bv_shot_kind == BV_SET && (player.flags & FL_ONGROUND))
+    if (bv_shot_kind == BV_SET)
     {
         player.bv_finish_started = time;
-        if (vlen(player.bv_aim) > 0.5 && player.bv_aim * BV_Heading(player.v_angle_y) < -0.25)
+        if (!(player.flags & FL_ONGROUND)) player.bv_pass_lane = BV_LANE_JUMP;
+        else if (vlen(player.bv_aim) > 0.5 && player.bv_aim * BV_Heading(player.v_angle_y) < -0.25)
             player.bv_pass_lane = BV_LANE_BACK;
     }
     player.bv_timing = 0;

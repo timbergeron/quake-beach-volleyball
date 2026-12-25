@@ -70,6 +70,7 @@ const float BV_LANE_RIGHT = 2;
 const float BV_LANE_LOW = 3;
 const float BV_LANE_BUMP = 4;     // Forearm set: the platform carries on overhead.
 const float BV_LANE_BACK = 5;     // Hand set released behind the setter.
+const float BV_LANE_JUMP = 6;     // Set in the air, including its landing.
 float(entity player) BV_ReadPlatform =
 {
     local vector hand, relative, incoming, heading, left, arrival;

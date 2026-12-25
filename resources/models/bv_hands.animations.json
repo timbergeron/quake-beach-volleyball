@@ -165,7 +165,7 @@
       "seconds": 0.17,
       "loop": false,
       "contact": null,
-      "note": "Drive up from the sand under the ball as the wrists yield over a long split step."
+      "note": "Soften the elbows and cradle the ball above the brow through contact over a long split step."
     },
     {
       "name": "set",
@@ -201,7 +201,7 @@
       "seconds": 0.75,
       "loop": false,
       "contact": 0,
-      "note": ""
+      "note": "From the same dish, open the chest and push up behind the head."
     },
     {
       "name": "jump_set",
@@ -209,8 +209,8 @@
       "count": 12,
       "seconds": 0.46,
       "loop": false,
-      "contact": 0.2,
-      "note": ""
+      "contact": 0,
+      "note": "Extend from the dish in the air and soften the knees for landing."
     },
     {
       "name": "approach",

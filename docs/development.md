@@ -143,8 +143,8 @@ game sends poses at Quake's 0.1-second blending pace, selecting
 from the more densely sampled clips. Stride phase follows distance traveled.
 Contact physics and collision still determine when a shot happens.
 
-The library additionally includes back sets, jump sets, closed-knuckle
-pokeys, split steps, peeling into defense,
+The set previews cover front, split-step, back and jump sets in both views.
+The library additionally includes closed-knuckle pokeys, peeling into defense
 and pancakes. These variants can be reviewed; their separate gameplay actions
 are not implemented yet. The clips contain no entity translation:
 game physics supplies jump height and court movement.
@@ -157,8 +157,10 @@ with `pose_checks` and `transitions`. The athlete and hand exporters build
 model-specific tolerances. Export checks every selected movement frame on
 the decoded IQM. The rules cover elbow extension through wide passes, wrist
 and thumb separation, palm direction, finger spread, lateral presses, toss
-hand, elbow lead and wrist snap. Fourteen joins per model also check every
-joint for translation or rotation changes at shared poses.
+hand, elbow lead and wrist snap. For hand sets they check the drop from the
+open window to the deep dish, finger flexion and the direction and height of
+the held release. Twenty joins per model also check every joint for changes
+in translation or rotation at shared poses.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
 root with the package installed or the sibling checkout on `PYTHONPATH`.
@@ -171,7 +173,7 @@ done
 ```
 
 `test_motion_contract.py` checks the shipped models and verifies that a dropped
-guard and an open grip fail. The QC fixtures cover live timing and clip choice.
+guard, an open grip, a shallow dish and a forward push on a back set fail. The QC fixtures cover live timing and clip choice.
 
 ## Anatomical first-person hands
 

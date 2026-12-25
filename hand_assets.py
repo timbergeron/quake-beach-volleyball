@@ -17,6 +17,7 @@ from pathlib import Path
 from anatomy_mesh import refine_quads, triangulate
 from athlete_rig import about, align, axis_rotation, euler, tuck_thumb
 from player_assets import HERE, CLIPS, FPS, FRAME_COUNT, add, sub, mul, dot, cross, unit, mix, rotate, smooth, grip_angles
+from player_assets import SET_WINDOW_ANGLES, SET_DISH_ANGLES, SET_PUSH_ANGLES, SET_BACK_ANGLES
 from kit_texture import noise
 from surface_kit import Surface, corners, occlusion, surfels
 from iqmharness.format import Frame, Joint, Mesh, Model
@@ -87,13 +88,20 @@ def motion(clip, t, side):
         if keep_y:
             e = (e[0], parameters[5][1], e[2])
         return (w, *parameters[1:5], e)
-    # Setting hands form a true volleyball triangle window: palms cup inward
-    # toward the ball (+Y for right, -Y for left) and fingers angle up-and-in,
-    # continuing straight from wide elbows with ~19 deg smooth wrist extension.
+    # Lower the elbows with the wrists to receive the ball in a deep dish.
+    # Camera-space reach is compacted, but the palm turns match the body.
+    def setting(angles):
+        pitch, roll, yaw = angles
+        return pitch, side*roll, side*yaw
     gather = ((16.4, side*4.8, -6.4), (-56, -side*24, -side*14), (15, 22, 13), 1.2, 18, (12.4, side*10.4, -15.6))
-    window = ((16.8, side*4.5, 2.6), (-96, side*20, -side*15), (9, 14, 8), 3.4, 20, (17.2, side*10.6, -11.6))
-    dish = ((15.6, side*4.4, 1.0), (-108, side*24, -side*18), (17, 25, 14), 3.4, 26, (17.5, side*11.0, -12.2))
-    release = ((20.6, side*5.2, 6.4), (-78, side*14, -side*12), (2, 6, 3), 2.4, 14, (16.8, side*10.6, -10.8))
+    window = ((17.6, side*4.25, 4.4), setting(SET_WINDOW_ANGLES), (8, 12, 7), 4, 18, (17.6, side*10.6, -10.6))
+    dish = ((14.6, side*3.4, -.6), setting(SET_DISH_ANGLES), (21, 30, 17), 6, 26, (17.8, side*11.2, -14.2))
+    release = ((21.4, side*5.4, 7.4), setting(SET_PUSH_ANGLES), (2, 6, 3), 3, 14, (16.8, side*10.6, -10.8))
+    if clip == "back_set":
+        release = ((13.7, side*5.4, 6.5), setting(SET_BACK_ANGLES), (2, 6, 3), 3, 14, (17, side*10, -10))
+    elif clip in ("set_touch_split", "set_split"):
+        dish = (add(dish[0], (1.8, 0, -.8)), *dish[1:])
+        release = (add(release[0], (2, 0, -1)), *release[1:])
     fold = ((16.8, side*6.4, -2.4), (-62, -side*18, -side*10), (10, 15, 9), .6, 15, (13.4, side*11.0, -13.8))
     # Attack: both arms swing up together, the left hand then tracks the ball while
     # the right draws back past the ear, whips over and crosses to the left hip.
@@ -129,10 +137,10 @@ def motion(clip, t, side):
     elif clip.startswith("set_touch"):
         keys = [(0, window), (1, dish)]
     elif clip == "jump_set":
-        keys = [(0, dish), (.33, release), (.62, release), (1, neutral)]
+        keys = [(0, dish), (.24, release), (.55, release), (1, neutral)]
     elif clip in ("set", "set_split", "back_set"):
         # Extend through the ball, hold the reach, then fold past the face.
-        keys = [(0, dish), (.15, release), (.5, release), (.76, fold), (1, neutral)]
+        keys = [(0, dish), (.15, release), (.5, release), (.74, fold), (1, neutral)]
     elif clip in ("float_load", "float_serve"):
         toss_lift = ((21, 3.2, 4.8), (28, -158, -6), (4, 8, 4), 1, 12, (12.2, 10, -11.5))
         toss_drop = ((17.2, 7, -6.5), (-24, -56, -12), (10, 15, 8), -1.8, 12, (8.2, 11.8, -15))
