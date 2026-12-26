@@ -3,11 +3,13 @@
 # Copyright (C) 2026 timbergeron
 """Check the exported ball bytes, winding, lighting normals, and texture wrap."""
 import math
+from pathlib import Path
 import unittest
 
-from ball_assets import RADIUS, SHADER, ball_model, ball_skin
+from ball_assets import RADIUS, SHADER, TEXTURE_SIZE, ball_model, ball_skin
 from player_assets import cross, dot, sub
 from iqmharness.format import encode, loads
+from iqmharness.materials import read_rgba
 
 
 class VolleyballAssetTests(unittest.TestCase):
@@ -37,6 +39,30 @@ class VolleyballAssetTests(unittest.TestCase):
         for face in self.mesh.triangles:
             us = [self.mesh.uv[i][0] for i in face]
             self.assertLessEqual(max(us)-min(us), .5)
+
+    def test_shipped_panel_layout_and_print(self):
+        width, height, rgba = read_rgba(Path(__file__).parent/"resources/models/bv_ball.tga")
+        self.assertEqual((width, height), (TEXTURE_SIZE, TEXTURE_SIZE//2))
+
+        def sample(y, z, reverse=False):
+            x = math.sqrt(1-y*y-z*z) * (1 if reverse else -1)
+            u = int((math.atan2(y, x) % math.tau)*width/math.tau)
+            v = int(math.acos(z)*height/math.pi)
+            offset = 4*(u+v*width)
+            return tuple(rgba[offset:offset+3])
+
+        # The yellow stripe tapers into the blue side panels.
+        for sign in (-1, 1):
+            self.assertLess(sample(0, sign*.22)[2], 30)
+            self.assertGreater(min(sample(.78, sign*.22)), 210)
+            self.assertGreater(sample(sign*.95, .2)[2], 140)
+        # The star sits over the I on the viewer's left. A mirrored or
+        # upside-down print would still pass colour and seam checks.
+        self.assertGreater(sample(.32, .21)[2], 90)
+        self.assertLess(sample(-.32, .21)[2], 30)
+        self.assertLess(max(sample(0, .64)), 55)   # BEACH PRO
+        self.assertLess(max(sample(0, -.52)), 55)  # FIVB
+        self.assertLess(max(sample(.19, -.27, reverse=True)), 55)  # valve
 
     def test_skin_colours_poles_and_meridian(self):
         width, height = 128, 64

@@ -61,11 +61,13 @@ looping sea. No recordings are used.
 
 ### Ball
 
-`ball_assets.py` generates `bv_ball.iqm`, with 10,381 vertices and 20,544
-triangles, and a 1024×512 skin: ten curved white, yellow and blue panels, seams,
-surface grain, a valve and a BEACH mark. Its centred 3.4-unit radius matches the
-physics; gameplay applies the spin. `python3 ball_assets.py` generates only the
-ball.
+`ball_assets.py` generates `bv_ball.iqm` with 10,381 vertices, 20,544 triangles
+and a 2048×1024 skin. The gold band narrows toward the blue side panels.
+Rows of coral dots fade away from the seam. `ball_print.py` draws the Mikasa,
+FIVB and Volleyball World markings. The ball keeps its 3.4-unit radius and
+gameplay controls its spin. Run `python3 ball_assets.py` to regenerate the ball
+and `python3 -m unittest test_ball_assets` to check geometry, texture joins and
+print orientation on the bundled skin.
 
 ![The volleyball on court in QSS-M](ball.png)
 
@@ -121,7 +123,7 @@ sponsor logos. One 64-joint IQM serves all four players through `self.skin`.
 
 ![The home-kit athlete on court in QSS-M](player.png)
 
-`player_assets.py` authors 44 clips and 566 poses at 24 samples per second. The
+`player_assets.py` authors 56 clips and 685 poses at 24 samples per second. The
 first-person hands share those frame ranges and add 13 wrist-away poses.
 
 ```sh
@@ -141,7 +143,17 @@ standing float and jump topspin serving, short angled cut shots, block preparati
 and center and lateral presses, diving, getting up and landing. The
 game sends poses at Quake's 0.1-second blending pace, selecting
 from the more densely sampled clips. Stride phase follows distance traveled.
-Contact physics and collision still determine when a shot happens.
+The generated stride distances are 60 units per run cycle and 48 for a shuffle
+or backpedal. Contact physics and collision still determine when a shot happens.
+
+In doubles, both receivers start deep and split near the serve apex. The
+free player moves toward the setting lane. A bot that can reach a high,
+tight pass shows the same two-hand preparation for a jump set and a hit on
+two. An open lane favors the hit. The defense reads takeoff from the court.
+A reachable team deflection can send a bot beyond the sideline, with a
+28-unit minimum target depth to leave room for the post. On the whistle,
+bots finish landing before they turn toward a teammate. Nearby winning bots
+can meet for a low hand slap. The human retains camera and movement control.
 
 The set previews cover front, split-step, back and jump sets in both views.
 The library additionally includes closed-knuckle pokeys, peeling into defense
@@ -159,7 +171,7 @@ the decoded IQM. The rules cover elbow extension through wide passes, wrist
 and thumb separation, palm direction, finger spread, lateral presses, toss
 hand, elbow lead and wrist snap. For hand sets they check the drop from the
 open window to the deep dish, finger flexion and the direction and height of
-the held release. Twenty joins per model also check every joint for changes
+the held release. Twenty-two joins per model also check every joint for changes
 in translation or rotation at shared poses.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
@@ -173,15 +185,29 @@ done
 ```
 
 `test_motion_contract.py` checks the shipped models and verifies that a dropped
-guard, an open grip, a shallow dish and a forward push on a back set fail. The QC fixtures cover live timing and clip choice.
+guard, an open grip, a shallow dish and a forward push on a back set fail.
+It also fits a stationary sphere with the game ball’s radius between the
+hands at contact, measuring clearance at the thumb, index and middle fingers
+on each side. For blocks, the contracts check the vertical lift, forward
+press, thumb opening and finger spread in both views. The body checks also
+measure elbow, hip and knee angles. A mesh test places all three blocks at
+the closest player position, facing the net, and checks body and kit clearance
+at each frame of the default jump. The tests also check world-space foot
+planting and 100 ms blends, palm clearance through release, both hands at a
+block rebound and withdrawal above the tape. `src/paritytest.qc` exercises
+the seven movement and doubles behaviors in the gameplay fixture. For native
+first-person captures, select `carry`, `receive-read`, `split-step`, `fold-left`
+or `fold-right` with `hand_view.py --case` and the engine paths below.
 
 ## Anatomical first-person hands
 
-The hand model has 28,601 triangles and 579 poses across 45 clips, with opposed
+The hand model has 28,601 triangles and 698 poses across 57 clips, with opposed
 thumbs, individual finger joints and a separate 512×2048 skin atlas. Stroke
-extensions retract 26% toward the relaxed wrists for a more compact view.
+extensions retract 26% toward the low resting wrists. The harness checks
+fingertip clearance below the camera during footwork and early preparation.
+The hand tests also project the skinned mesh to check visible forearm length.
 
-![Deep-dish setting with flexed fingers and opposed thumbs in QSS-M](hands.png)
+![Deep-dish setting with spread fingers and low thumbs in QSS-M](hands.png)
 
 | Firm-palm float contact | Live float serve with contact feedback |
 | --- | --- |
@@ -191,11 +217,11 @@ extensions retract 26% toward the relaxed wrists for a more compact view.
 | --- | --- |
 | ![The inward cut follow-through in QSS-M](screenshots/cut-inward.png) | ![The wrist-away cut follow-through in QSS-M](screenshots/cut-away.png) |
 
-These are native QSS-M captures of the current source build. The doubles and
+These are native QSS-M captures of the stroke fixtures. The doubles and
 serve feedback images come from live gameplay fixtures; setting, float
 pose and cut images use fixed poses to show the anatomy clearly.
 [Capture metadata](screenshots/review.json) records image, model, skin and
-engine hashes. The first 566 hand frames retain the body ranges; 13 appended
+engine hashes. The first 685 hand frames retain the body ranges; 13 appended
 frames provide the wrist-away cut.
 
 [The hand notes](hands.md) cover rebuilding, review, motion details, source
@@ -317,7 +343,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 346 assertions inside the actual QC VM, captures the court and compact
+It runs 402 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing

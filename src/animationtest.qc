@@ -33,15 +33,15 @@ void(entity player) BV_RunPassAnimationTests =
     local float radius, contact;
     BV_PassTestBall(player, '300 0 60', '-300 0 0');
     BV_Animate(player);
-    BV_Assert("pass-waits-with-low-joined-arms", player.bv_anim_clip == BV_ANIM_PASS_LOAD &&
-        player.frame == BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT - 1);
+    BV_Assert("pass-waits-below-view", player.bv_anim_clip == BV_ANIM_PASS_LOAD &&
+        player.weaponframe == BV_ANIM_PASS_LOAD + 3 && player.weaponframe == player.frame);
     player.velocity = '120 0 0';
     player.bv_anim_next = 0;
     BV_PassTestBall(player, '400 0 200', '-200 0 200');
     player.velocity = '120 0 0';
     BV_Animate(player);
     BV_Assert("pass-runs-with-free-arms-until-arrival", player.bv_anim_clip == BV_ANIM_RUN &&
-        player.weaponframe >= BV_ANIM_PASS_LOAD && player.weaponframe < BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT);
+        player.weaponframe == player.frame);
 
     BV_PassTestBall(player, '30 0 4', '-300 0 -40');
     BV_Animate(player);
@@ -102,13 +102,19 @@ void(entity player) BV_RunSetAnimationTests =
     player.bv_anim_next = 0;
     BV_Animate(player);
     BV_Assert("set-runs-with-free-arms-until-arrival", player.bv_anim_clip == BV_ANIM_RUN &&
-        player.weaponframe >= BV_ANIM_SET_LOAD && player.weaponframe < BV_ANIM_SET_LOAD + BV_ANIM_SET_LOAD_COUNT);
+        player.weaponframe == player.frame);
 
     BV_PassTestBall(player, '0 0 40', '0 0 -200');
     BV_BeginPreparation(player, 2);
     BV_ContactZone(player, player.origin);
     setorigin(bv_ball, bv_hand_position + '0 0 40');
+    bv_ball.velocity = '0 0 0';
     time = time + 0.4;
+    BV_Animate(player);
+    BV_Assert("set-lifts-on-last-step", player.weaponframe >= BV_ANIM_SET_LOAD + 6 &&
+        player.weaponframe < BV_ANIM_SET_TOUCH && player.weaponframe == player.frame);
+    time = time + 0.12;
+    bv_ball.velocity = '0 0 -200';
     BV_Animate(player);
     BV_Assert("set-legs-drive-up-to-ball", player.bv_anim_clip == BV_ANIM_SET_TOUCH);
     player.velocity = '120 0 0';
@@ -323,11 +329,19 @@ void(entity player) BV_RunAnimationTests =
     phase = player.bv_anim_phase;
     BV_Animate(player);
     BV_Assert("animation-stopping-preserves-stride-phase", player.bv_anim_phase == phase);
+    player.flags = player.flags - (player.flags & FL_ONGROUND);
+    BV_Animate(player);
+    time = time + 0.14;
+    BV_Animate(player);
+    BV_Assert("animation-free-jump-keeps-hands-down", player.weaponframe == BV_ANIM_READY);
+    player.flags = player.flags | FL_ONGROUND;
+    BV_Animate(player);
 
     BV_BeginPreparation(player, 2);
     time = time + 0.4;
     BV_Animate(player);
-    BV_Assert("animation-deep-set-holds-loaded-pose", player.frame == BV_ANIM_SET_LOAD + BV_ANIM_SET_LOAD_COUNT - 1);
+    BV_Assert("animation-no-ball-keeps-hands-down", player.frame == BV_ANIM_SET_LOAD + 4 &&
+        player.weaponframe == player.frame);
     player.bv_preparing = 0;
     player.bv_kind = BV_SET;
     player.bv_last_contact = time;

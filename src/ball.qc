@@ -39,6 +39,7 @@
 // How the ball is met, and when the pass or set being finished was struck.
 .float bv_pass_lane, bv_finish_started;
 .vector bv_swing_aim;
+.float bv_fold_clip, bv_split_until, bv_on_two;
 .float bv_blocking, bv_block_started, bv_block_contacted, bv_takeoff_at;
 .vector bv_block_normal;
 .float bv_block_lane, bv_defense_role;
@@ -80,6 +81,13 @@ vector bv_ball_spin;
 float bv_ball_state, bv_accumulator, bv_next_feed, bv_net_touched, bv_under_net;
 float bv_antenna_touched;
 float bv_live_time;
+vector bv_toss_lift;
+entity bv_toss_actor;
+float(float value) BV_Smooth;
+vector(entity player) BV_CarryPoint =
+{
+    return player.origin + BV_Heading(player.v_angle_y) * BV_CARRY_FORWARD + '0 0 1' * BV_CARRY_HEIGHT;
+};
 float bv_ball_float, bv_ball_phase;
 vector bv_ball_position;
 
@@ -313,6 +321,18 @@ float(vector start, vector finish) BV_TryContacts =
     return FALSE;
 };
 
+// The palm carries the ball through the first 100 ms client blend.
+// Finish the lift before the apex, even under higher practice gravity.
+float(float age) BV_TossLiftFraction =
+{
+    local float end, t;
+    end = BV_Clamp(130 / BV_Clamp(autocvar_bv_gravity, 100, 800), 0.16, 0.26);
+    if (age <= 0.1) return 1.7 * age;
+    t = BV_Clamp((age - 0.1) / (end - 0.1), 0, 1);
+    // Hermite interpolation matches lift velocity at release and ends at zero.
+    return 0.17 + 0.83 * BV_Smooth(t) + 1.7 * (end - 0.1) * t * (1 - t) * (1 - t);
+};
+
 void(float dt) BV_BallStep =
 {
     local vector old, position, launch_velocity, spin, impact, normal;
@@ -329,6 +349,15 @@ void(float dt) BV_BallStep =
     BV_IntegrateFlight(old, bv_ball.velocity, bv_ball_spin, dt, bv_ball_float, bv_ball_phase);
     bv_ball_phase = bv_step_phase;
     position = bv_step_position;
+    // Blend the hand lift into the opening flight. After release the old
+    // launch arc (including wind, drag and apex timing) is unchanged.
+    if (bv_toss_actor != world && !bv_toss_actor.bv_serve_contact) bv_toss_actor = world;
+    if (bv_toss_actor != world)
+    {
+        position = position + bv_toss_lift * (BV_TossLiftFraction(bv_live_time) -
+            BV_TossLiftFraction(bv_live_time - dt));
+        if (bv_live_time >= 0.26) bv_toss_actor = world;
+    }
     launch_velocity = bv_step_velocity;
     spin = bv_step_spin;
     impact = position;
@@ -425,12 +454,8 @@ void(float dt) BV_BallStep =
 
 void() BV_UpdateBall =
 {
-    local vector heading;
     if (bv_ball_state == BV_HELD && bv_holder != world)
-    {
-        heading = BV_Heading(bv_holder.v_angle_y);
-        setorigin(bv_ball, bv_holder.origin + heading * 30 + '0 0 18');
-    }
+        setorigin(bv_ball, BV_CarryPoint(bv_holder));
     /* Retain fractional time, so changing rendering/server frame rates does
      * not change the ball flight. Cap backlog after a pause.
      */

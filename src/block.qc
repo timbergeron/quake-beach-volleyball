@@ -8,6 +8,7 @@ void(entity player) BV_ResetBlock =
 {
     player.bv_blocking = FALSE;
     player.bv_block_started = 0;
+    player.bv_fold_clip = 0;
     player.bv_block_contacted = FALSE;
     player.bv_takeoff_at = 0;
     player.bv_defense_role = 0;
@@ -44,6 +45,7 @@ void(entity player) BV_BeginBlock =
     player.bv_receive_committed = FALSE;
     if (!(player.flags & FL_ONGROUND) && !player.bv_block_started)
     {
+        player.bv_fold_clip = 0;
         player.bv_block_started = player.bv_takeoff_at;
         // Late input cannot restart a jump's contact window.
         if (!player.bv_block_started) player.bv_block_started = time - 0.5;
@@ -160,6 +162,7 @@ void(vector incoming) BV_BlockContact =
 {
     local entity player;
     local vector outgoing;
+    local float lateral;
     player = bv_block_actor;
     if (!BV_MatchContact(player)) return;
     bv_touch_was_block = TRUE;
@@ -172,6 +175,20 @@ void(vector incoming) BV_BlockContact =
     bv_net_touched = bv_under_net = bv_antenna_touched = FALSE;
     bv_last_player = player;
     player.bv_block_contacted = TRUE;
+    // Measure across the committed pair of hands, in the blocker's frame.
+    lateral = (player.origin_y - bv_block_point_y) * BV_Team(player);
+    player.bv_fold_clip = BV_ANIM_FOLD_C_L;
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_L)
+    {
+        player.bv_fold_clip = BV_ANIM_FOLD_L_L;
+        lateral = lateral - 5.5;
+    }
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_R)
+    {
+        player.bv_fold_clip = BV_ANIM_FOLD_R_L;
+        lateral = lateral + 5.5;
+    }
+    if (lateral < 0) player.bv_fold_clip = player.bv_fold_clip + BV_ANIM_FOLD_C_L_COUNT;
     player.bv_contact_latched = TRUE;
     player.bv_latch_offset = bv_block_point - player.origin;
     player.bv_latch_radius = 20;

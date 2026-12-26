@@ -11,20 +11,27 @@ MakeHuman assets. The rig source records their pinned revision and hashes in
 All skinning, camera framing and volleyball animations are authored here.
 Helper joints in the knuckles and wrists keep their volume as they bend, and the
 forearm swings from the wrist without wringing it.
-Stroke extensions retract 26% toward the relaxed wrists to keep the visible
-arms compact. The relaxed pose and hand anatomy keep their original size;
-the hidden forearm continuation is 26 units long so its cut stays offscreen.
+The wrists rest low beside the body, outside the camera even at the widest
+menu field of view. During a stroke, each wrist travels 74% of the authored
+reach from that resting position. The hands retain their size. A 26-unit
+forearm continuation keeps the mesh edges outside the picture.
 Soft contact shading between the fingers is baked into vertex colours.
 
 ![Deep-dish setting cradle in QSS-M](hands.png)
 
 ## Motion
 
+- Footwork. Running, shuffling and jumping without a stroke leave the court
+  clear. Holding a pass or set keeps the hands low while the ball is distant.
+  The predicted arrival triggers the lift on the last step.
 - Deep dish. Both hands open high, sink together and turn up and inward.
-  The thumbs stay apart under the ball as the fingers cup its sides, then
-  straighten through release. A split step reaches farther forward. A back
+  The thumbs open sideways under the ball. The index fingers frame the
+  sides while the other fingers bend at the knuckles. Both hands extend
+  through release. A split step reaches farther forward. A back
   set takes the hands above the eyes. The ball stays free throughout.
-- Float serve: the guide hand opens beneath the toss; the hitting elbow draws
+- Carry. Both palms support the ball before the toss. The release blends from
+  this same pose into the left hand for a float or the right for topspin.
+- On a float serve the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
 - Forearm pass: the wrists join low, then the locked platform swings up to the
@@ -33,9 +40,11 @@ Soft contact shading between the fingers is baked into vertex colours.
 - Spike and jump serve. The hitting hand opens as the elbow leads, then
   the wrist folds while the arm is still high. The jump serve starts with
   the hitting hand tossing the ball ahead of the backswing.
-- Block. The palms rise from a bent-elbow guard, fingers fan open and both
-  hands press forward. A lateral press shifts both hands and turns the
-  outside palm inward. The hands retract before landing.
+- Block. The hands rise vertically from a bent-elbow guard, then drive
+  forward as the palms tilt down. The thumbs open away from the index
+  fingers while the other fingers stay long and spread. A lateral press
+  shifts both hands and turns the outside palm inward. On a touch, the nearer
+  wrist folds over the ball first. Both arms retract before landing.
 - Cut shots: the forearm and wrist turn across the ball, with separate inward
   and wrist-away follow-throughs. A short spike (`F`, depth below −0.2) whose
   stored heading turns more than about 20° during preparation (`Shift` + mouse)
@@ -44,8 +53,8 @@ Soft contact shading between the fingers is baked into vertex colours.
 
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
-contacts and placement. The model contains 579 poses sampled at 24 Hz: the
-first 566 retain the body frame ranges; 13 additional poses supply wrist-away.
+contacts and placement. The model contains 698 poses sampled at 24 Hz: the
+first 685 retain the body frame ranges; 13 additional poses supply wrist-away.
 Live play sends frames at Quake's 0.1-second blending pace.
 
 ## Build and review
@@ -57,10 +66,10 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first fourteen choices show entire movements, followed by single clips. Drag
+The first 21 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
-579 poses before it replaces an existing file.
+698 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 
@@ -68,7 +77,8 @@ Actual first-person QSS-M captures:
 python3 hand_view.py --bin /path/to/quakespasm --basedir /path/to/quake
 ```
 
-This captures ready, the setting window, dish and four releases, float preparation/contact,
+This captures carry, the receive read, split step, both wrist folds, ready, running, the low pass and set gathers, the lift, setting
+window, dish, four releases, recovery, float preparation and contact,
 both cuts, the passing platforms, attack phases, jump toss, block guard and
 three presses in `artifacts/hands-qssm`. Capture metadata records exact frames
 and engine/model/skin hashes. The optional `bv_handview` fixture is disabled

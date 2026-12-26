@@ -1,12 +1,12 @@
 {
   "schema": "iqmharness.report.v1",
   "passed": true,
-  "bytes": 2259444,
+  "bytes": 2330512,
   "vertices": 30286,
   "triangles": 48235,
-  "frames": 566,
+  "frames": 685,
   "joints": 64,
-  "poses_checked": 566,
+  "poses_checked": 685,
   "dimensions": [
     17.7517,
     43.0278,
@@ -65,10 +65,10 @@
   },
   "issues": [],
   "motion_checks": {
-    "rules": 133,
-    "measurements": 619,
-    "transitions": 20
+    "rules": 214,
+    "measurements": 924,
+    "transitions": 22
   },
   "model": "bv_athlete.iqm",
-  "sha256": "99f34a04825074245a1e5fd448e9d52be763d65d1d5dd2b49b6cc9bb5fb45789"
+  "sha256": "7d2824ec1c42befe546b37755e72067163eb7dc0604a45188d2185f3c62d1c15"
 }

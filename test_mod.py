@@ -221,8 +221,14 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                     shutil.copyfile(images[0], artifacts / "compact-help.tga")
     else:
         completed = re.search(r"BEACH DONE pass=(\d+) fail=(\d+)", result.stdout)
-        if not completed or int(completed[2]) or int(completed[1]) < 346:
+        if not completed or int(completed[2]) or int(completed[1]) < 402:
             errors.append("missing or failed gameplay completion marker")
+        for marker in ("shuffle-uses-exported-stride", "toss-smooth-through-release-preserves-apex",
+                       "shifted-pair-folds-nearest-wrist", "both-receivers-split-before-contact",
+                       "open-lane-attacks-on-two", "covered-lane-jump-sets-to-partner",
+                       "emergency-dive-can-save-own-shank-outside-line", "winners-turn-and-meet-palms"):
+            if f"BEACH PASS {marker}" not in result.stdout:
+                errors.append(f"missing gameplay regression {marker}")
     if errors:
         raise RuntimeError(f"{name}: {', '.join(errors)}\n{result.stdout[-6000:]}")
     return {"name": name, "passes": re.findall(r"BEACH (?:(?:PLAY|MATCH|BOT|BLOCK|RECEIVE|NET) )?PASS (.+)", result.stdout),

@@ -121,7 +121,7 @@ def ready(**changes):
         left=(9.5, 8.8, 6.2), right=(9.5, -8.8, 6.2), lp=(1, 1, -1), rp=(1, -1, -1),
         lf=(2.5, 6.0, -22.5), rf=(-2.5, -6.0, -22.5), feet=(0, 0), foot_yaw=(12, -12),
         lknee=(1, .28, 0), rknee=(1, -.28, 0),
-        elbows=0, spread=0, dish=0, joined=0, platform_arc=(0, 0, 0), hands=(22, -30, -8), lh=(22, -30, -8), rh=(22, 30, 8),
+        elbows=0, spread=0, dish=0, thumb_fan=0, joined=0, platform_arc=(0, 0, 0), hands=(22, -30, -8), lh=(22, -30, -8), rh=(22, 30, 8),
         fingers=.34, lfingers=.34, rfingers=.34)
     state.update(changes)
     return _sync_hands(state, changes)
@@ -229,16 +229,16 @@ SET_GATHER = ready(hip=(0, 0, -3.0), torso=(5, 0, 0), chest=(2, 0, 0), head=(-14
 # Both rigs use the same palm turns. Meet the ball high, then let the
 # wrists come down and back even as the hips start to rise. The thumb
 # pads stay under the ball while the outer fingers wrap around its sides.
-SET_WINDOW_ANGLES = (-99, 20, -17)
-SET_DISH_ANGLES = (-122, 22, -20)
+SET_WINDOW_ANGLES = (-103, 18, -19)
+SET_DISH_ANGLES = (-121, 25, -13)
 SET_PUSH_ANGLES = (-83, 14, -12)
 SET_BACK_ANGLES = (-112, 14, -12)
 SET_WAIT = pose(SET_GATHER, hip=(-1.6, 0, -7.6), torso=(-1, 0, 0), chest=(-4, 0, 0), head=(-24, 0, 0),
-                left=(8.8, 4.9, 31.5), right=(8.8, -4.9, 31.5),
+                left=(8.8, 5.6, 31.5), right=(8.8, -5.6, 31.5),
                 lp=(.8, .42, -.6), rp=(.8, -.42, -.6),
                 lf=(-5.4, 5.6, -21.8), feet=(8, 0), hands=SET_WINDOW_ANGLES, fingers=.18, spread=4, dish=1)
 SET = pose(SET_WAIT, hip=(-.6, 0, -4.4), torso=(1, 0, 0), chest=(-5, 0, 0), head=(-23, 0, 0),
-           left=(8.4, 4.8, 29.3), right=(8.4, -4.8, 29.3), hands=SET_DISH_ANGLES, fingers=.42, spread=6)
+           left=(8.4, 5.5, 29.3), right=(8.4, -5.5, 29.3), hands=SET_DISH_ANGLES, fingers=.37, spread=6)
 SET_RELEASE = pose(SET, hip=(1.0, 0, 5.2), torso=(3, 0, 0), chest=(-5, 0, 0), head=(-16, 0, 0),
                    left=(11.6, 5.2, 50.2), right=(11.6, -5.2, 50.2),
                    lf=(-4.0, 5.4, -19.8), rf=(4.0, -5.2, -20.2), feet=(32, 26),
@@ -249,7 +249,7 @@ SET_FOLD = pose(SET_RELEASE, hip=(.4, 0, -.8), torso=(5, 0, 0), chest=(0, 0, 0),
 SET_TUCK = pose(READY, left=(10.0, 7.4, 13.5), right=(10.0, -7.4, 13.5), lp=(-.2, .3, -1), rp=(-.2, -.3, -1), elbows=1,
                 hands=(-12, -34, -10))
 # Arriving late: the lead knee loads over a long trailing leg.
-SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(-3, 0, 0), left=(10.0, 4.8, 26.2), right=(10.0, -4.8, 26.2),
+SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(-3, 0, 0), left=(10.0, 5.5, 26.2), right=(10.0, -5.5, 26.2),
                  lf=(-20.5, 5.8, -19.2), rf=(8.6, -5.4, -22.5), feet=(32, 0), rknee=(1, -.35, 0))
 SET_SPLIT_RELEASE = pose(SET_RELEASE, hip=(2.0, 0, -1.4), torso=(9, 0, 0), left=(14.4, 5.2, 43.6), right=(14.4, -5.2, 43.6),
                          lf=(-17.5, 5.8, -18.2), rf=(8.0, -5.4, -22.5), feet=(44, 0))
@@ -337,11 +337,14 @@ BLOCK_GUARD = pose(BLOCK_SIT, hip=(-1, 0, -6), torso=(11, 0, 0), head=(-21, 0, 0
                    elbows=.8, hands=(-83, 6, -6), fingers=.12, spread=4)
 BLOCK = pose(BLOCK_GUARD, hip=(0, 0, 3), torso=(2, 0, 0), chest=(2, 0, 0), head=(-13, 0, 0),
              left=(9, 7, 50), right=(9, -7, 50), elbows=0,
-             lp=(1, 1, 0), rp=(1, -1, 0), hands=(-84, 3, -4), fingers=.02, spread=7,
-             lf=(2, 4.8, -20), rf=(2, -4.8, -20), feet=(30, 30))
-PIKE = pose(BLOCK, hip=(-1.4, 0, 2.5), torso=(11, 0, 0), chest=(7, 0, 0), head=(-16, 0, 0),
-            left=(16, 6.3, 48), right=(16, -6.3, 48), hands=(-66, 4, -9), spread=8,
-            lf=(13, 4.8, -16), rf=(13, -4.8, -16), feet=(32, 32))
+             lp=(1, 1, 0), rp=(1, -1, 0), hands=(-84, 3, -4), fingers=.02, spread=10, thumb_fan=12,
+             lf=(2, 4.8, -21.6), rf=(2, -4.8, -21.6), feet=(30, 30))
+# Hinge at the hips, keeping the shoulders and toes ahead of the pelvis.
+# The wrists clear the tape from the usual 22-unit blocking position.
+PIKE = pose(BLOCK, hip=(2.4, 0, 4.9), torso=(23, 0, 0), chest=(5, 0, 0), head=(-36, 0, 0),
+            left=(25, 6.3, 46.8), right=(25, -6.3, 46.8), hands=(-52, 4, -8),
+            fingers=.05, spread=13, thumb_fan=18,
+            lf=(12.2, 4.6, -19), rf=(10.8, -4.6, -19.8), feet=(20, 23))
 BLOCK_RETRACT = pose(BLOCK, hip=(0, 0, 1), left=(8, 8, 40), right=(8, -8, 40),
                      hands=(-83, 3, -6), fingers=.12, spread=4)
 
@@ -350,10 +353,10 @@ def block_press(lane):
     # Seal with the outside hand turned back in toward the court.
     if not lane:
         return PIKE
-    return pose(PIKE, torso=(11, -lane*5, 0), chest=(7, -lane*6, 0),
-                head=(-16, lane*8, lane*6),
-                left=(16, 6.3+lane*5.5, 48), right=(16, -6.3+lane*5.5, 48),
-                lh=(-66, 3-lane*6, -12-lane*9), rh=(-66, -3-lane*6, 12-lane*9))
+    return pose(PIKE, torso=(23, -lane*4, 0), chest=(5, -lane*5, 0),
+                head=(-36, lane*8, lane*6),
+                left=(25, 6.3+lane*5.5, 46.8), right=(25, -6.3+lane*5.5, 46.8),
+                lh=(-52, 3-lane*6, -12-lane*9), rh=(-52, -3-lane*6, 12-lane*9))
 
 
 PRONE = ready(hip=(-1, 0, -12), torso=(76, 0, 0), chest=(-16, 0, 0), head=(-32, 0, 0),
@@ -380,10 +383,10 @@ FLOAT_STOP = pose(FLOAT_CONTACT, hip=(1.6, 0, .2), torso=(6, -3, 6), chest=(6, -
                   rf=(-3.5, -5.2, -20), feet=(0, 24))
 # Topspin: the hitting hand sends the ball ahead before both arms sweep back.
 JUMP_TOSS = ready(hip=(1, 0, -3), torso=(13, 0, 6), chest=(4, 0, 8), head=(-32, 0, -11),
-                  left=(5, 10, 11), right=(21, -3, 26), rh=(12, 166, 6), rfingers=.16,
+                  left=(5, 10, 11), right=(14.5, -3, 23.5), rh=(12, 166, 6), rfingers=.16,
                   lf=(6, 5, -22.5), rf=(-6, -5, -21), feet=(0, 18))
 JUMP_RELEASE = pose(JUMP_TOSS, torso=(5, 0, 4), head=(-33, 0, -11), left=(-7, 11, 8),
-                    right=(18, -3, 38), rh=(40, 155, 4), rfingers=.04, spread=3)
+                    right=(15, -3, 30.6), rh=(40, 155, 4), rfingers=.04, spread=3)
 
 
 # Clip suffix, contact pose, finish pose and a note for each place a ball arrives.
@@ -439,49 +442,78 @@ class Clip:
         return self.keys[-1][1]
 
 
+# Travel per complete stride. The stance foot cancels entity translation
+# for the first third of its cycle. The other foot swings through.
+STRIDE = {"run": 60, "backpedal": 48, "shuffle_l": 48, "shuffle_r": 48}
+
+
+def foot_cycle(t, stride):
+    t %= 1
+    half = stride/6
+    if t <= 1/3:
+        return half - t*stride, 0
+    swing = (t-1/3)*1.5
+    return half*(2*smooth(swing)-1), math.sin(math.pi*swing)**2
+
+
+def gait(name, t):
+    lateral = {"shuffle_l": 1, "shuffle_r": -1}.get(name, 0)
+    direction = -1 if name == "backpedal" else 1
+    a, up = foot_cycle(t, STRIDE[name])
+    b, down = foot_cycle(t+.5, STRIDE[name])
+    if lateral:
+        return ready(hip=(0, 0, -4+.8*(up+down)), torso=(16, -lateral*4, 0),
+                     head=(-18, lateral*4, 0),
+                     lf=(1, 11+lateral*a, -22.5+4*up), rf=(-1, -11+lateral*b, -22.5+4*down),
+                     left=(11, 10, 9+down), right=(11, -10, 9+up))
+    swing = direction*(a-b)*.5
+    lean = 14 if direction > 0 else 5
+    return ready(hip=(0, 0, -2.3+1.2*(up+down)), torso=(lean, 0, swing*.5),
+                 chest=(6, 0, -1.6*swing), head=(-lean-4, 0, 1.1*swing),
+                 lf=(direction*a, 5.4, -22.5+6*up), rf=(direction*b, -5.4, -22.5+6*down),
+                 feet=(18*up, 18*down), left=(5-swing, 8.6, 12+max(0, -swing)*.45),
+                 right=(5+swing, -8.6, 12+max(0, swing)*.45), fingers=.42)
+
+
+# Ball centre relative to the server, in model space.
+CARRY_CENTER = (17, 0, 20)
+CARRY = ready(torso=(4, 0, 0), chest=(0, 0, 0), head=(-4, 0, 0),
+              left=(13, 3.6, 16.5), right=(13, -3.6, 16.5),
+              hands=(0, -144, -16), fingers=.24, spread=3)
+READ = ready(hip=(-3, 0, -6), torso=(29, 0, 0), chest=(6, 0, 0), head=(-35, 0, 0),
+             lf=(0, 10, -22.5), rf=(0, -10, -22.5),
+             left=(10, 9, -1), right=(10, -9, -1), hands=(54, -23, -12), fingers=.23)
+OPEN = pose(READ, hip=(-2, 0, -4), torso=(18, 0, 0), head=(-25, 0, 0),
+            left=(10, 13, 6), right=(10, -13, 6), hands=(18, -52, -18))
+ACK = ready(torso=(3, 0, 0), chest=(0, 0, 0), head=(-4, 0, 0),
+            left=(3, 9, 6), right=(6, -8, 8))
+PUMP = pose(ACK, right=(11, -8, 22), rh=(-61, 44, 8), rfingers=.95,
+            chest=(6, 0, 13), head=(-6, 0, -16))
+
+
+def fold(lane, side):
+    # The contacted wrist rolls over first. Keep the other hand high.
+    press = block_press(lane)
+    changes = {}
+    for sign, wrist, hand in ((1, "left", "lh"), (-1, "right", "rh")):
+        hit = sign == side
+        changes[wrist] = (26, lane*5.5 + sign*(4.5 if hit else 6), 45 if hit else 47)
+        changes[hand] = (-8 if hit else -41, sign*4-lane*5, -sign*12-lane*6)
+    return pose(press, fingers=.12, spread=10, **changes)
+
+
 def clips():
     result = [Clip("ready", 1.2, [(0, READY),
                                  (.5, pose(READY, hip=(0, 0, -.7), chest=(3, 0, 0),
                                            left=(9.8, 8.9, 6.8), right=(9.8, -8.9, 6.8))),
                                  (1, READY)], True)]
-    for name, lateral, backward in (("run", 0, False), ("shuffle_l", 1, False),
-                                     ("shuffle_r", -1, False), ("backpedal", 0, True)):
-        keys = []
-        for i in range(5):
-            t = i/4
-            phase = t*math.tau
-            step = math.cos(phase)*(7.2 if not lateral else 6.2)
-            lift_l, lift_r = max(0, math.sin(phase))*4.6, max(0, -math.sin(phase))*4.6
-            x = -1 if backward else 1
-            # Natural hip-shoulder counter-rotation and bent-arm athletic pump.
-            twist = (-step*1.6 if not lateral else lateral*step*.5)
-            # Heel strike dorsiflexion vs toe-off plantarflexion.
-            pitch_l = -10*max(0, math.cos(phase)) + 24*max(0, -math.sin(phase)) if not lateral else 4
-            pitch_r = -10*max(0, -math.cos(phase)) + 24*max(0, math.sin(phase)) if not lateral else 4
-            if lateral:
-                arm_l = (9.5, 9.0+lateral*1.4, 7.6)
-                arm_r = (9.5, -9.0+lateral*1.4, 7.6)
-                torso_a = (15, -lateral*4, 0)
-                chest_a = (6, 0, twist)
-            else:
-                arm_l = (4.5-x*step*1.15, 8.6, 12.0+max(0, -x*step)*.45)
-                arm_r = (4.5+x*step*1.15, -8.6, 12.0+max(0, x*step)*.45)
-                torso_a = (14 if not backward else 4, 0, -twist*.35)
-                chest_a = (6 if not backward else 2, 0, twist)
-            state = ready(
-                hip=(0, 0, -1.8+abs(math.sin(phase))*1.0), torso=torso_a, chest=chest_a,
-                head=(-torso_a[0]-chest_a[0]+2, 0, -torso_a[2]-chest_a[2]),
-                lf=(x*step if not lateral else 0, 5.4+lateral*step, -22.5+lift_l),
-                rf=(-x*step if not lateral else 0, -5.4-lateral*step, -22.5+lift_r),
-                feet=(pitch_l, pitch_r),
-                foot_yaw=(12 if not lateral else 16, -12 if not lateral else -16),
-                left=arm_l, right=arm_r, fingers=.42)
-            keys.append((t, state))
-        result.append(Clip(name, .64, keys, True, note="In-place; pace follows horizontal travel."))
+    for name in STRIDE:
+        keys = [(i/15, gait(name, i/15)) for i in range(16)]
+        result.append(Clip(name, .64, keys, True, note="Pace follows distance travelled."))
     result += [
-        Clip("split_step", .36, [(0, READY),
-                                 (.4, pose(READY, hip=(0, 0, 1.2), lf=(0, 7.2, -20.5), rf=(0, -7.2, -20.5), feet=(18, 18))),
-                                 (.7, LAND), (1, READY)]),
+        Clip("split_step", .36, [(0, OPEN),
+                                 (.4, pose(READY, hip=(0, 0, 1.2), lf=(0, 10, -20), rf=(0, -10, -20), feet=(18, 18))),
+                                 (.7, READ), (1, OPEN)]),
         Clip("pass_load", .25, [(0, READY), (.52, PASS_GATHER), (1, PASS_LOW)],
              note="Sink into a wide stance; join the wrists low with long arms."),
         *(Clip("pass_swing"+name, .17, [(0, PASS_LOW), (1, contact)],
@@ -534,11 +566,11 @@ def clips():
                            (.35, pose(SERVE_HIT, right=(18.5, -2.0, 41.5), rfingers=.95)),
                            (1, READY)], contact=0,
              note="Closed knuckles for a beach pokey; no open-finger tip."),
-        Clip("float_load", .40, [(0, READY), (.3, FLOAT_TOSS), (.55, FLOAT), (.8, FLOAT_DRIVE), (1, FLOAT_CONTACT)],
+        Clip("float_load", .40, [(0, CARRY), (.3, FLOAT_TOSS), (.55, FLOAT), (.8, FLOAT_DRIVE), (1, FLOAT_CONTACT)],
              note="Left-hand toss, elbow leads up, firm right palm meets the ball."),
         Clip("float_serve", .45, [(0, FLOAT_CONTACT), (.23, FLOAT_STOP), (.46, FLOAT_STOP), (1, READY)], contact=0,
              note="Stop the palm behind the ball before lowering the arm."),
-        Clip("jump_serve", .75, [(0, JUMP_TOSS), (.12, JUMP_RELEASE), (.27, APPROACH_STEP), (.4, BACKSWING),
+        Clip("jump_serve", .75, [(0, CARRY), (.06, JUMP_TOSS), (.12, JUMP_RELEASE), (.27, APPROACH_STEP), (.4, BACKSWING),
                                  (.47, LOADED), (.6, TAKEOFF), (.8, BOW), (.92, WHIP), (1, STRIKE)], contact=1,
              note="Right-hand toss ahead of the step-close, two-arm lift and topspin swing."),
         Clip("block_load", .28, [(0, READY), (.45, BLOCK_SIT), (1, BLOCK_GUARD)]),
@@ -555,6 +587,18 @@ def clips():
                               (1, PRONE)], contact=.7),
         Clip("getup", .67, [(0, PRONE), (.32, pose(PRONE, torso=(46, 0, 0), chest=(-10, 0, 0), left=(12, 8, -15), right=(12, -8, -15))), (.68, LAND), (1, READY)]),
         Clip("land", .3, [(0, TAKEOFF), (.45, LAND), (1, READY)]),
+        Clip("carry", .1, [(0, CARRY), (1, CARRY)]),
+        Clip("receive_read", .55, [(0, READ), (.45, READ), (1, OPEN)]),
+        *(Clip("fold_"+lane_name+"_"+hand, .25,
+               [(0, block_press(lane)), (.32, fold(lane, side)), (.55, fold(lane, side)),
+                (.8, BLOCK), (1, BLOCK_RETRACT)])
+          for lane_name, lane in (("c", 0), ("l", 1), ("r", -1))
+          for hand, side in (("l", 1), ("r", -1))),
+        Clip("ack", .6, [(0, ACK), (.45, pose(ACK, head=(12, 0, 0))), (1, ACK)]),
+        Clip("pump", .65, [(0, ACK), (.32, PUMP), (.62, pose(PUMP, right=(7, -9, 12))), (1, ACK)]),
+        *(Clip("slap_"+label, .55, [(0, ACK), (.45, touch), (.58, touch), (1, ACK)])
+          for label, touch in (("up", pose(ACK, right=(16, -2, 10), rh=(0, 176, 20), rfingers=.08)),
+                               ("down", pose(ACK, left=(16, 2, 12), lh=(0, 0, -20), lfingers=.08)))),
     ]
     start = 0
     for clip in result:
@@ -577,7 +621,11 @@ def animation_manifest():
 
 def qc_constants():
     lines = ["// SPDX-License-Identifier: GPL-2.0-or-later", "// Generated by player_assets.py; do not hand-edit frame ranges.",
-             f"float BV_ANIM_FPS = {FPS};", f"float BV_ANIM_FRAMES = {FRAME_COUNT};"]
+             f"float BV_ANIM_FPS = {FPS};", f"float BV_ANIM_FRAMES = {FRAME_COUNT};",
+             f"const float BV_CARRY_FORWARD = {CARRY_CENTER[0]};",
+             f"const float BV_CARRY_HEIGHT = {CARRY_CENTER[2]};"]
+    for name, distance in STRIDE.items():
+        lines.append(f"const float BV_STRIDE_{name.upper()} = {distance};")
     for c in CLIPS:
         prefix = "BV_ANIM_"+c.name.upper()
         lines += [f"float {prefix} = {c.start};", f"float {prefix}_COUNT = {c.count};"]

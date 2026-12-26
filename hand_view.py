@@ -66,7 +66,17 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("set-window", clips["set_touch"].start),
             ("set-back", clips["back_set"].start+3),
             ("set-split", clips["set_split"].start+3),
-            ("set-jump", clips["jump_set"].start+3)]
+            ("set-jump", clips["jump_set"].start+3),
+            ("run", clips["run"].start+4),
+            ("set-wait", clips["set_load"].start+4),
+            ("set-lift", clips["set_load"].start+7),
+            ("set-recover", clips["set"].start+16),
+            ("pass-wait", clips["pass_load"].start+3),
+            ("carry", clips["carry"].start),
+            ("receive-read", clips["receive_read"].start),
+            ("split-step", clips["split_step"].start+4),
+            ("fold-left", clips["fold_c_l"].start+2),
+            ("fold-right", clips["fold_c_r"].start+2)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
         skin_sha256=hashlib.sha256((game/"progs/bv_hands.tga").read_bytes()).hexdigest(), captures=[])
@@ -121,7 +131,9 @@ if __name__ == "__main__":
         "float-toss", "float-contact", "cut-inward", "cut-away", "pass-joined", "pass-contact",
         "pass-left", "pass-right", "attack-lift", "attack-bow", "attack-swing",
         "attack-contact", "attack-follow", "attack-snap", "block-guard", "block-press",
-        "block-left", "block-right", "jump-toss", "set-window", "set-back", "set-split", "set-jump"), help="capture selected views; repeat to select several")
+        "block-left", "block-right", "jump-toss", "set-window", "set-back", "set-split", "set-jump",
+        "run", "set-wait", "set-lift", "set-recover", "pass-wait",
+        "carry", "receive-read", "split-step", "fold-left", "fold-right"), help="capture selected views; repeat to select several")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")

@@ -18,12 +18,13 @@ def stroke_contract(clips, bones, *, view):
     def join(before, after):
         joins.append({"from": before, "to": after, "max_dist": .02, "max_deg": .1})
 
-    def tip(side):
-        bone = bones["finger1-3" if view else "finger1-3"+side]
+    def tip(side, finger=1):
+        joint = f"finger{finger}-3"
+        bone = bones[joint if view else joint+side]
         offset = sub(bone["tail"], bone["head"])
         if view and side == ".L":
             offset = (offset[0], -offset[1], offset[2])
-        return dict(joint="finger1-3"+side, offset=offset)
+        return dict(joint=joint+side, offset=offset)
 
     def palm(clip, frame, side, axis, minimum):
         # The view mesh is authored with the palm facing -Z. The body has
@@ -36,6 +37,19 @@ def stroke_contract(clips, bones, *, view):
         joint = "hand"+side
         measure(clip, "palm direction "+side, [joint, dict(joint=joint, offset=normal)],
                 frame, frame, axis=axis, min=minimum)
+
+    if view:
+        # X points forward. The lower edge at the widest menu FOV (120°
+        # horizontal at 4:3) is Z = -X * 0.75 * tan(60°).
+        for clip in ("ready", "run", "shuffle_l", "shuffle_r", "backpedal", "split_step", "receive_read", "land",
+                     "pass_load", "set_load"):
+            last = {"pass_load": 3, "set_load": 4}.get(clip, counts[clip]-1)
+            for side in (".L", ".R"):
+                for finger in (1, 3):
+                    measure(clip, f"below view {finger} {side}", [tip(side, finger)], 0, last,
+                            axis=(1.3, 0, 1), max=0)
+        for side in (".L", ".R"):
+            measure("set_load", "lift into view "+side, [tip(side, 3)], 7, 9, axis=(.75, 0, 1), min=0)
 
     for suffix in ("", "_l", "_r", "_low"):
         swing, follow = "pass_swing"+suffix, "pass"+suffix
@@ -58,6 +72,26 @@ def stroke_contract(clips, bones, *, view):
     # Measure the dish relative to the brow on the body. A rising torso
     # can hide the depth of the wrist drop in absolute coordinates.
     up, forward = (0, 0, 1), (1, 0, 0)
+    for toss in ("float_load", "jump_serve"):
+        join("carry", toss)
+    for lane in "clr":
+        for side, other in ((".L", ".R"), (".R", ".L")):
+            clip = f"fold_{lane}_{side[-1].lower()}"
+            measure(clip, "contacted fingertips fold first", [tip(side, 3), tip(other, 3)],
+                    2, 3, axis=up, min=2.5)
+            measure(clip, "keep the opposite hand up", ["hand"+other, tip(other, 3)],
+                    2, 3, axis=up, min=3)
+    if not view:
+        for shuffle in ("shuffle_l", "shuffle_r"):
+            measure(shuffle, "do not cross feet", ["foot.R", "foot.L"],
+                    0, counts[shuffle]-1, axis=(0, 1, 0), min=5)
+        for side in (".L", ".R"):
+            measure("receive_read", "hands near knees "+side, ["hand"+side], 0, 4, axis=up, max=0)
+            measure("receive_read", "open on toss "+side, ["hand"+side], 13, 13, axis=up, min=5)
+        for gesture, side in (("slap_up", ".R"), ("slap_down", ".L")):
+            measure(gesture, "reach teammate", [tip(side, 3)], 6, 7, axis=forward, min=20)
+        measure("pump", "raise fist", ["hand.R"], 5, 5, axis=up, min=19)
+
     for touch in ("set_touch", "set_touch_split"):
         join("set_load", touch)
         end = counts[touch]-1
@@ -65,15 +99,24 @@ def stroke_contract(clips, bones, *, view):
         for side in (".L", ".R"):
             hand = "hand"+side
             height = [hand] if view else ["head", hand]
-            measure(touch, "high window "+side, height, 0, 0, axis=up, min=0 if view else 9)
+            # The thumb supports the underside of the ball. A correct gap
+            # between tips alone can also describe two upright thumbs.
+            inward = (0, -1 if side == ".L" else 1, 0)
+            measure(touch, "thumb under ball "+side, [tip(side), tip(side, 2)], 0, end,
+                    axis=up, min=2.2)
+            measure(touch, "open thumb "+side, ["finger1-1"+side, tip(side)], 0, end,
+                    axis=inward, min=2.9)
+            measure(touch, "index around ball "+side, ["hand"+side, tip(side, 2)], 0, end,
+                    axis=inward, min=2.7, max=3.7)
+            measure(touch, "high window "+side, height, 0, 0, axis=up, min=-1.25 if view else 9)
             measure(touch, "deep dish "+side, height, end, end, axis=up,
-                    min=-4.5 if view else 4, max=-2.5 if view else 7)
+                    min=-5.5 if view else 4, max=-4 if view else 7)
             measure(touch, "fan around ball "+side, ["finger2-3"+side, "finger5-2"+side],
                     0, end, min=3 if view else 3.3)
             measure(touch, "cup index "+side, [f"finger2-{i}"+side for i in (1, 2, 3)],
                     end, end, min=130, max=149)
             palm(touch, end, side, up, .45)
-            palm(touch, end, side, (0, -1 if side == ".L" else 1, 0), .35)
+            palm(touch, end, side, inward, .35)
             if not view:
                 measure(touch, "soft elbows "+side, ["upperarm"+side, "lowerarm"+side, hand],
                         end, end, min=55, max=90)
@@ -84,14 +127,16 @@ def stroke_contract(clips, bones, *, view):
         for side in (".L", ".R"):
             hand = "hand"+side
             measure(clip, "held set "+side, [hand] if view else ["head", hand], 3, last,
-                    axis=up, min=1.5 if view else 15)
+                    axis=up, min=-.25 if view else 15)
             measure(clip, "extend index "+side, [f"finger2-{i}"+side for i in (1, 2, 3)],
                     3, last, min=158)
             if clip == "back_set":
-                measure(clip, "back release "+side, [hand], 3, last, axis=forward, max=15 if view else -2)
+                measure(clip, "back release "+side, [hand], 3, last, axis=forward, max=13 if view else -2)
                 palm(clip, 3, side, up, .3)
             else:
-                measure(clip, "forward release "+side, [hand], 3, last, axis=forward, min=19 if view else 11)
+                measure(clip, "forward release "+side, [hand], 3, last, axis=forward, min=15 if view else 11)
+            if view:
+                measure(clip, "compact reach "+side, [hand], 2, last, axis=forward, max=18)
             if not view:
                 measure(clip, "reach through set "+side, ["upperarm"+side, "lowerarm"+side, hand],
                         3, last, min=150)
@@ -103,9 +148,24 @@ def stroke_contract(clips, bones, *, view):
             measure(clip, "overhead reach "+side, [hand], 4, 11, axis=(0, 0, 1), min=1 if view else 41)
             measure(clip, "press lane "+side, [hand], 7, 10, axis=(0, sign, 0),
                     min=4+lane*sign*4, max=8+lane*sign*5)
+            # At the normal blocking distance the tape is 22 units ahead.
+            # The viewmodel uses a shorter camera-space reach.
+            measure(clip, "rise before press "+side, [hand], 3, 3, axis=forward, max=13 if view else 11)
+            measure(clip, "press wrists "+side, [hand], 7, 10, axis=forward, min=15 if view else 23)
+            measure(clip, "press fingertips "+side, [tip(side, 3)], 7, 10,
+                    axis=forward, min=18 if view else 27)
             measure(clip, "spread fingers "+side, ["finger2-3"+side, "finger5-2"+side],
-                    7, 10, min=3.4 if view else 3.75)
+                    7, 10, min=3.7 if view else 4)
+            measure(clip, "open thumb "+side, [tip(side), "finger5-2"+side],
+                    7, 10, min=4.9 if view else 5.6)
             palm(clip, 7, side, (0, 0, -1), .25)
+            if not view:
+                shoulder, hip, ankle = "upperarm"+side, "upperleg"+side, "foot"+side
+                measure(clip, "reach through elbows "+side, [shoulder, "lowerarm"+side, hand],
+                        7, 10, min=165)
+                measure(clip, "pike at hips "+side, [shoulder, hip, ankle], 7, 10, min=125, max=145)
+                measure(clip, "long legs "+side, [hip, "lowerleg"+side, ankle], 7, 10, min=165)
+                measure(clip, "feet forward "+side, [hip, ankle], 7, 10, axis=forward, min=7)
 
     for load in ("attack_swing", "jump_serve"):
         join(load, "spike")

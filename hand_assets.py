@@ -44,7 +44,9 @@ def hand_manifest():
     manifest = animation_manifest()
     manifest["frames"] = HAND_FRAME_COUNT
     notes = dict(
-        set_load="Hands fold up in front of the chest, then open a window above the forehead.",
+        ready="Relax the arms below the camera between touches.",
+        pass_load="Wait below the camera and join the platform on the last step.",
+        set_load="Gather low, then lift into view and open a window above the forehead.",
         set_touch="Spread fingers and opposed thumbs yield into a deep cradle as the ball arrives.",
         set="Fingers extend through release, the reach is held, then the hands fold down past the face.",
         float_load="The guide palm lifts under the toss while the hitting hand draws back with relaxed fingers.",
@@ -71,21 +73,19 @@ def motion(clip, t, side):
     Note: the MakeHuman bind mesh starts with ~5 deg of natural finger splay,
     so negative spread (-5) closes fingers tightly together for firm serves,
     passes and spikes, while positive spread (+4) widens them for sets/blocks.
-    Elbows track along each hand's natural forearm axis so wrist bends stay
-    anatomical (< 35 deg) with zero lateral Z-kinks.
+    Elbow anchors steer the forearms as the wrists rise into the camera.
     """
-    elbow_neutral = (7.2, side*11.2, -16.8)
-    # Relaxed beach-volleyball ready hands: palms angled inward, thumbs up,
-    # fingers loose and softly forward-upward.
-    neutral = ((16, side*6.0, -10.5), (-18, -side*68, -side*14), (12, 16, 10), -1.8, 12, elbow_neutral)
+    # Let the arms hang outside the field of view between strokes. This is
+    # also the origin for the reach, so high hands stay close to the eyes.
+    elbow_neutral = (2.5, side*10.0, -12.5)
+    neutral = ((6, side*6, -18.5), (24, -side*58, -side*7), (15, 21, 12), -1.8, 12, elbow_neutral)
     def compact(parameters, keep_y=False):
         # Retract stroke X/Z extension toward neutral so arms stay compact.
         # Clasped passes keep their exact Y alignment so hands stay joined.
         w = mix(neutral[0], parameters[0], VIEW_EXTENSION_SCALE)
-        if keep_y:
-            w = (w[0], parameters[0][1], w[2])
         e = mix(elbow_neutral, parameters[5], VIEW_EXTENSION_SCALE)
         if keep_y:
+            w = (w[0], parameters[0][1], w[2])
             e = (e[0], parameters[5][1], e[2])
         return (w, *parameters[1:5], e)
     # Lower the elbows with the wrists to receive the ball in a deep dish.
@@ -93,16 +93,17 @@ def motion(clip, t, side):
     def setting(angles):
         pitch, roll, yaw = angles
         return pitch, side*roll, side*yaw
-    gather = ((16.4, side*4.8, -6.4), (-56, -side*24, -side*14), (15, 22, 13), 1.2, 18, (12.4, side*10.4, -15.6))
-    window = ((17.6, side*4.25, 4.4), setting(SET_WINDOW_ANGLES), (8, 12, 7), 4, 18, (17.6, side*10.6, -10.6))
-    dish = ((14.6, side*3.4, -.6), setting(SET_DISH_ANGLES), (21, 30, 17), 6, 26, (17.8, side*11.2, -14.2))
-    release = ((21.4, side*5.4, 7.4), setting(SET_PUSH_ANGLES), (2, 6, 3), 3, 14, (16.8, side*10.6, -10.8))
+    gather = ((7.2, side*5.8, -17.8), (4, -side*47, -side*10), (15, 22, 13), 1.2, 18, (4.8, side*10, -16))
+    # Negative opposition opens the thumb sideways under the ball.
+    window = ((16, side*4.95, 5.2), setting(SET_WINDOW_ANGLES), (8, 12, 7), 4, -24, (12.8, side*9.6, -10.6))
+    dish = ((14.8, side*4.65, .45), setting(SET_DISH_ANGLES), (18, 25, 14), 6, -26, (14.4, side*10.2, -13.2))
+    release = ((19.4, side*5.4, 7.4), setting(SET_PUSH_ANGLES), (2, 6, 3), 3, 14, (11.5, side*9.4, -10.8))
     if clip == "back_set":
-        release = ((13.7, side*5.4, 6.5), setting(SET_BACK_ANGLES), (2, 6, 3), 3, 14, (17, side*10, -10))
+        release = ((13.7, side*5.4, 6.5), setting(SET_BACK_ANGLES), (2, 6, 3), 3, 14, (13.6, side*9.5, -10))
     elif clip in ("set_touch_split", "set_split"):
         dish = (add(dish[0], (1.8, 0, -.8)), *dish[1:])
         release = (add(release[0], (2, 0, -1)), *release[1:])
-    fold = ((16.8, side*6.4, -2.4), (-62, -side*18, -side*10), (10, 15, 9), .6, 15, (13.4, side*11.0, -13.8))
+    fold = ((13.6, side*6.4, -7.2), (-62, -side*18, -side*10), (10, 15, 9), .6, 15, (8.6, side*11.0, -13.8))
     # Attack: both arms swing up together, the left hand then tracks the ball while
     # the right draws back past the ear, whips over and crosses to the left hip.
     backswing = ((4.6, side*10.6, -16.0), (30, -side*40, -side*4), (12, 17, 10), -2.5, 10, (.6, side*13.0, -19.0))
@@ -110,17 +111,17 @@ def motion(clip, t, side):
     lift = ((19.6, side*4.6, 6.6), (-74, side*10, -side*8), (6, 9, 5), -1.0, 12, (15.8, side*10.2, -10.8))
     bow = (((9.0, -9.6, 5.4), (-94, 14, -14), (8, 12, 7), 1.5, 10, (8.0, -14.0, -9.5)) if side < 0 else
            ((21.4, 3.6, 7.2), (-62, -14, 4), (5, 8, 4), -2.0, 10, (15.6, 9.8, -11.0)))
-    whip = (((14.0, -6.8, 9.2), (-116, 8, -10), (5, 7, 4), 3.0, 10, (12.5, -11.8, -8.0)) if side < 0 else
-            ((19.0, 6.6, -.6), (-34, -40, -4), (10, 14, 8), -2.0, 11, (10.6, 11.4, -13.6)))
+    whip = (((14.4, -6.8, 7.5), (-116, 8, -10), (5, 7, 4), 3.0, 10, (12.5, -11.8, -8.0)) if side < 0 else
+            ((18.4, 6.6, -2.2), (-34, -40, -4), (10, 14, 8), -2.0, 11, (10.6, 11.4, -13.6)))
     strike = (((22.0, -3.6, 8.0), (-80, 4, -4), (4, 6, 3), 1.8, 10, (17.5, -8.5, -10.0)) if side < 0 else
-              ((16.5, 7.6, -7.8), (-16, -58, -10), (14, 20, 12), -2.0, 12, (7.5, 12.2, -15.5)))
+              ((14.4, 7.6, -10.2), (-16, -58, -10), (14, 20, 12), -2.0, 12, (7.5, 12.2, -15.5)))
     # The wrist breaks while the elbow is still high, then the arm
     # decelerates across the chest. Frame two survives the 100 ms blend.
     snap = ((24, -.6, 3.4), (8, 8, 9), (11, 16, 9), .4, 10, (13, -5.2, -8.6)) if side < 0 else strike
     follow = (((21.6, 5.4, -5.4), (16, 28, 34), (14, 20, 12), -3.8, 12, (12.0, -2.6, -14.0)) if side < 0 else
-              ((13.4, 8.6, -11.0), (-14, -70, -16), (14, 20, 12), -1.8, 12, (5.6, 12.6, -17.2)))
-    finish = (((17.4, 6.0, -10.6), (34, 34, 40), (15, 21, 13), -3.0, 12, (8.4, -4.4, -17.2)) if side < 0 else follow)
-    toss = ((18.5, 3.8, -3.8), (8, -175, -8), (8, 14, 7), -1.5, 16, (9.5, 11.0, -15.2))
+              ((11.6, 8.6, -14.0), (-14, -70, -16), (14, 20, 12), -1.8, 12, (5.6, 12.6, -17.2)))
+    finish = (((15.2, 6.0, -13.5), (34, 34, 40), (15, 21, 13), -3.0, 12, (8.4, -4.4, -17.2)) if side < 0 else follow)
+    toss = ((20, 1.6, 13.2), (8, -175, -8), (8, 14, 7), -1.5, 16, (9.5, 11.0, -15.2))
     float_bow = ((12.5, -7.2, 3.6), (-86, 4, -6), (3, 5, 2), -5.8, 10, (11.5, -12.2, -11.2))
     float_strike = ((21.8, -3.4, 6.8), (-91, 2, 0), (3, 5, 2), -5.8, 10, (18.8, -8.2, -11.2))
     float_follow = ((24.2, -2.6, 4.6), (-82, 2, 2), (4, 6, 3), -5.2, 10, (19.5, -7.5, -11.8))
@@ -128,9 +129,12 @@ def motion(clip, t, side):
     cut_follow = ((22.2, 5.6, -1.6), (-8, 34, 28), (16, 22, 12), -4.2, 14, (13.8, -2.8, -13.0))
     keys = [(0, neutral), (1, neutral)]
     keep_y = False
+    cradle = ((13, side*3.6, -10.5), (0, -144*side, -16*side), (10, 15, 7),
+              3, 5, (6, side*10, -18))
+    if clip == "carry":
+        return cradle
     if clip == "ready":
-        breathe = ((16, side*6.0, -10.1), (-17, -side*68, -side*13.5), (11, 15, 9), -1.6, 11.5,
-                   (7.2, side*11.2, -16.5))
+        breathe = (add(neutral[0], (0, 0, .4)), *neutral[1:5], add(elbow_neutral, (0, 0, .3)))
         keys = [(0, neutral), (.5, breathe), (1, neutral)]
     elif clip == "set_load":
         keys = [(0, neutral), (.42, gather), (1, window)]
@@ -142,12 +146,12 @@ def motion(clip, t, side):
         # Extend through the ball, hold the reach, then fold past the face.
         keys = [(0, dish), (.15, release), (.5, release), (.74, fold), (1, neutral)]
     elif clip in ("float_load", "float_serve"):
-        toss_lift = ((21, 3.2, 4.8), (28, -158, -6), (4, 8, 4), 1, 12, (12.2, 10, -11.5))
+        toss_lift = ((21, 3.2, 16.8), (28, -158, -6), (4, 8, 4), 1, 12, (12.2, 10, -11.5))
         toss_drop = ((17.2, 7, -6.5), (-24, -56, -12), (10, 15, 8), -1.8, 12, (8.2, 11.8, -15))
         contact = float_strike if side < 0 else toss_drop
         stop = float_follow if side < 0 else neutral
         if clip == "float_load":
-            keys = [(0, neutral), (.3, toss if side > 0 else float_bow),
+            keys = [(0, cradle), (.3, toss if side > 0 else float_bow),
                     (.55, toss_lift if side > 0 else float_bow),
                     (.8, toss_drop if side > 0 else whip), (1, contact)]
         else:
@@ -163,9 +167,8 @@ def motion(clip, t, side):
     elif clip == "attack_land":
         keys = [(0, finish), (.3, finish), (1, neutral)]
     elif clip == "jump_serve":
-        carry = ((18.5, -3.8, -6), (10, 174, 8), (9, 14, 8), 0, 15, (9.5, -11, -15))
-        flick = ((21, -3, 4), (38, 155, 4), (3, 6, 3), 2, 12, (12, -10, -12))
-        keys = [(0, carry if side < 0 else neutral), (.12, flick if side < 0 else backswing),
+        flick = ((18.2, -1.9, 12.2), (38, 155, 4), (3, 6, 3), 2, 12, (12, -10, -12))
+        keys = [(0, cradle), (.12, flick if side < 0 else backswing),
                 (.4, backswing), (.47, backswing), (.6, lift), (.8, bow), (.92, whip), (1, strike)]
     elif clip in ("cut", "cut_away"):
         if clip == "cut_away":
@@ -180,17 +183,23 @@ def motion(clip, t, side):
             keys = [(0, roll_strike), (.35, roll_follow), (.72, roll_follow), (1, neutral)]
         else:
             keys = [(0, strike), (1/6, snap), (.42, follow), (.72, finish), (1, finish)]
-    elif clip.startswith("block"):
+    elif clip.startswith("block") or clip.startswith("fold_"):
         guard = ((15, side*7.4, -5), (-81, side*6, -6*side), (8, 12, 6), 3, 12, (10, side*11, -17))
         if clip == "block_load":
             sit = ((15, side*8, -12), (-30, -side*35, 0), (12, 16, 8), 0, 13, (8, side*11, -18))
             keys = [(0, neutral), (.45, sit), (1, guard)]
         else:
-            lane = {"block_l": 1, "block_r": -1, "block_pike": 0}[clip]
-            reach = ((18.5, side*7, 9), (-84, side*4, -6*side), (2, 4, 2), 6, 10, (15, side*10, -11))
-            press = ((23, side*6.3+lane*5.5, 7.2), (-66, side*3-lane*6, -12*side-lane*9),
-                     (2, 4, 2), 8, 10, (15, side*9+lane*3, -10))
+            lane = {"l": 1, "r": -1}.get(clip.split("_")[1], 0)
+            reach = ((14.8, side*7, 10), (-84, side*4, -6*side), (2, 4, 2), 10, -8, (10, side*10, -11))
+            press = ((19.2, side*6.3+lane*5.5, 8.1), (-67, side*3-lane*4, -7*side-lane*5),
+                     (2, 4, 2), 13, -19, (13, side*9+lane*3, -10))
             keys = [(0, guard), (.22, reach), (.47, press), (.72, press), (.84, reach), (1, neutral)]
+            if clip.startswith("fold_"):
+                hit = side == (1 if clip.endswith("_l") else -1)
+                wrist = ((19.8, side*(4.5 if hit else 6)+lane*5.5, 7.9 if hit else 9),
+                         (-18 if hit else -54, side*4-lane*5, -side*10-lane*6),
+                         (7, 10, 5), 10, -14, press[-1])
+                keys = [(0, press), (.32, wrist), (.55, wrist), (.8, reach), (1, guard)]
     elif clip.startswith("pass") or clip in ("bump_set", "peel", "dive", "pancake", "poke"):
         # Supinate both forearms before joining. Offset the cupping hand
         # slightly forward, then carry the grip and elbows as a unit.
@@ -199,9 +208,9 @@ def motion(clip, t, side):
             wrist = (x + .68*side, .95*side, z)
             curls = (38, 48, 28) if side > 0 else (50, 63, 42)
             return (wrist, grip_angles(tilt, -side*123, -side*6), curls, -3.3, 22, (elbow_x, side*4.2, elbow_z))
-        pass_low = grip(17.85, -12, 2, 7, -14)
-        platform = grip(20.45, -7.8, -8, 8, -12)
-        pass_lift = grip(22.85, -3.6, -17, 9, -10)
+        pass_low = grip(19, -10, 2, 7, -14)
+        platform = grip(21, -4.2, -8, 8, -12)
+        pass_lift = grip(22.85, -.8, -17, 9, -10)
         if clip == "poke":
             platform = ((20.5, side*3.6, 6.2), (-78, side*8, -side*8), (36, 48, 28), -3.2, 22, (16.0, side*9.2, -11.0))
         def lane(parameters):
@@ -212,7 +221,7 @@ def motion(clip, t, side):
             return (add(rotate(w, (0, 0, turn)), (0, 0, -drop)), (a[0], a[1], a[2]+turn), *fingers,
                     add(rotate(e, (0, 0, turn*.6)), (0, 0, -drop*.5)))
         if clip == "pass_load":
-            gather = ((16.8, 4.8*side, -12), grip_angles(4, -side*106), (19, 26, 15), -2, 17, (7, side*9, -15))
+            gather = ((7.2, 4.8*side, -18), grip_angles(12, -side*106), (19, 26, 15), -2, 17, (3.8, side*9, -14.5))
             keys = [(0, neutral), (.52, gather), (1, pass_low)]
         elif clip.startswith("pass_swing"):
             keys = [(0, pass_low), (1, lane(platform))]
@@ -235,6 +244,8 @@ def motion(clip, t, side):
     for (ta, a), (tb, b) in zip(keys, keys[1:]):
         if t <= tb:
             u = smooth((t-ta)/(tb-ta))
+            if ta == 0 and clip in ("float_load", "jump_serve"):
+                return tuple(mix(x, y, u) for x, y in zip(cradle, compact(b)))
             return compact(tuple(mix(x, y, u) for x, y in zip(a, b)), keep_y=keep_y)
     return compact(keys[-1][1], keep_y=keep_y)
 
@@ -389,6 +400,8 @@ def solve(parameters, side):
     # Subtle natural human cascade across index..pinky when fingers are flexed.
     flex_avg = sum(curls)/3
     cascade_strength = smooth((flex_avg-8)/14)
+    # Both blocks and sets open the thumb. Only a flexed hand cups the ball.
+    dish = smooth(-opposition/24) * smooth(flex_avg/8)
     grip = smooth((flex_avg-25)/12) * smooth((abs(angles[1])-80)/30)
     for name in FINGERS:
         finger, joint = map(int, name[6:].split("-"))
@@ -413,11 +426,14 @@ def solve(parameters, side):
         else:
             bend = unit(cross(bone_dir, (0, 0, -1)))
             scale = 1 + cascade_strength*(-.08, 0.0, .06, .12)[finger-2]
-            local = axis_rotation(bend, curls[joint-1]*scale)
+            curl = curls[joint-1]*scale
+            if joint == 1 and finger >= 3:
+                curl += 9*dish
+            local = axis_rotation(bend, curl)
             if joint == 1:
                 # Apply abduction/adduction in knuckle plane, plus subtle palm
                 # cupping on ring/pinky when opposing.
-                cup = max(0, finger-3)*opposition*.12
+                cup = max(0, finger-3)*abs(opposition)*.12
                 abduct = axis_rotation((0, 0, 1), spread*(3.3-finger))
                 if cup > 0:
                     abduct = rotation_product(axis_rotation((1, 0, 0), cup), abduct)

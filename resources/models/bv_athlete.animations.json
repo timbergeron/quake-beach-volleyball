@@ -1,7 +1,7 @@
 {
   "schema": "beachvolley.animations.v1",
   "fps": 24,
-  "frames": 566,
+  "frames": 685,
   "axes": "X forward, Y athlete left, Z up; soles -24; entity motion owns translation",
   "reference": "Anders Mol / Christian S\u00f8rum: Norway kit, athletic silhouette, full mirrored sun shield",
   "clips": [
@@ -21,34 +21,34 @@
       "seconds": 0.64,
       "loop": true,
       "contact": null,
-      "note": "In-place; pace follows horizontal travel."
+      "note": "Pace follows distance travelled."
     },
     {
-      "name": "shuffle_l",
+      "name": "backpedal",
       "start": 44,
       "count": 15,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
-      "note": "In-place; pace follows horizontal travel."
+      "note": "Pace follows distance travelled."
     },
     {
-      "name": "shuffle_r",
+      "name": "shuffle_l",
       "start": 59,
       "count": 15,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
-      "note": "In-place; pace follows horizontal travel."
+      "note": "Pace follows distance travelled."
     },
     {
-      "name": "backpedal",
+      "name": "shuffle_r",
       "start": 74,
       "count": 15,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
-      "note": "In-place; pace follows horizontal travel."
+      "note": "Pace follows distance travelled."
     },
     {
       "name": "split_step",
@@ -397,6 +397,114 @@
       "start": 558,
       "count": 8,
       "seconds": 0.3,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "carry",
+      "start": 566,
+      "count": 3,
+      "seconds": 0.1,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "receive_read",
+      "start": 569,
+      "count": 14,
+      "seconds": 0.55,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_c_l",
+      "start": 583,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_c_r",
+      "start": 590,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_l_l",
+      "start": 597,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_l_r",
+      "start": 604,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_r_l",
+      "start": 611,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "fold_r_r",
+      "start": 618,
+      "count": 7,
+      "seconds": 0.25,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "ack",
+      "start": 625,
+      "count": 15,
+      "seconds": 0.6,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "pump",
+      "start": 640,
+      "count": 17,
+      "seconds": 0.65,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "slap_up",
+      "start": 657,
+      "count": 14,
+      "seconds": 0.55,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "slap_down",
+      "start": 671,
+      "count": 14,
+      "seconds": 0.55,
       "loop": false,
       "contact": null,
       "note": ""

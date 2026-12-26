@@ -2,6 +2,7 @@
 // Copyright (C) 2026 timbergeron
 var float autocvar_bv_match_points = 7;
 entity(vector position, float side, float shirt) BV_SpawnBot;
+float bv_slap_at;
 void() BV_UpdateBots;
 
 float(entity actor) BV_Team =
@@ -14,6 +15,7 @@ void() BV_StopMatch =
 {
     if (!bv_match) return;
     bv_match = FALSE;
+    bv_toss_actor = world;
     bv_match_phase = 0;
     bv_next_feed = 0;
     bv_holder = world;
@@ -60,14 +62,25 @@ void(entity actor, vector position) BV_ResetActor =
     actor.bv_footing = 1;
     actor.bv_aim_locked = 0;
     actor.bv_plan_next = 0;
+    actor.v_angle_y = 0;
+    if (position_x > 0) actor.v_angle_y = 180;
+    actor.angles_y = actor.v_angle_y;
     BV_ResetAnimation(actor);
 };
 
 void() BV_MatchServe =
 {
     BV_ResetActor(bv_match_owner, '-185 -58 24');
-    BV_ResetActor(bv_partner, '-78 58 24');
-    BV_ResetActor(bv_opponent1, '78 -58 24');
+    if (bv_serving_team > 0)
+    {
+        BV_ResetActor(bv_partner, '-170 58 24');
+        BV_ResetActor(bv_opponent1, '78 -58 24');
+    }
+    else
+    {
+        BV_ResetActor(bv_partner, '-78 58 24');
+        BV_ResetActor(bv_opponent1, '170 -58 24');
+    }
     BV_ResetActor(bv_opponent2, '185 58 24');
     bv_match_owner.v_angle = '0 0 0';
     bv_match_owner.angles = '0 0 0';
@@ -86,6 +99,7 @@ void() BV_MatchServe =
     bv_server.bv_plan_kind = BV_SERVE;
     bv_server.bv_shot_target = '-185 -58 44';
     bv_server.bv_shot_apex = 145;
+    bv_slap_at = 0;
     bv_match_phase = BV_MATCH_SERVE;
     bv_touch_team = 0;
     bv_touches = 0;
@@ -127,6 +141,7 @@ void(float winner, string reason) BV_MatchPoint =
     else bv_away_score = bv_away_score + 1;
     bv_serving_team = winner;
     bv_match_phase = BV_MATCH_POINT;
+    bv_slap_at = 0;
     bv_match_next = time + 2;
     bv_match_owner.bv_message = reason;
     bv_point_reason = BV_RESULT_IN;
@@ -189,6 +204,8 @@ float(entity player) BV_MatchContact =
     {
         bv_match_phase = BV_MATCH_RALLY;
         bv_serve_pending = TRUE;
+        if (side > 0) bv_match_owner.bv_split_until = bv_partner.bv_split_until = time + 0.14;
+        else bv_opponent1.bv_split_until = bv_opponent2.bv_split_until = time + 0.14;
     }
     else if (bv_touch_team == side)
     {

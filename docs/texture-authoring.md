@@ -24,7 +24,7 @@ Use neutral diffuse color with restrained painted surface detail.
 | `bv_athlete.png` | 2048 × 2048 | Plain athlete skin, shared by every kit |
 | `bv_kit_home1.png`, `bv_kit_home2.png` | 1024 × 1024 | Home jersey, shorts, cap, hair, shield |
 | `bv_kit_away1.png`, `bv_kit_away2.png` | 1024 × 1024 | Away kit, identical UV layout |
-| `bv_ball.png` | 1024 × 512 | Volleyball skin |
+| `bv_ball.png` | 2048 × 1024 | Volleyball skin |
 | `bv_net.png` | 1024 × 1024 | Net bands, cords, padding, metal and antennas |
 | `bv_scenery.png` | 1024 × 1024 | Banners, wood, weave, leaves, bark and plain colour |
 
@@ -105,7 +105,8 @@ one design, so change shared artwork there when you can.
 **Ball — `bv_ball.png`**
 
 > Refine the supplied spherical volleyball texture map in place. Preserve every
-> existing curved white, yellow and blue panel, seam, valve and BEACH mark.
+> curved white, yellow and blue panel, the coral dot gradients, the valve,
+> seams and all printed markings.
 > Add fine embossed synthetic-leather grain, small consistent dimples, subtle
 > manufacturing variation and lightly recessed seams. Keep panel colors clean
 > and vivid, with warm off-white instead of blown-out pure white. Use neutral

@@ -25,7 +25,7 @@ MODELS = {
                    "One skeleton and four kits. Game physics moves the entity; clips stay in place."),
     "bv_hands": ("First-person hands", ("Skin",), (14, 0, -2), 46,
                  "Both hands share the athlete's clip timing, plus one wrist-away cut."),
-    "bv_ball": ("Volleyball", ("Ball",), (0, 0, 0), 14, "A 21 cm ball: ten curved panels and recessed seams."),
+    "bv_ball": ("Volleyball", ("Ball",), (0, 0, 0), 10, "Ten curved panels with recessed seams, a dimpled cover and coral dot print."),
     "bv_net": ("Net and posts", ("Net",), (0, 0, 45), 330, "Three impact regions flex the cloth from either side."),
     "bv_plants": ("Palms and dune grass", ("Beach",), (0, -500, 60), 1500, "Each palm sways on its own joint."),
     "bv_props": ("Beach props and surf", ("Beach",), (100, 0, 30), 900, "Umbrellas, boards, tower, surf and boats."),
@@ -96,13 +96,22 @@ def stroke_reviews(manifest):
     strokes["Hit · spike"] = [("approach", 0), ("takeoff", 2), ("attack_swing", 1)] + finish
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
         strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
-    strokes["Serve · float"] = [("float_load", 0), ("float_serve", 1)]
-    strokes["Serve · jump topspin"] = [("jump_serve", 0)] + finish
+        for hand in ("l", "r"):
+            fold = "fold_"+("c" if lane == "_pike" else lane[1])+"_"+hand
+            strokes[f"Block · {label} · {hand.upper()} touch"] = [
+                ("block_load", 0), ("block"+lane, 1, 8), (fold, 1), ("land", 4)]
+    strokes["Receive · read and split"] = [("receive_read", 0), ("split_step", 1)]
+    strokes["Serve · float"] = [("carry", 0), ("float_load", 1), ("float_serve", 1)]
+    strokes["Serve · jump topspin"] = [("carry", 0), ("jump_serve", 1)] + finish
     reviews = []
     for name, parts in strokes.items():
-        if not all(key in clips for key, _ in parts):
+        if not all(part[0] in clips for part in parts):
             continue
-        order = [clips[key]["start"]+i for key, skip in parts for i in range(skip, clips[key]["count"])]
+        order = []
+        for key, skip, *stop in parts:
+            clip = clips[key]
+            end = stop[0] if stop else clip["count"]
+            order.extend(range(clip["start"]+skip, clip["start"]+end))
         reviews.append(dict(name=name, order=order, count=len(order), seconds=(len(order)-1)/manifest["fps"],
                             note="Full motion in place. Choose an individual clip below to isolate a phase."))
     return reviews
@@ -130,6 +139,9 @@ def generate_review(game, output, name):
     if name in ("bv_athlete", "bv_hands"):
         manifest["strokes"] = stroke_reviews(manifest)
         manifest["firstPerson"] = name == "bv_hands"
+    if name == "bv_ball":
+        # The ball's print faces the in-game studio camera on the -X side.
+        manifest["reverseFront"] = True
     manifest.update(layout, title=title, skins=skins, target=target, distance=distance, about=note,
                     triangles=report["triangles"], sha256=hashlib.sha256(path.read_bytes()).hexdigest())
     textures = {material: base64.b64encode(texture_png(game/f"{material}.tga")).decode()

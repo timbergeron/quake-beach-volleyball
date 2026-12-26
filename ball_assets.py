@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 timbergeron
-"""Generate an original beach volleyball IQM and RGB skin with the stdlib."""
+"""Generate a beach volleyball IQM and RGB skin with the stdlib."""
 
 import argparse
 import math
 from pathlib import Path
 
-from kit_texture import STROKES, smoothstep, stroke_distance
+from ball_print import front_ink, rear_ink
+from kit_texture import smoothstep
 from player_assets import iqm_harness
 
 iqm_harness()
@@ -18,7 +19,7 @@ from iqmharness.quality import export
 
 
 RADIUS = 3.4  # Matches BV_RADIUS: 21.25 cm at 32 Quake units/metre.
-TEXTURE_SIZE = 1024  # Equirectangular: twice as wide as it is high.
+TEXTURE_SIZE = 2048  # Equirectangular: twice as wide as it is high.
 SHADER = "progs/bv_ball"
 SPHERE_SUBDIVISIONS = 5
 
@@ -109,104 +110,106 @@ def ball_model():
     return Model([Joint("ball")], [mesh], [Frame("rest", [REST])])
 
 
-def panel_centres():
-    """Ten spherical cells: two caps and two staggered rings of four panels."""
-    centres = [(0, 0, 1), (0, 0, -1)]
-    for latitude, offset in ((0.38, 0), (-0.38, math.pi / 4)):
-        for i in range(4):
-            angle = offset + i * math.pi / 2
-            centres.append((math.cos(latitude) * math.cos(angle),
-                            math.cos(latitude) * math.sin(angle), math.sin(latitude)))
-    return centres
+WHITE, GOLD, BLUE = (244, 243, 239), (255, 207, 5), (17, 65, 171)
+CORAL = (247, 78, 86)
+
+
+def _blend(a, b, t):
+    return tuple(c + (d-c)*t for c, d in zip(a, b))
+
+
+def _dots(u, v, strength, pixel):
+    """Staggered halftone. Fade to the average ink coverage below print resolution."""
+    if strength <= 0:
+        return 0
+    pitch = .031
+    row = round(v/pitch)
+    col = u/pitch + .5*(row % 2)
+    distance = math.hypot(col-round(col), v/pitch-row)
+    radius = .34*strength
+    blur = .5*pixel/pitch
+    ink = 1-smoothstep(radius-blur, radius+blur, distance)
+    return ink + (math.pi*radius*radius-ink)*smoothstep(.28, .85, pixel/pitch)
+
+
+def panel(x, y, z, pixel):
+    """Three front panels, four wraparound side panels and three rear panels."""
+    side = .38 + .26*z*z if x < 0 else .415 - .245*z*z
+    edge = abs(x)-side
+    if x < -side:
+        # The edges of the gold stripe draw together near the ends.
+        stripe = abs(z)-(.090+.247*x*x)
+        colour = GOLD if stripe < 0 else WHITE
+        ink, amount = front_ink(x, y, z, 262*pixel)
+        if amount:
+            colour = _blend(colour, ink, amount)
+        return colour, min(edge, abs(stripe))
+    if x > side:
+        stripe = abs(y)-.72*(1-.82*z*z)
+        colour = WHITE
+        if stripe > 0:
+            tint = smoothstep(.48, .87, abs(z))
+            ink = _dots(math.asin(x), math.asin(z), 1-abs(2*tint-1), pixel)
+            colour = _blend(GOLD, CORAL, tint*.66+ink*.56)
+        elif -.61 < y < -.25 and abs(z) < .69:
+            colour = _blend(colour, (22, 24, 34), rear_ink(y, z, 262*pixel))
+        # Recessed inflation valve on the reverse.
+        valve = math.hypot(y-.19, z+.27)
+        if valve < .038:
+            colour = (20, 24, 32) if valve < .012 else (66, 72, 81) if valve < .028 else (186, 184, 177)
+        return colour, min(edge, abs(stripe))
+
+    # Each pair of blue wings meets across a horizontal seam. The red dots
+    # shrink away from that seam. The crown transitions from gold to coral.
+    across, rise = math.asin(x), math.atan2(abs(z), abs(y))
+    if rise < .44:
+        amount = _dots(across, rise, 1-smoothstep(.02, .44, rise), pixel)
+        colour = _blend(BLUE, CORAL, amount)
+    else:
+        crown = smoothstep(.92, .988, abs(z))
+        warm = smoothstep(-.26, .14, x)
+        base = _blend(BLUE, GOLD, warm*smoothstep(.91, .948, abs(z)))
+        amount = _dots(x, y, 1-abs(2*crown-1), pixel)
+        colour = _blend(base, CORAL, crown+(1-crown)*amount)
+    return colour, min(-edge, abs(z), abs(y))
+
+
+def _pixels(size):
+    """Sample the stitched cover in direction space, including the UV join."""
+    pixel = math.tau/size
+    angles = [(math.cos(pixel*(i+.5)), math.sin(pixel*(i+.5))) for i in range(size)]
+    for row in range(size//2):
+        theta = pixel*(row+.5)
+        radius, z = math.sin(theta), math.cos(theta)
+        grain = smoothstep(.04, .22, radius)
+        for dx, dy in angles:
+            x, y = dx*radius, dy*radius
+            colour, edge = panel(x, y, z, pixel)
+            # A small dark valley between two rounded bonded edges.
+            shade = (1 - .37*math.exp(-(edge/.0045)**2) - .11*math.exp(-(edge/.013)**2)
+                     + .025*math.exp(-((edge-.016)/.008)**2))
+            # Fade the polar seam where many UV samples collapse to a point.
+            shade = 1 + grain*(shade-1)
+            # Embossing in three local planes, blended by the surface normal.
+            pit = 0
+            for a, b, weight in ((x, y, z*z), (y, z, x*x), (z, x, y*y)):
+                d = math.cos(a*180)*math.cos(b*180)
+                if d > .46:
+                    pit += weight*(d-.46)
+            fine = math.sin(x*510+y*173+z*89)*math.sin(y*487-z*211+x*131)
+            tactile = grain*(fine*4-pit*25)
+            yield tuple(max(0, min(255, round(c*shade+tactile))) for c in colour)+(255,)
 
 
 def ball_skin(size=TEXTURE_SIZE):
-    """Twisted spherical panels with recessed bonded seams, dimples and leather grain.
-
-    All artwork is procedural: no product photography, logos or external maps.
-    Direction-space sampling keeps both the UV meridian and pole caps seamless.
-    """
-    centres = panel_centres()
-    # Warm athletic off-white, vivid sun yellow, deep pro cobalt blue.
-    white, yellow, blue = (238, 236, 224), (246, 200, 30), (22, 84, 168)
-    colours = (white, white, yellow, blue, white, yellow, blue, yellow, white, blue)
-    pixels = []
-    letters, left = [], -0.5 * sum(STROKES[c][0] for c in "BEACH")
-    for character in "BEACH":
-        letters.append((left, *STROKES[character]))
-        left += STROKES[character][0]
-    for y in range(size // 2):
-        latitude = math.pi * (0.5 - (y + 0.5) / (size // 2))
-        cos_lat, sin_lat = math.cos(latitude), math.sin(latitude)
-        # Keep polar rows ultra-clean so pole caps stay uniform and crisp.
-        pole_damp = smoothstep(0.08, 0.28, cos_lat)
-        for x in range(size):
-            longitude = math.tau * (x + 0.5) / size
-            # A smooth twist turns cell boundaries into flowing panel curves.
-            angle = longitude - 0.55 * math.sin(2 * latitude)
-            direction = (cos_lat * math.cos(angle), cos_lat * math.sin(angle), sin_lat)
-            scores = [sum(a * b for a, b in zip(direction, centre)) for centre in centres]
-            first, second = sorted(range(10), key=lambda i: scores[i], reverse=True)[:2]
-            separation = math.sqrt(sum((a - b) ** 2 for a, b in
-                                       zip(centres[first], centres[second])))
-            edge = (scores[first] - scores[second]) / separation
-            # Bonded panel seam: narrow recessed groove, puffed edge cushion lip, soft rolloff.
-            groove = math.exp(-(edge / 0.0055) ** 2)
-            shoulder = math.exp(-(edge / 0.022) ** 2)
-            lip = math.exp(-((edge - 0.017) / 0.009) ** 2) * 0.032
-            shade = 1.0 - 0.14 * shoulder - 0.50 * groove + lip
-            dx, dy, dz = direction
-            # Fine embossed synthetic-leather pebble micro-grain in 3D direction space.
-            pebble = (math.sin(dx * 510 + dy * 173 + dz * 89) *
-                      math.sin(dy * 487 - dz * 211 + dx * 131) * 3.0 +
-                      math.sin(dz * 790 - dx * 313) * 1.4) * pole_damp
-            # Mikasa-style embossed spherical dimples with recessed pit & subtle rim highlight.
-            dimple_pit = 0.0
-            dimple_rim = 0.0
-            for a, b, w in ((dx, dy, dz * dz), (dy, dz, dx * dx), (dz, dx, dy * dy)):
-                cell = math.cos(a * 175) * math.cos(b * 175)
-                if cell > 0.52:
-                    dimple_pit += (cell - 0.52) * w
-                elif cell > 0.34:
-                    dimple_rim += (cell - 0.34) * (0.52 - cell) * w
-            tactile = (pebble - dimple_pit * 22.0 * pole_damp + dimple_rim * 38.0 * pole_damp)
-            # Subtle warm patina inside seam crevices, clean vivid panel centers.
-            base_c = colours[first]
-            seam_tint = 0.06 * shoulder * (1.0 - groove)
-            color = [max(0, min(255, round((c * (1.0 - seam_tint) + 210 * seam_tint) * shade + tactile)))
-                     for c in base_c]
-
-            # Original BEACH wordmark centred on the northern white side panel.
-            label_x = (angle % math.tau - math.pi) * cos_lat
-            label_y = latitude - 0.38
-            if first == 4 and abs(label_y) < 0.11 and abs(label_x) < 0.36:
-                along, up = label_x / 0.15, label_y / 0.15 + 0.5
-                near = min(stroke_distance(along - start, up, lines) for start, width, lines in letters
-                           if start - 0.2 < along < start + width + 0.2) if abs(along) < 2.1 else 1
-                ink = 1 - smoothstep(0.072, 0.112, near)
-                # Subtle accent underline bar beneath BEACH wordmark.
-                bar = (1 - smoothstep(0.015, 0.032, abs(up + 0.12))) * (1 - smoothstep(1.65, 1.85, abs(along)))
-                if bar > 0:
-                    color = [round(a + (b - a) * bar * 0.85) for a, b in zip(color, (242, 188, 28))]
-                color = [round(a + (b - a) * ink) for a, b in zip(color, (20, 56, 102))]
-            # Detailed recessed rubber inflation valve with bevel ring on opposite white panel.
-            valve_angle = (angle - 5 * math.pi / 4 + math.pi) % math.tau - math.pi
-            valve_distance = math.hypot(valve_angle * cos_lat, latitude + 0.38)
-            if first == 8 and valve_distance < 0.032:
-                if valve_distance > 0.022:
-                    color = [round(c * 0.84) for c in color]
-                elif valve_distance > 0.012:
-                    color = [56, 63, 70]
-                else:
-                    color = [22, 26, 32]
-            pixels.append((*color, 255))
-    return pixels
+    return list(_pixels(size))
 
 
 def generate_ball(directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    write_tga(directory / "bv_ball.tga", TEXTURE_SIZE, TEXTURE_SIZE // 2, bytes(c for p in ball_skin() for c in p))
+    rgba = bytes(c for p in _pixels(TEXTURE_SIZE) for c in p)
+    write_tga(directory / "bv_ball.tga", TEXTURE_SIZE, TEXTURE_SIZE // 2, rgba)
     return export(ball_model(), directory / "bv_ball.iqm", directory.parent,
                   dict(frames=1, dimensions=[2 * RADIUS] * 3))
 

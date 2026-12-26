@@ -6,22 +6,46 @@ import unittest
 
 import hand_assets as hands
 import player_assets as player
-from iqmharness.format import encode, loads
+from iqmharness.format import encode, load, loads
 from iqmharness.math3 import apply
 from iqmharness.quality import check
+from iqmharness.skin import deform, matrices
 
 
 class HandAssets(unittest.TestCase):
-    def test_extended_strokes_keep_compact_wrist_reach(self):
-        for side in (1, -1):
-            neutral = (16, side*6, -10.5)
-            self.assertEqual(hands.motion("ready", 0, side)[0], neutral)
-            for clip in hands.hand_manifest()["clips"]:
-                for frame in range(clip["count"]):
-                    t = frame/(clip["count"] if clip["loop"] else clip["count"]-1)
-                    wrist = hands.motion(clip["name"], t, side)[0]
-                    self.assertLess(wrist[0], 25.5, (clip["name"], frame, side))
-                    self.assertLess(math.dist(wrist, neutral), 18, (clip["name"], frame, side))
+    def test_wait_below_camera_and_lift_on_approach(self):
+        model = load(player.HERE/"resources/models/bv_hands.iqm")
+        starts = {c.name: c.start for c in player.CLIPS}
+        def top(clip, frame):
+            vertices, _ = deform(model.meshes[0], matrices(model, starts[clip]+frame))
+            return max(z/x for x, y, z in vertices if x > 1)
+
+        # Check the entire surface, including the ends of the forearms.
+        # At 4:3 the bottom of the widest menu FOV is -1.30 on the X=1 plane.
+        for clip, frame in (("ready", 0), ("run", 4), ("receive_read", 0), ("split_step", 4),
+                            ("pass_load", 3), ("set_load", 4)):
+            self.assertLess(top(clip, frame), -1.30, clip)
+        self.assertTrue(-.75 < top("set_load", 7) < 0)
+        self.assertGreater(top("set_load", 10), .25)
+        self.assertLess(top("set", 16), -.75)
+
+    def test_visible_forearm_proportions(self):
+        model = load(player.HERE/"resources/models/bv_hands.iqm")
+        starts = {c.name: c.start for c in player.CLIPS}
+        # Project into the review camera. Compare the distance from the
+        # lower edge to the wrist with the hand's projected height.
+        for clip, frame, side, limit in (("set", 3, "L", 2.35), ("set_split", 3, "R", 2.35),
+                                         ("jump_set", 3, "L", 2.35), ("back_set", 3, "R", 1.5),
+                                         ("spike", 0, "R", 2.7), ("float_serve", 0, "R", 2.4),
+                                         ("block_pike", 7, "L", 3)):
+            index = starts[clip]+frame
+            joint = next(i for i, j in enumerate(model.joints) if j.name == "hand."+side)
+            x, y, z = model.frames[index].pose[joint][1]
+            wrist = z/x
+            vertices, _ = deform(model.meshes[0], matrices(model, index))
+            top = max(c/a for a, b, c in vertices if a > 1 and b*y > 0)
+            self.assertTrue(-.75 < wrist < top < .75, clip)
+            self.assertLess((wrist+.75)/(top-wrist), limit, clip)
 
     def test_dorsal_basis_and_contact_palms(self):
         rig, source = hands.rig(), json.loads((player.HERE/"resources/hands/hand-rig.json").read_text())

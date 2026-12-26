@@ -16,7 +16,7 @@ entity.
 
 | File | Role |
 | --- | --- |
-| `player_assets.py` | Key poses, 44 clips, timing, and the generated QC constants |
+| `player_assets.py` | Key poses, 56 clips, timing, and the generated QC constants |
 | `athlete_rig.py` | Turns a key pose into a skeleton: limbs, shoulders, elbows, wrists, fingers |
 | `athlete_model.py` | Body, clothing, cap, hair and shield geometry, then export |
 | `kit_texture.py` | Paints the four 1024×1024 kits |
@@ -42,7 +42,7 @@ The first command writes the athlete and hands, their textures and clip
 manifests under `dist/beachvolley/progs`, and reports under
 `build/model-quality`. It needs only Python and `iqmharness`. `--output` takes a
 game root. The second writes `build/model-review/bv_athlete.html`, an offline
-page that plays, scrubs and orbits the exact exported file. The first ten
+page that plays, scrubs and orbits the exact exported file. The first 21
 choices join preparation, contact and recovery at the authored frame rate.
 Individual clips follow them. Jump height and ball flight come from the game.
 
@@ -58,7 +58,11 @@ other studio settings are listed at the top of `src/modelview.qc`.
 
 | Clips | Movement |
 | --- | --- |
-| ready, run, shuffle_l, shuffle_r, backpedal, split_step | Ready breathing, directional footwork and a defensive split |
+| ready, run, shuffle_l, shuffle_r, backpedal | Ready breathing and distance-driven steps |
+| receive_read, split_step | Hands near the knees, arms opening on the toss and a split step before contact |
+| carry | Both hands cradle the ball before the toss |
+| fold_c_l, fold_c_r, fold_l_l, fold_l_r, fold_r_l, fold_r_r | Center, left and right presses with a separate finish for each wrist |
+| ack, pump, slap_up, slap_down | Post-point nod, raised fist and paired low hand slap |
 | pass_load, pass_swing | Wide stance, wrists joined low with long arms, then a locked platform swinging up to the ball |
 | pass, pass_l, pass_r, pass_low | Contact in front, over a left lunge, over a right split step, or from one knee; each has its own swing clip |
 | set_load, set_touch, set, back_set, jump_set | Forearms fold up past the chest to a deep hand bowl above the forehead; legs and arms extend together; backward and airborne variants |
@@ -101,10 +105,12 @@ Mol/Sørum and Åhman/Hellvig.
 
 ## Setting
 
-A set uses the same arrival prediction. The forearms fold up past the chest,
-then wait above the forehead with the elbows pointing ahead and the knees bent.
+A set uses the same arrival prediction. The hands stay low under a high ball
+and rise past the chest on the last step. The setter opens the hands above
+the forehead with elbows forward and knees bent.
 As the hips start to rise, the elbows bend and the wrists sink toward the brow.
-The palms turn up and in. The fingers stay spread as they flex around the ball.
+The palms turn up and in. The thumbs point toward each other under the ball
+and the fingers fan out around its sides.
 The setter then drives through the fingertips, finishes tall on the toes and
 holds the reach for about a third of a second before folding the arms down.
 
@@ -151,13 +157,22 @@ decelerates across the body.
 
 ## Blocking and serving
 
-A blocker sits low, raises both palms and extends vertically before pressing
-over the tape. For an attack heading toward the edge of the hand box,
+A blocker sits low, raises both palms and extends vertically. At the top of
+the jump the athlete hinges at the hips, keeping the legs long and the toes
+ahead of the pelvis. The shoulders drive the straight arms across the tape.
+From 22 units off the net, both wrists pass the net plane and the middle
+fingertips reach about six units beyond it. The arms come back up before
+the hands drop on the way down.
+
+For an attack heading toward the edge of the hand box,
 `BV_AnimateBlock` chooses a lateral press from the predicted crossing point.
 Both hands shift together and the outside palm turns in. The chosen direction
-holds through the rebound. This only changes the animation. The hand box and
-rebound normal still come from `src/block.qc`.
+holds through the rebound. On contact, the wrist nearest the hit folds first.
+A late touch goes straight into retraction to clear the tape. A miss stays in
+the original press. The hand box and rebound normal still come from `src/block.qc`.
 
+Both serves begin with the ball cradled 17 units forward and 20 units above
+the player origin. The palm and ball rise together through the first 100 ms.
 On a float serve the left hand lifts the toss and the right palm stops behind
 the ball. A jump topspin serve starts with a right-hand toss ahead of the
 approach, then uses the two-arm backswing and the same high contact and wrist

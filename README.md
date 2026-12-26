@@ -14,7 +14,7 @@ your hands.
 **[Download v0.7.0](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.7.0)** ·
 [Build the latest](#build-the-latest) · [How to play](docs/gameplay.md)
 
-![First-person doubles: your hands ready to receive, a blue teammate at the net, and the match HUD](docs/screenshots/doubles.png)
+![First-person doubles: a blue teammate receiving the ball and a clear view of the court](docs/screenshots/doubles.png)
 
 *Native QSS-M capture of the latest source: new skeletal athletes and hands, a full
 beach, and the compact HUD. The v0.7.0 download predates these changes.*
@@ -115,7 +115,7 @@ The court map, coaching tips, and shot statistics start off; enable each in
 
 | Read the receive | Time the jump serve |
 | --- | --- |
-| ![Receiving an incoming serve with a compact contact cue and timing bar](docs/screenshots/receive.png) | ![Preparing a jump topspin serve with a compact timing bar](docs/screenshots/jump-serve.png) |
+| ![Tracking the serve before the forearms rise](docs/screenshots/receive.png) | ![Lifting both hands on a jump topspin serve](docs/screenshots/jump-serve.png) |
 
 | Time your block | Read their coverage |
 | --- | --- |
@@ -131,11 +131,11 @@ The compact layout keeps them readable on a smaller viewport.
 <details>
 <summary><strong>Look closer: hands, strokes, and equipment</strong></summary>
 
-On a deep-dish set, the wrists sink toward the forehead before both hands
-extend through the ball. Separate motions show
-a firm-palm float contact, an inward cut, and a wrist-away cut.
+Your arms stay below the camera as you run. On the last step, both hands rise
+to meet the ball. For a deep-dish set, the wrists sink toward the forehead
+before both hands extend through the ball.
 
-![First-person deep-dish setting with flexed fingers and opposed thumbs](docs/hands.png)
+![First-person deep-dish setting with spread fingers and low thumbs](docs/hands.png)
 
 | Float contact · fixed pose | Float serve · live contact |
 | --- | --- |
@@ -157,7 +157,7 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **44 clips / 566 poses**; first-person hands have **45 clips / 579
+The body has **56 clips / 685 poses**. First-person hands have **57 clips / 698
 poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 

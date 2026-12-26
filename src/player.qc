@@ -137,6 +137,8 @@ void(entity player, vector contact) BV_Contact =
     bv_ball_phase = bv_shot_phase;
     bv_ball_state = BV_LIVE;
     bv_live_time = 0;
+    bv_toss_actor = world;
+    player.bv_on_two = 0;
     bv_last_player = player;
     bv_holder = world;
     player.bv_last_contact = time;
@@ -233,6 +235,8 @@ void(entity player) BV_ReadyServe =
         player.angles_y = player.v_angle_y;
         player.fixangle = TRUE;
     }
+    bv_toss_actor = world;
+    setorigin(bv_ball, BV_CarryPoint(player));
     player.bv_message = "SERVE - choose position; hold LMB, release to strike";
 };
 
@@ -242,6 +246,7 @@ void(entity player, float automatic) BV_Feed =
     local float side, angle, speed;
     local vector heading;
     if (!player.bv_isplayer) return;
+    bv_toss_actor = world;
     heading = '0 0 0';
     BV_ClearContactLatches();
     if (!player.bv_mode) player.bv_mode = 1;
@@ -339,7 +344,9 @@ void(entity player, float action) BV_BeginPreparation =
         player.bv_serve_contact = TRUE;
         bv_ball_state = BV_LIVE;
         bv_live_time = 0;
-        setorigin(bv_ball, player.origin + player.bv_aim * 22 + '0 0 43');
+        setorigin(bv_ball, BV_CarryPoint(player));
+        bv_toss_actor = player;
+        bv_toss_lift = player.bv_aim * (22 - BV_CARRY_FORWARD) + '0 0 1' * (43 - BV_CARRY_HEIGHT);
         bv_ball.velocity = '0 0 1' * BV_TossSpeed(player);
         bv_ball_float = 0;
         bv_ball_phase = 0;

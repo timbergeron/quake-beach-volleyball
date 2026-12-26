@@ -186,10 +186,14 @@ second. Consecutive self contacts are allowed for practice.
 Press **5** to start. The opponents serve first; move into the incoming ball,
 prepare LMB toward your blue teammate and release at the hands, then get forward
 for their set. The compact scoreboard shows both teams and a serving-side dot.
-Optional coaching tips call out receive, set, attack, block or cover. Both
-opponents use the same physical receive–set–attack sequence. Bots forecast the
-ball's flight, move with collision-aware feet, prepare and strike only within
-hand reach. Poor positioning can cause a miss.
+Optional coaching tips call out receive, set, attack, block or cover.
+
+Both receivers start deep, open their arms on the toss and split step near
+serve contact. When one takes the pass, the free bot moves toward the setting
+lane. Watch for a high pass close to the net. The second player can jump with
+both hands up and either set a covered lane or attack an opening on two.
+The defense can react as soon as that player leaves the sand. Bots still
+have to reach the ball and time the contact.
 
 At attack contact, bots simulate nine short/deep and angled spike/roll options
 with the current wind, drag, spin and contact quality. They reject predicted
@@ -198,6 +202,8 @@ descending ball, including a committed block's hand volume and remaining jump
 window. A cut outside the hands or a roll above them can beat the block. Both defenders affect placement. This is an approximate
 reach estimate; collisions, dives and changes of direction can still save a shot.
 
+A bot can turn and run beyond the sideline to rescue a playable team
+deflection. The route stays on its own side and leaves room for the post.
 Receivers can make an emergency dive when ordinary movement would arrive late
 and a low dig is physically reachable. A dive commits to its original direction,
 lowers control and costs recovery time even when it misses. A recovering teammate
@@ -232,12 +238,14 @@ play the next ball after it separates from the hands; subsequent contacts use
 the ordinary double-contact rule. Serves cannot be blocked, and a block sent
 out is charged to the blocking team. These rules follow
 [FIVB beach rules 14.4–14.5](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf).
-This implementation contacts the ball on the defender's side of the net;
-over-net penetration and collective blocks are not simulated.
+The arms reach across the tape and the wrist nearest a touch folds first.
+The collision volume stays on the defender's side. Collective blocks are
+outside the current rules simulation.
 
 The default match is first to seven, win by two. The winner serves next after
-a two-second pause; you serve home points and the far back bot serves away
-points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
+a two-second pause. Bots finish landing before turning toward a teammate.
+Nearby winners can exchange a low hand slap. You keep control of your view.
+You serve home points and the far back bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
 inactive during doubles. `bv_match_points` sets the next match's target (3–21),
 and `bv_bot_speed` adjusts bot movement (80–220 units/second, default 155).
 This mode is for one local human player; it does not provide network 2v2 slots.

@@ -24,6 +24,7 @@ handview.qc
 modelview.qc
 bottest.qc
 servetest.qc
+paritytest.qc
 receivetest.qc
 playtest.qc
 matchtest.qc

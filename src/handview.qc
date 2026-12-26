@@ -13,11 +13,12 @@ void(entity player) BV_HandVisualSetup =
     player.bv_overlays = FALSE;
     bv_holder = world;
     bv_ball_state = BV_IDLE;
-    bv_ball.modelindex = 0;
+    if (cvar("bv_handview") != 32) bv_ball.modelindex = 0;
     setorigin(player, '-285 0 24');
     player.v_angle = '0 0 0';
     player.angles = player.v_angle;
     player.fixangle = TRUE;
+    if (cvar("bv_handview") == 32) setorigin(bv_ball, BV_CarryPoint(player));
 };
 
 void() BV_HandVisualObserve =
@@ -50,6 +51,16 @@ void() BV_HandVisualObserve =
     if (view == 24) frame = BV_ANIM_BACK_SET + 3;
     if (view == 25) frame = BV_ANIM_SET_SPLIT + 3;
     if (view == 26) frame = BV_ANIM_JUMP_SET + 3;
+    if (view == 27) frame = BV_ANIM_RUN + 4;
+    if (view == 28) frame = BV_ANIM_SET_LOAD + 4;
+    if (view == 29) frame = BV_ANIM_SET_LOAD + 7;
+    if (view == 30) frame = BV_ANIM_SET + 16;
+    if (view == 31) frame = BV_ANIM_PASS_LOAD + 3;
+    if (view == 32) frame = BV_ANIM_CARRY;
+    if (view == 33) frame = BV_ANIM_RECEIVE_READ;
+    if (view == 34) frame = BV_ANIM_SPLIT_STEP + 4;
+    if (view == 35) frame = BV_ANIM_FOLD_C_L + 2;
+    if (view == 36) frame = BV_ANIM_FOLD_C_R + 2;
     self.weaponframe = frame;
     if (time > 2 && !self.bv_handview_capture)
     {

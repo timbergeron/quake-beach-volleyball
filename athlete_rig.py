@@ -453,6 +453,10 @@ def solve(state, data=None):
             # Natural human cascade: index slightly straighter, pinky slightly more curled.
             cascade = (1.0, .88, .96, 1.04, 1.12)[number-1]
             curl = min(finger_val*cascade, .64)*(48, 65, 40)[joint-1]
+            # Wrap the outer fingers from the knuckles, leaving the index
+            # and thumb open around the lower half of the ball.
+            if joint == 1 and number >= 3:
+                curl += 9*state["dish"]
             bend = unit(cross(sub(bone["tail"], bone["head"]), mul(dorsal, -1)))
             local = axis_rotation(bend, curl*(.35 if number == 1 else 1))
             if joint == 1 and number > 1 and state["spread"]:
@@ -465,6 +469,11 @@ def solve(state, data=None):
                 local = math3.rotation_product(axis_rotation(dorsal, -side*spread*(3.3-number)), local)
             if number == 1 and joint == 1:
                 local = math3.rotation_product(axis_rotation(longitudinal, -side*finger_val*18), local)
+                # Spread from the base of the thumb to support the ball
+                # from below while the fingers wrap up around its sides.
+                thumb_angle = 27*state["dish"] + state["thumb_fan"]
+                if thumb_angle:
+                    local = math3.rotation_product(axis_rotation(dorsal, -side*thumb_angle), local)
                 local = tuck_thumb(local, mul(lateral, -side), mul(dorsal, -side), state["joined"])
             result[name+s] = math3.concat(parent, about(local, bone["head"], bone["head"]))
         root = add(hip, (HIP_JOINT[0], side*HIP_JOINT[1], HIP_JOINT[2]))
