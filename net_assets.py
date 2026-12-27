@@ -5,6 +5,8 @@
 
 import argparse
 import math
+import shutil
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -356,8 +358,37 @@ def pad_colour(x, y, pebble):
     return colour
 
 
+PREPARED_SKIN = Path(__file__).resolve().parent / "resources/textures/bv_net.tga"
+
+
+def _read_prepared_rgba(path, size):
+    data = path.read_bytes()
+    if len(data) < 18:
+        return None
+    width, height = struct.unpack_from("<HH", data, 12)
+    if data[1] or data[2] != 2 or data[16] != 32 or (width, height) != (size, size):
+        return None
+    start = 18 + data[0]
+    raw = data[start:start + size * size * 4]
+    if len(raw) != size * size * 4:
+        return None
+    rows = [raw[y * size * 4:(y + 1) * size * 4] for y in range(size)]
+    if not data[17] & 0x20:
+        rows.reverse()
+    if data[17] & 0x10:
+        rows = [b"".join(row[x:x + 4] for x in range(len(row) - 4, -1, -4)) for row in rows]
+    bgra = b"".join(rows)
+    rgba = bytearray(bgra)
+    rgba[0::4], rgba[2::4] = bgra[2::4], bgra[0::4]
+    return bytes(rgba)
+
+
 def net_skin():
     """Heavy woven canvas, helical braided cord, vinyl pad seams, brushed steel & fiberglass."""
+    if PREPARED_SKIN.is_file():
+        rgba = _read_prepared_rgba(PREPARED_SKIN, TEXTURE_SIZE)
+        if rgba is not None:
+            return [(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]) for i in range(0, len(rgba), 4)]
     pixels = []
     for y in range(TEXTURE_SIZE):
         for x in range(TEXTURE_SIZE):
@@ -418,7 +449,10 @@ def net_skin():
 def generate_net(directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    write_tga(directory / "bv_net.tga", TEXTURE_SIZE, TEXTURE_SIZE, bytes(c for p in net_skin() for c in p))
+    if PREPARED_SKIN.is_file():
+        shutil.copyfile(PREPARED_SKIN, directory / "bv_net.tga")
+    else:
+        write_tga(directory / "bv_net.tga", TEXTURE_SIZE, TEXTURE_SIZE, bytes(c for p in net_skin() for c in p))
     return export(net_model(), directory / "bv_net.iqm", directory.parent, dict(frames=FRAME_COUNT), poses=None)
 
 

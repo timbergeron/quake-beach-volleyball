@@ -6,6 +6,8 @@ around the body from the chest and ``z`` runs up. Lettering therefore keeps its
 shape on the model and stays sharp.
 """
 import math
+from pathlib import Path
+import struct
 
 SIZE = 1024
 WRAP = 34.0                 # Garment units across the atlas; a little over one lap.
@@ -160,7 +162,34 @@ def folds(s, z, seed):
             + .03*math.sin(s*3.1+z*.35+seed))
 
 
+def _read_prepared_rgba(path):
+    data = path.read_bytes()
+    if len(data) < 18:
+        return None
+    width, height = struct.unpack_from("<HH", data, 12)
+    if data[1] or data[2] != 2 or data[16] != 32 or (width, height) != (SIZE, SIZE):
+        return None
+    start = 18 + data[0]
+    raw = data[start:start + SIZE * SIZE * 4]
+    if len(raw) != SIZE * SIZE * 4:
+        return None
+    rows = [raw[y * SIZE * 4:(y + 1) * SIZE * 4] for y in range(SIZE)]
+    if not data[17] & 0x20:
+        rows.reverse()
+    if data[17] & 0x10:
+        rows = [b"".join(row[x:x + 4] for x in range(len(row) - 4, -1, -4)) for row in rows]
+    bgra = b"".join(rows)
+    rgba = bytearray(bgra)
+    rgba[0::4], rgba[2::4] = bgra[2::4], bgra[0::4]
+    return bytes(rgba)
+
+
 def paint(kit, number):
+    prepared = Path(__file__).resolve().parent / f"resources/textures/bv_kit_{kit}{number}.tga"
+    if prepared.is_file():
+        rgba = _read_prepared_rgba(prepared)
+        if rgba is not None:
+            return rgba
     c, canvas, lap = COLORS[kit], Canvas(), perimeter()
 
     def garment(region):

@@ -52,7 +52,7 @@ def generate_menu():
         return fn
 
     pointer, number = ct.c_void_p, ct.c_double
-    surface = bind("image_surface_create", pointer, ct.c_int, ct.c_int, ct.c_int)(0, 512, 256)
+    surface = bind("image_surface_create", pointer, ct.c_int, ct.c_int, ct.c_int)(0, 1024, 512)
     context = bind("create", pointer, pointer)(surface)
     move = bind("move_to", None, pointer, number, number)
     line = bind("line_to", None, pointer, number, number)
@@ -64,7 +64,7 @@ def generate_menu():
     translate = bind("translate", None, pointer, number, number)
     scale = bind("scale", None, pointer, number, number)
     bind("set_source_rgba", None, pointer, *([number] * 4))(context, 1, 1, 1, 1)
-    bind("set_line_width", None, pointer, number)(context, 1.6)
+    bind("set_line_width", None, pointer, number)(context, 1.55)
     bind("set_line_cap", None, pointer, ct.c_int)(context, 1)
     bind("set_line_join", None, pointer, ct.c_int)(context, 1)
 
@@ -78,8 +78,8 @@ def generate_menu():
 
     for icon in range(8):
         save(context)
-        translate(context, (icon % 4) * 128 + 16, (icon // 4) * 128 + 16)
-        scale(context, 3, 3)
+        translate(context, (icon % 4) * 256 + 32, (icon // 4) * 256 + 32)
+        scale(context, 6, 6)
         if icon == 0:
             arc(context, 16, 16, 14, 0, math.tau)
             stroke(context)
@@ -135,29 +135,29 @@ def generate_menu():
     bind("surface_flush", None, pointer)(surface)
     data = bind("image_surface_get_data", ct.POINTER(ct.c_ubyte), pointer)(surface)
     stride = bind("image_surface_get_stride", ct.c_int, pointer)(surface)
-    write_tga(HERE / "resources/ui/bv_menu_icons.tga", 512, 256,
-              [(255, 255, 255, data[y * stride + x * 4 + 3]) for y in range(256) for x in range(512)])
+    write_tga(HERE / "resources/ui/bv_menu_icons.tga", 1024, 512,
+              [(255, 255, 255, data[y * stride + x * 4 + 3]) for y in range(512) for x in range(1024)])
     bind("destroy", None, pointer)(context)
     bind("surface_destroy", None, pointer)(surface)
     court = bind("image_surface_create_from_png", pointer, ct.c_char_p)(
         str(HERE / "docs/court.png").encode())
-    surface = bind("image_surface_create", pointer, ct.c_int, ct.c_int, ct.c_int)(0, 640, 360)
+    surface = bind("image_surface_create", pointer, ct.c_int, ct.c_int, ct.c_int)(0, 1024, 576)
     context = bind("create", pointer, pointer)(surface)
     source_width = bind("image_surface_get_width", ct.c_int, pointer)(court)
     source_height = bind("image_surface_get_height", ct.c_int, pointer)(court)
-    scale(context, 640 / source_width, 360 / source_height)
+    scale(context, 1024 / source_width, 576 / source_height)
     bind("set_source_surface", None, pointer, pointer, number, number)(context, court, 0, 0)
     bind("paint", None, pointer)(context)
     bind("surface_flush", None, pointer)(surface)
     data = bind("image_surface_get_data", ct.POINTER(ct.c_ubyte), pointer)(surface)
     stride = bind("image_surface_get_stride", ct.c_int, pointer)(surface)
-    write_tga(HERE / "resources/ui/bv_menu_court.tga", 640, 360,
+    write_tga(HERE / "resources/ui/bv_menu_court.tga", 1024, 576,
               [(data[y * stride + x * 4 + 2], data[y * stride + x * 4 + 1],
-                data[y * stride + x * 4], 255) for y in range(360) for x in range(640)])
-    write_tga(HERE / "resources/ui/bv_menu_card.tga", 640, 360,
+                data[y * stride + x * 4], 255) for y in range(576) for x in range(1024)])
+    write_tga(HERE / "resources/ui/bv_menu_card.tga", 1024, 576,
               [(data[y * stride + x * 4 + 2], data[y * stride + x * 4 + 1],
-                data[y * stride + x * 4], round(255 * min(x / 320, 1) * min(y / 24, (359 - y) / 24, 1)))
-               for y in range(360) for x in range(640)])
+                data[y * stride + x * 4], round(255 * min(x / 512, 1) * min(y / 38, (575 - y) / 38, 1)))
+               for y in range(576) for x in range(1024)])
     bind("destroy", None, pointer)(context)
     bind("surface_destroy", None, pointer)(surface)
     bind("surface_destroy", None, pointer)(court)
@@ -168,7 +168,7 @@ def generate_logo():
     from PIL import Image
 
     with Image.open(HERE / "Quake Beach Volleyball Arcade Logo.png") as source:
-        logo = source.convert("RGBA").resize((768, 576), Image.Resampling.LANCZOS)
+        logo = source.convert("RGBA").resize((1024, 768), Image.Resampling.LANCZOS)
         logo.save(HERE / "resources/ui/bv_logo.tga", compression=None)
 
 

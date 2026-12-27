@@ -482,13 +482,7 @@ def external_textures(game, court):
     destination = game / "textures/beach"
     destination.mkdir(parents=True, exist_ok=True)
     for name, rgba in court.items():
-        size = 1024
-        if name not in ("bv_sand", "*bv_sea"):
-            # Submerged and wet sand need far less detail than the court.
-            size = 512
-            rows = [rgba[y * 4096:(y + 1) * 4096] for y in range(0, 1024, 2)]
-            rgba = b"".join(row[x:x + 4] for row in rows for x in range(0, 4096, 8))
-        write_rgba(destination / f"{name.replace('*', '#')}.tga", size, rgba)
+        write_rgba(destination / f"{name.replace('*', '#')}.tga", 1024, rgba)
     for name, color in (("bv_line", (24, 95, 162)),):
         write_tga(destination / f"{name}.tga", 64, 64, [(*color, 255)] * 4096)
     for name, base in (("bv_wood", (135, 102, 65)),):
@@ -541,7 +535,7 @@ def sky_color(dx, dy, dz):
         reach = 60 / max(1e-4, -dz)
         haze = 1 - math.exp(-max(0, reach - 1500) / 9000)
         water = smoothstep(-.006, .006, dy + dz * 6.5)
-        near = [a + (b - a) * water for a, b in zip((206, 178, 130), (24, 128, 156))]
+        near = [a + (b - a) * water for a, b in zip((212, 187, 144), (34, 127, 155))]
         return [a + (b - a) * haze for a, b in zip(near, (190, 219, 232))]
     haze = math.exp(-dz * 5.2)
     color = [a * (1 - haze) + b * haze for a, b in zip((38, 112, 196), (196, 222, 234))]
@@ -565,9 +559,10 @@ def sky_color(dx, dy, dz):
 
 
 SKY_FACES = dict(rt=(3, -1, 2), lf=(-3, 1, 2), bk=(1, 3, 2), ft=(-1, -3, 2), up=(-2, -1, 3), dn=(2, -1, -3))
+SKY_SIZE = 1024
 
 
-def sky_face(suffix, size=512):
+def sky_face(suffix, size=SKY_SIZE):
     transform = SKY_FACES[suffix]
     pixels = bytearray()
     for y in range(size):
@@ -588,7 +583,7 @@ def daylight_skybox(game):
     directory.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
         for suffix, face in zip(SKY_FACES, pool.map(sky_face, SKY_FACES)):
-            write_rgba(directory / f"bv_beach{suffix}.tga", 512, face)
+            write_rgba(directory / f"bv_beach{suffix}.tga", SKY_SIZE, face)
 
 
 def generate_court(palette, build, game):

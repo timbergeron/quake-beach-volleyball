@@ -342,9 +342,17 @@ def textures(progs):
     progs.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(player.HERE/"resources/anatomy/bv_athlete.tga", progs/"bv_athlete.tga")
     kits = [(team, number) for team in kit.KITS for number in kit.NUMBERS]
-    with ProcessPoolExecutor(len(kits)) as pool:
-        for (team, number), pixels in zip(kits, pool.map(kit.paint, *zip(*kits))):
-            write_tga(progs/f"bv_kit_{team}{number}.tga", kit.SIZE, kit.SIZE, pixels)
+    pending = []
+    for team, number in kits:
+        prepared = player.HERE/f"resources/textures/bv_kit_{team}{number}.tga"
+        if prepared.is_file():
+            shutil.copyfile(prepared, progs/prepared.name)
+        else:
+            pending.append((team, number))
+    if pending:
+        with ProcessPoolExecutor(len(pending)) as pool:
+            for (team, number), pixels in zip(pending, pool.map(kit.paint, *zip(*pending))):
+                write_tga(progs/f"bv_kit_{team}{number}.tga", kit.SIZE, kit.SIZE, pixels)
 
 
 def generate_athlete(game, reports=None):
