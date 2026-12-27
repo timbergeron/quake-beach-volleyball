@@ -16,7 +16,7 @@ from pathlib import Path
 
 from anatomy_mesh import refine_quads, triangulate
 from athlete_rig import about, align, axis_rotation, euler, tuck_thumb
-from player_assets import HERE, CLIPS, FPS, FRAME_COUNT, add, sub, mul, dot, cross, unit, mix, rotate, smooth, flow, grip_angles
+from player_assets import REGRIP, HERE, CLIPS, FPS, FRAME_COUNT, add, sub, mul, dot, cross, unit, mix, rotate, smooth, flow, grip_angles
 from player_assets import (SWING_SECONDS, ATTACK_SECONDS, PALM_RELEASE, FLOAT_TOSS_SECONDS, JUMP_TOSS_SECONDS,
                            TAKEOFF_DRIVE, TAKEOFF_LIFT)
 from player_assets import SET_WINDOW_ANGLES, SET_PUSH_ANGLES, SET_BACK_ANGLES
@@ -25,8 +25,8 @@ from surface_kit import Surface, corners, occlusion, surfels
 from iqmharness.format import Frame, Joint, Mesh, Model
 from iqmharness.math3 import IDENTITY, REST, concat, rotation_product
 from iqmharness.materials import write_tga
-from iqmharness.quality import export, save_json
-from motion_contract import stroke_contract
+from iqmharness.quality import save_json
+from motion_contract import export_pair, stroke_contract
 from iqmharness.skin import add_cull_bounds, halfway, merge, reduce_weights, route_weights
 
 CUT_CLIP = next(c for c in CLIPS if c.name == "cut")
@@ -150,7 +150,23 @@ def motion(clip, t, side):
     cradle = ((13, side*3.6, -10.5), (0, -144*side, -16*side), (10, 15, 7),
               3, 5, (6, side*10, -18))
     if clip == "carry":
-        return cradle
+        wrist, angles = ("left", "lh") if side > 0 else ("right", "rh")
+        turn = math.sin(math.pi*t)**2
+        return (mix(cradle[0], add(REGRIP[wrist], (0, 0, -27)), turn),
+                mix(cradle[1], REGRIP[angles], turn), *cradle[2:])
+    if clip.startswith("save_"):
+        if clip.endswith("_l") != (side > 0):
+            return neutral
+        reach = ((23, side*6, -3), (5, -side*148, -side*6), (31, 40, 24), -2, 17, (9, side*8, -8))
+        scoop = (add(reach[0], (-1, 0, 7)), (-18, -side*148, -side*6), *reach[2:])
+        return flow([(0, compact(reach)), (1/3, compact(scoop)), (2/3, neutral), (1, neutral)], t)
+    if clip.startswith("runout_"):
+        return motion("pass"+clip[-2:], min(1, t*1.35), side)
+    if clip in ("dig", "yield"):
+        apart = ((14, side*6, -10), (12, -side*86, -side*8), (15, 20, 15), -2, 16, (6, side*10, -14))
+        if clip == "yield":
+            return flow([(0, compact(apart)), (.5, neutral), (1, neutral)], t)
+        return flow([(0, motion("pass_low", 0, side)), (1/3, compact(apart)), (2/3, neutral), (1, neutral)], t)
     if clip == "ready":
         breathe = (add(neutral[0], (0, 0, .4)), *neutral[1:5], add(elbow_neutral, (0, 0, .3)))
         keys = [(0, neutral), (.5, breathe), (1, neutral)]
@@ -182,6 +198,10 @@ def motion(clip, t, side):
         keys = [(0, bow), (1, bow)]
     elif clip == "attack_swing":
         keys = stroke(hit, -SWING_SECONDS, 0)
+    elif clip == "balance":
+        return motion("rise_l" if t < .5 else "rise_r", 0, side)
+    elif clip == "chase_bump":
+        return motion("bump_set", flow([(0, 0), (1/3, .18), (2/3, .36), (1, 1)], t), side)
     elif clip == "attack_land":
         keys = [(0, rest), (.3, rest), (1, neutral)]
     elif clip == "jump_serve":
@@ -204,7 +224,7 @@ def motion(clip, t, side):
             keys = stroke(swing[:-1]+[(0, strike), (.05, roll_strike), (.15, roll_follow), (.24, roll_follow), (.36, neutral)], 0, .36)
         else:
             keys = stroke(hit, 0, ATTACK_SECONDS)
-    elif clip.startswith("block") or clip.startswith("fold_"):
+    elif clip.startswith(("block", "fold_", "roof_")):
         guard = ((15, side*7.4, -5), (-81, side*6, -6*side), (8, 12, 6), 3, 12, (10, side*11, -17))
         if clip == "block_load":
             sit = ((13, side*5, -19), (-30, -side*35, 0), (12, 16, 8), 0, 13, (8, side*11, -18))
@@ -215,8 +235,8 @@ def motion(clip, t, side):
             press = ((19.2, side*6.3+lane*5.5, 8.1), (-67, side*3-lane*4, -7*side-lane*5),
                      (2, 4, 2), 13, -19, (13, side*9+lane*3, -10))
             keys = [(0, guard), (.22, reach), (.47, press), (.72, press), (.84, reach), (1, neutral)]
-            if clip.startswith("fold_"):
-                hit = side == (1 if clip.endswith("_l") else -1)
+            if clip.startswith(("fold_", "roof_")):
+                hit = clip.startswith("roof_") or side == (1 if clip.endswith("_l") else -1)
                 wrist = ((19.8, side*(4.5 if hit else 6)+lane*5.5, 7.9 if hit else 9),
                          (-18 if hit else -54, side*4-lane*5, -side*10-lane*6),
                          (7, 10, 5), 10, -14, press[-1])
@@ -591,11 +611,8 @@ def generate_hands(game, reports=None):
     texture(progs/"bv_hands.tga")
     manifest = hand_manifest()
     contract = dict(CONTRACT, **stroke_contract(manifest["clips"], rig()["bones"], view=True))
-    report = export(model(), progs/"bv_hands.iqm", game, contract, poses=None if reports else 24)
+    report = export_pair("hands", model(), game, contract, reports)
     save_json(progs/"bv_hands.animations.json", manifest)
-    if reports:
-        save_json(Path(reports)/"hands.contract.json", contract)
-        save_json(Path(reports)/"hands.report.json", report)
     print(f"Hands: {report['joints']} joints, {report['triangles']} triangles, {report['frames']} poses, "
           f"{report['bytes']/1e6:.1f} MB", flush=True)
     return report

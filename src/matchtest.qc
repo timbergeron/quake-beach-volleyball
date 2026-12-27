@@ -15,16 +15,21 @@ float bv_match_test_contact_at, bv_test_plant, bv_test_turn;
 .vector bv_test_prev_velocity;
 .float bv_test_grounded;
 float bv_test_peak_change;
+.vector bv_test_hit_origin, bv_test_plant_origin;
+.float bv_test_in_flight;
 
 // Sample before another fixed flight step can move the ball or the next
 // animation target replaces the strike. The runner skins this exact pose.
 void(entity player, vector contact) BV_RecordStrike =
 {
     local vector delta;
+    player.bv_test_hit_origin = player.origin;
+    player.bv_test_in_flight = TRUE;
     delta = contact - player.origin;
     dprint("BEACH STRIKE ", ftos(player.frame), " ", ftos(delta * BV_Heading(player.angles_y)));
     dprint(" ", ftos(delta * BV_Heading(player.angles_y + 90)), " ", ftos(delta_z),
-        " ", ftos(BV_AngleDelta(vectoyaw(bv_ball.velocity), player.angles_y)), "\n");
+        " ", ftos(BV_AngleDelta(vectoyaw(bv_ball.velocity), player.angles_y)));
+    dprint(" ", ftos(player.bv_left_handed), "\n");
 };
 
 void(entity actor) BV_ObserveMovement =
@@ -41,6 +46,20 @@ void(entity actor) BV_ObserveMovement =
             change_z = 0;
             if (vlen(change) > bv_test_peak_change) bv_test_peak_change = vlen(change);
         }
+    }
+    if (actor.bv_test_in_flight && (actor.flags & FL_ONGROUND))
+    {
+        change = actor.origin - actor.bv_test_hit_origin;
+        change_z = 0;
+        dprint("BEACH LAND travel ", ftos(vlen(change) * 100 / 32), "\n");
+        actor.bv_test_in_flight = FALSE;
+        actor.bv_test_plant_origin = actor.origin;
+    }
+    if (actor.bv_anim_clip == BV_ANIM_ATTACK_LAND && actor.bv_kind == BV_SPIKE)
+    {
+        change = actor.origin - actor.bv_test_plant_origin;
+        change_z = 0;
+        if (vlen(change) > 0.5) dprint("BEACH MATCH FAIL plant-slide\n");
     }
     actor.bv_test_prev_velocity = actor.velocity;
     actor.bv_test_grounded = actor.flags & FL_ONGROUND;
@@ -130,11 +149,13 @@ void() BV_MatchTestInput =
     self.fixangle = TRUE;
     goal = bv_intercept - BV_Heading(self.v_angle_y) * 17;
     if (height == BV_ATTACK_HEIGHT && cvar("bv_matchtest") == 5)
-        goal = bv_intercept - '4.1 -4.7 0';
+        goal = bv_intercept - '2 0 0' - BV_StrikeOffset(self, self.v_angle_y);
     delta = goal - self.origin;
     delta_z = 0;
     distance = vlen(delta);
-    if (distance > 3)
+    // Carry a drive all the way to the hitting shoulder. Stopping within
+    // three units of the goal leaves a falling set beyond the fingertips.
+    if (distance > 3 || (height == BV_ATTACK_HEIGHT && action == 1))
     {
         delta = normalize(delta) * BV_Clamp(distance * 6, 0, 170);
         self.velocity_x = delta_x;
@@ -175,6 +196,13 @@ void() BV_MatchTestObserve =
     {
         bv_test_hit = TRUE;
         dprint("BEACH MATCH PASS spike-palm-impact\n");
+    }
+    if (bv_display_actor != world && bv_display_actor.bv_isbot && bv_display_kind == BV_SET &&
+        time == bv_display_actor.bv_last_contact && !bv_match_test_bot_set)
+    {
+        if (bv_display_actor.bv_anim_clip == BV_ANIM_SET_TOUCH ||
+            bv_display_actor.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT)
+            dprint("BEACH MATCH PASS hands-up-before-set\n");
     }
     if (bv_display_actor == self && bv_display_kind == BV_SET)
     {

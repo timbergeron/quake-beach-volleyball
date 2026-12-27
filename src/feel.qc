@@ -55,12 +55,22 @@ void(entity player) BV_UpdateFooting =
         BV_Clamp(target - player.bv_footing, -dt * 4, dt * 4), 0, 1);
 };
 
+// A centered pass rests one combined radius above the swept pad. Measure
+// accuracy from that sweet spot, not from inside the forearm.
+vector(entity player, vector contact) BV_GradeOffset =
+{
+    local vector offset;
+    BV_ContactZone(player, contact);
+    offset = contact - bv_hand_position;
+    if (BV_ReachFrame(player)) offset_z = offset_z - bv_hand_radius;
+    return offset;
+};
+
 void(entity player, vector contact) BV_GradeContact =
 {
     local vector horizontal, offset;
     local float preparation, stretch, moving, footing;
-    BV_ContactZone(player, contact);
-    offset = contact - bv_hand_position;
+    offset = BV_GradeOffset(player, contact);
     stretch = BV_Smooth((vlen(offset) / bv_hand_radius - 0.25) / 0.75);
     preparation = BV_Clamp((time - player.bv_prepare_started) / 0.25, 0, 1);
     horizontal = player.velocity;
@@ -104,8 +114,7 @@ void(entity player, vector contact) BV_ApplyContact =
 {
     local vector horizontal, offset, right;
     local float stretch, lateral, carry;
-    BV_ContactZone(player, contact);
-    offset = contact - bv_hand_position;
+    offset = BV_GradeOffset(player, contact);
     stretch = BV_Smooth((vlen(offset) / bv_hand_radius - 0.25) / 0.75);
     horizontal = player.velocity;
     horizontal_z = 0;

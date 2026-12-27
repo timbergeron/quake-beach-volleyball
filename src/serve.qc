@@ -41,6 +41,8 @@ void(entity player, vector contact) BV_BuildServe =
     {
         speed = 250 + charge * 250;
         angle = 6 + BV_Clamp(player.bv_arc, 0, 1) * 25;
+        // Preserve net clearance from the lower standing palm.
+        angle = angle + BV_Clamp((98 - contact_z) * (0.11 + 0.36 * (1 - charge)), 0, 5);
         bv_shot_spin = -'0 0 1' * (player.bv_sidespin * 24);
         bv_shot_float = 1;
     }

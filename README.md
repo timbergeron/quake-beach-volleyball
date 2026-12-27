@@ -128,8 +128,10 @@ go again.
 
 ![Top row: pushing off in a run, the flight between strides, and a backpedal. Bottom row: a side step pushing wide, gathering in the air, and reaching out](docs/screenshots/movement.png)
 
-**One swing, start to finish.** Both arms sweep back through the last step, the
-body bows, and the hip and shoulder lead the elbow into a high contact.
+**Attack footwork.** Right-handers step left, reach long with the right, then
+close quickly with the left. Left-handers reverse the sequence. Plant behind
+the set and jump with the ball just ahead of your hitting shoulder. Use
+`bv_left_handed 1` in the console before the next serve to play left-handed.
 
 ![Top row: the approach, the bow, and the swing. Bottom row: forearm pass, float serve, and spike contact](docs/screenshots/strokes.png)
 
@@ -170,7 +172,7 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **61 clips / 981 poses**. First-person hands have **62 clips / 1012
+The body has **75 clips / 992 poses**. First-person hands have **76 clips / 1023
 poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 

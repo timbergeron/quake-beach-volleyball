@@ -27,6 +27,8 @@ bottest.qc
 servetest.qc
 paritytest.qc
 rallytest.qc
+defensetest.qc
+movementtest.qc
 receivetest.qc
 playtest.qc
 matchtest.qc

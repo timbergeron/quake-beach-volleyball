@@ -50,7 +50,7 @@ void() BV_PlayTestObserve =
 {
     local float capture_at, quality_ok, landed_ok, impact_at, impact_until;
     // The jump serve swings through the ball; the float palm meets it and stops.
-    impact_at = 0.089; impact_until = 0.101;
+    impact_at = 0; impact_until = 0.021;
     if (cvar("bv_playtest") == 5) { impact_at = 0.012; impact_until = 0.045; }
     if (cvar("bv_playtest") == 5)
         self.bv_play_jump_peak = BV_Clamp(self.origin_z - 24, self.bv_play_jump_peak, 1000);

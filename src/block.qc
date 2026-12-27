@@ -76,28 +76,39 @@ float(entity player) BV_BlockInput =
     return FALSE;
 };
 
-/* Swept sphere against a thin pair-of-hands box. Future queries are used by
- * attack selection; they do not move actors, alter the ball or extend timers.
- * Hands span ~60 cm; above-tape body reach and an airborne player are required.
- */
-float bv_block_fraction;
-float bv_block_enter, bv_block_leave;
-float(float start, float delta, float low, float high) BV_BlockSlab =
+// Separate sphere sweeps keep the space above the thumbs open. Test the
+// defender's part of the segment only, even when the hands penetrate.
+float bv_block_fraction, bv_pad_hand, bv_block_hand;
+vector bv_pad_normal, bv_block_surface;
+
+void(entity player, vector start, vector delta, vector center, float radius, float tip, float hand) BV_BlockPad =
 {
-    local float a, b, swap;
-    if (fabs(delta) < 0.00001) return start >= low && start <= high;
-    a = (low - start) / delta;
-    b = (high - start) / delta;
-    if (a > b) { swap = a; a = b; b = swap; }
-    if (a > bv_block_enter) bv_block_enter = a;
-    if (b < bv_block_leave) bv_block_leave = b;
-    return bv_block_enter <= bv_block_leave;
+    local vector point, normal;
+    local float entry;
+    entry = BV_HandEntry(start - center, delta, radius + BV_RADIUS);
+    if (entry < 0 || entry > bv_block_fraction) return;
+    if (entry == bv_block_fraction && (!tip || start_z < center_z)) return;
+    point = start + delta * entry;
+    if (BV_EquipmentSweepRadius(center, point, 0)) return;
+    traceline(center, point, TRUE, player);
+    if (trace_fraction != 1) return;
+    bv_block_fraction = entry;
+    normal = player.bv_block_normal;
+    // The flat heel of the hand stuffs the ball. The outside fingers
+    // turn a glance sideways and a high brush deflects upward.
+    if (tip)
+    {
+        normal_y = normal_y + BV_Clamp((point_y - center_y) * 0.09, -0.32, 0.32);
+        normal_z = normal_z + BV_Clamp((point_z - center_z) * 0.11, 0.08, 0.42);
+    }
+    bv_pad_normal = normalize(normal);
+    bv_pad_hand = -hand * BV_Team(player);
 };
 
 float(entity player, vector start, vector finish, float future) BV_BlockSweep =
 {
-    local vector center, low, high, delta, point;
-    local float side, age, bottom, top;
+    local vector center, delta, palm;
+    local float side, age, clip, hand, count;
     if (!player.bv_blocking || !player.bv_block_started || player.bv_block_contacted ||
         (player.flags & FL_ONGROUND)) return FALSE;
     age = time + future - player.bv_block_started;
@@ -109,30 +120,47 @@ float(entity player, vector start, vector finish, float future) BV_BlockSweep =
     center = player.origin;
     center_z = BV_Clamp(center_z + player.velocity_z * future -
         0.5 * BV_Clamp(autocvar_bv_gravity, 100, 800) * future * future, 24, 256);
-    center_x = player.origin_x - side * 16;
-    center_y = player.origin_y;
-    bottom = center_z + 42;
-    top = center_z + 54;
-    if (top <= BV_NET_HEIGHT) return FALSE;
-    low = center - '3 10 0' - '1 1 1' * BV_RADIUS;
-    high = center + '3 10 0' + '1 1 1' * BV_RADIUS;
-    low_z = bottom - BV_RADIUS;
-    high_z = top + BV_RADIUS;
-    if (side > 0) low_x = BV_Clamp(low_x, 0, 256);
-    else high_x = BV_Clamp(high_x, -256, 0);
+    if (center_z + 51 <= BV_NET_HEIGHT || finish_x * side < 0) return FALSE;
+    center_x = center_x - side * 22;
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_L) center_y = center_y - side * 5.5;
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_R) center_y = center_y + side * 5.5;
+    clip = 0;
+    if (start_x * side < 0) clip = -start_x / (finish_x - start_x);
+    start = start + (finish - start) * clip;
     delta = finish - start;
-    bv_block_enter = 0; bv_block_leave = 1;
-    if (!BV_BlockSlab(start_x, delta_x, low_x, high_x)) return FALSE;
-    if (!BV_BlockSlab(start_y, delta_y, low_y, high_y)) return FALSE;
-    if (!BV_BlockSlab(start_z, delta_z, low_z, high_z)) return FALSE;
-    point = start + delta * bv_block_enter;
-    if (point_x * side < 0) return FALSE;
-    // The hand-to-ball path cannot pass through tape, posts or antennae.
-    center_z = (bottom + top) * 0.5;
-    if (BV_EquipmentSweepRadius(center, point, 0)) return FALSE;
-    traceline(center, point, TRUE, player);
-    if (trace_fraction != 1) return FALSE;
-    bv_block_fraction = bv_block_enter;
+    bv_block_fraction = 2;
+    // At a clipped entry both palms can overlap the ball. Resolve the
+    // nearer one first, so the same hand owns the fold and the deflection.
+    hand = -1;
+    if (start_y >= center_y) hand = 1;
+    count = 0;
+    while (count < 2)
+    {
+        palm = center + '0 1 0' * (hand * 5.1) + '0 0 47.8';
+        BV_BlockPad(player, start, delta, palm, 2.7, FALSE, hand);
+        palm_y = center_y + hand * 6.3;
+        palm_z = center_z + 50.5;
+        palm_x = center_x - side * 0.8;
+        BV_BlockPad(player, start, delta, palm, 0.8, TRUE, hand);
+        hand = -hand;
+        count = count + 1;
+    }
+    if (bv_block_fraction > 1) return FALSE;
+    // Both heels of the hands must cover the same ball at first impact.
+    // Leave late touches and brushes to the individual pads.
+    if (age >= 0.24 && age <= 0.41)
+    {
+        palm = start + delta * bv_block_fraction - center - '0 0 47.8';
+        palm_y = fabs(palm_y) + 5.1;
+        if (vlen(palm) <= 2.7 + BV_RADIUS)
+        {
+            bv_pad_hand = 0;
+            bv_pad_normal = player.bv_block_normal;
+            bv_pad_normal_z = -0.34;
+            bv_pad_normal = normalize(bv_pad_normal);
+        }
+    }
+    bv_block_fraction = clip + (1 - clip) * bv_block_fraction;
     return TRUE;
 };
 
@@ -151,6 +179,8 @@ float(vector start, vector finish) BV_FindBlock =
             {
                 earliest = bv_block_fraction;
                 bv_block_actor = player;
+                bv_block_surface = bv_pad_normal;
+                bv_block_hand = bv_pad_hand;
             }
         }
         player = find(player, classname, "player");
@@ -164,12 +194,11 @@ void(vector incoming) BV_BlockContact =
 {
     local entity player;
     local vector outgoing;
-    local float lateral;
     player = bv_block_actor;
     if (!BV_MatchContact(player)) return;
     bv_touch_was_block = TRUE;
-    outgoing = BV_Reflect(incoming, player.bv_block_normal, 0.45, 0.8);
-    setorigin(bv_ball, bv_block_point + player.bv_block_normal * 0.08);
+    outgoing = BV_Reflect(incoming, bv_block_surface, 0.45, 0.8);
+    setorigin(bv_ball, bv_block_point + bv_block_surface * 0.08);
     bv_ball.velocity = outgoing;
     bv_ball_spin = bv_ball_spin * 0.2;
     bv_ball_float = 0;
@@ -177,20 +206,16 @@ void(vector incoming) BV_BlockContact =
     bv_net_touched = bv_under_net = bv_antenna_touched = FALSE;
     bv_last_player = player;
     player.bv_block_contacted = TRUE;
-    // Measure across the committed pair of hands, in the blocker's frame.
-    lateral = (player.origin_y - bv_block_point_y) * BV_Team(player);
     player.bv_fold_clip = BV_ANIM_FOLD_C_L;
-    if (player.bv_anim_clip == BV_ANIM_BLOCK_L)
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_L) player.bv_fold_clip = BV_ANIM_FOLD_L_L;
+    if (player.bv_anim_clip == BV_ANIM_BLOCK_R) player.bv_fold_clip = BV_ANIM_FOLD_R_L;
+    if (bv_block_hand < 0) player.bv_fold_clip = player.bv_fold_clip + BV_ANIM_FOLD_C_L_COUNT;
+    if (!bv_block_hand)
     {
-        player.bv_fold_clip = BV_ANIM_FOLD_L_L;
-        lateral = lateral - 5.5;
+        player.bv_fold_clip = BV_ANIM_ROOF_C;
+        if (player.bv_anim_clip == BV_ANIM_BLOCK_L) player.bv_fold_clip = BV_ANIM_ROOF_L;
+        if (player.bv_anim_clip == BV_ANIM_BLOCK_R) player.bv_fold_clip = BV_ANIM_ROOF_R;
     }
-    if (player.bv_anim_clip == BV_ANIM_BLOCK_R)
-    {
-        player.bv_fold_clip = BV_ANIM_FOLD_R_L;
-        lateral = lateral + 5.5;
-    }
-    if (lateral < 0) player.bv_fold_clip = player.bv_fold_clip + BV_ANIM_FOLD_C_L_COUNT;
     player.bv_contact_latched = TRUE;
     player.bv_latch_offset = bv_block_point - player.origin;
     player.bv_latch_radius = 20;

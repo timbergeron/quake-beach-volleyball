@@ -73,6 +73,9 @@ void(entity actor, float step) BV_CheckStrike =
     actor.bv_preparing = FALSE;
     BV_Assert("manual-release-keeps-slight-edge-tolerance", BV_PalmSweep(actor,
         palm + '0 5.5 2', palm + '0 5.5 -2') >= 0);
+    BV_Assert("manual-edge-does-not-extend-forward", BV_PalmSweep(actor,
+        palm + BV_Heading(actor.angles_y) * 5.5 + '0 0 2',
+        palm + BV_Heading(actor.angles_y) * 5.5 - '0 0 2') < 0);
     actor.bv_kind = BV_SPIKE;
     actor.bv_last_contact = time;
     actor.bv_recover_until = time + 0.4;
@@ -230,7 +233,8 @@ void(entity player, vector incoming) BV_CheckCover =
     bv_touches = 3;
     bv_touch_actor = bv_opponent1;
     bv_opponent1.bv_recover_until = time + 0.5;
-    BV_FindBlock('30 0 94', '-30 0 94');
+    // An outside palm rebounds into cover. A two-hand roof falls short.
+    BV_Assert("single-palm-returns-to-cover", BV_FindBlock('30 -5 94', '-30 -5 94') && bv_block_hand);
     BV_BlockContact(incoming);
     BV_PlanBot(setter, 1, TRUE);
     BV_Assert("rebound-reassigns-cover-to-dig", bv_away_receiver == setter &&
@@ -384,6 +388,11 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
     flight = contact + '0 22 15';
     setorigin(bv_ball, flight);
     time = start + 0.095;
+    if (kind == BV_SERVE && !swung)
+    {
+        time = start;
+        setorigin(bv_ball, contact);
+    }
     if (kind == BV_SPIKE) time = start + 0.045;
     if (swung) time = start + 0.017;
     BV_DrawContact();
@@ -395,6 +404,7 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
         vlen(bv_display_world.origin - target) < 0.01 && !bv_display_world.frame &&
         fabs(bv_display_view.origin_y - view_y) < 0.01 && fabs(bv_display_view.origin_z - view_z) < 0.01 &&
         bv_display_view.viewmodelforclient == player && bv_display_world.nodrawtoclient == player);
+    setorigin(bv_ball, flight);
     time = start + 0.12;
     if (kind == BV_SPIKE) time = start + 0.065;
     if (swung) time = start + 0.03;

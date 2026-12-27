@@ -3,12 +3,77 @@
   "models": [
     {
       "model": "bv_athlete.iqm",
-      "sha256": "c79f0ff466fb3312b3a6ee4d903eca909f2c728f59b87db08bb9fb98066ab8e5",
-      "bytes": 2507152,
+      "sha256": "ec25512c3b4cef6737896e669a7c01cec2a983149209d69dd8751e7188cce11d",
+      "bytes": 2513780,
       "vertices": 30286,
       "triangles": 48235,
       "joints": 64,
-      "frames": 981,
+      "frames": 992,
+      "dimensions": [
+        17.7517,
+        43.0278,
+        63.1105
+      ],
+      "meshes": [
+        {
+          "name": "body",
+          "vertices": 17785,
+          "triangles": 30369,
+          "skins": [
+            "progs/bv_athlete",
+            "progs/bv_athlete",
+            "progs/bv_athlete",
+            "progs/bv_athlete"
+          ]
+        },
+        {
+          "name": "kit",
+          "vertices": 12501,
+          "triangles": 17866,
+          "skins": [
+            "progs/bv_kit_home1",
+            "progs/bv_kit_home2",
+            "progs/bv_kit_away1",
+            "progs/bv_kit_away2"
+          ]
+        }
+      ],
+      "textures": {
+        "progs/bv_athlete": {
+          "width": 2048,
+          "height": 2048,
+          "sha256": "1066fcb3c449319aeb226609e2f3ea76417e73fe3ebba1241e1f404f42a9b765"
+        },
+        "progs/bv_kit_home1": {
+          "width": 1024,
+          "height": 1024,
+          "sha256": "59778198566a84bfaf64efdada7cd8282d182e1ed953e6ed15d141e05b001b85"
+        },
+        "progs/bv_kit_home2": {
+          "width": 1024,
+          "height": 1024,
+          "sha256": "235a88b6a4dfa1e575076457feff0a7faccf91722c12ce0754667fd3fe9dce5a"
+        },
+        "progs/bv_kit_away1": {
+          "width": 1024,
+          "height": 1024,
+          "sha256": "3e0f44be056ae153b23cf05effba384389bf4b250ea5dac98a0b87db3a4d96a0"
+        },
+        "progs/bv_kit_away2": {
+          "width": 1024,
+          "height": 1024,
+          "sha256": "6d14c3b01249a464dd9697c2654db2dfce53503fdd24b1829a0ca448279975d3"
+        }
+      }
+    },
+    {
+      "model": "bv_athlete_left.iqm",
+      "sha256": "74ed2fe9f7c82812e508420df916b20c1a5d7c6a9a6698d66286a11f22357f15",
+      "bytes": 2513780,
+      "vertices": 30286,
+      "triangles": 48235,
+      "joints": 64,
+      "frames": 992,
       "dimensions": [
         17.7517,
         43.0278,
@@ -99,12 +164,43 @@
     },
     {
       "model": "bv_hands.iqm",
-      "sha256": "6a6e8e80eaad57b225d89d890f38b263ef6e76eac907690b6bf6fb41cfdb6b4a",
-      "bytes": 1525788,
+      "sha256": "25ec3c4c9227edcfc25bc5fd2d9b07e83517c822d01583b93f79baa281993ab5",
+      "bytes": 1531252,
       "vertices": 15372,
       "triangles": 28601,
       "joints": 59,
-      "frames": 1012,
+      "frames": 1023,
+      "dimensions": [
+        37.9001,
+        5.3731,
+        10.8943
+      ],
+      "meshes": [
+        {
+          "name": "hands",
+          "vertices": 15372,
+          "triangles": 28601,
+          "skins": [
+            "progs/bv_hands"
+          ]
+        }
+      ],
+      "textures": {
+        "progs/bv_hands": {
+          "width": 512,
+          "height": 2048,
+          "sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        }
+      }
+    },
+    {
+      "model": "bv_hands_left.iqm",
+      "sha256": "64bf78361e4a57acf9b66717ed55e5d47e38c78b35f9ba44039d5080f5120e78",
+      "bytes": 1531252,
+      "vertices": 15372,
+      "triangles": 28601,
+      "joints": 59,
+      "frames": 1023,
       "dimensions": [
         37.9001,
         5.3731,

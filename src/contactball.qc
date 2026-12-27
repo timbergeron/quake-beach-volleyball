@@ -14,8 +14,17 @@ const float BV_SWING_CATCH_UP = 0.045;
 // underside behind the joined wrists. Attacks meet the open striking palm.
 vector(float frame, float view) BV_ReboundPoint =
 {
+    if (frame == BV_ANIM_CHASE_BUMP) frame = BV_ANIM_BUMP_SET;
+    if (frame == BV_ANIM_DIG) frame = BV_ANIM_PASS_LOW;
+    if (frame == BV_ANIM_RUNOUT_L) frame = BV_ANIM_PASS_L;
+    if (frame == BV_ANIM_RUNOUT_R) frame = BV_ANIM_PASS_R;
     if (view)
     {
+        if (frame == BV_ANIM_SAVE_L) return '17.99 4.84 -3.07';
+        if (frame == BV_ANIM_SAVE_R) return '17.99 -4.84 -3.07';
+        if (frame == BV_ANIM_DIVE + 8) frame = BV_ANIM_PASS;
+        if (frame == BV_ANIM_SLIDE_L + 6) frame = BV_ANIM_PASS_L;
+        if (frame == BV_ANIM_SLIDE_R + 6) frame = BV_ANIM_PASS_R;
         if (frame == BV_ANIM_PASS_L) return '11.93 5.60 -2.43';
         if (frame == BV_ANIM_PASS_R) return '12.35 -5.39 -2.32';
         if (frame == BV_ANIM_PASS_LOW) return '12.98 0.10 -4.05';
@@ -24,6 +33,11 @@ vector(float frame, float view) BV_ReboundPoint =
         // Every jumping hit comes out of the same swing.
         return '22.01 -4.72 1.25';
     }
+    if (frame == BV_ANIM_SAVE_L) return '32.38 7.14 13.8';
+    if (frame == BV_ANIM_SAVE_R) return '32.38 -7.14 13.8';
+    if (frame == BV_ANIM_DIVE + 8) return '29.64 0.03 -12.01';
+    if (frame == BV_ANIM_SLIDE_L + 6) return '15.76 21.81 0.33';
+    if (frame == BV_ANIM_SLIDE_R + 6) return '15.78 -21.60 0.48';
     if (frame == BV_ANIM_PASS_L) return '20.98 13.04 14.89';
     if (frame == BV_ANIM_PASS_R) return '21.01 -11.85 15.97';
     if (frame == BV_ANIM_PASS_LOW) return '28.10 0 5.32';
@@ -125,6 +139,8 @@ void(entity player, vector contact) BV_BeginContactDisplay =
     bv_display_kind = player.bv_kind;
     bv_display_lane = player.bv_pass_lane;
     bv_display_frame = BV_PlatformFrame(bv_display_lane);
+    if (bv_display_kind == BV_PASS && player.bv_rescue_frame)
+        bv_display_frame = player.bv_rescue_frame;
     if (bv_display_kind != BV_PASS && bv_display_kind != BV_SET)
         bv_display_frame = BV_HitFrame(player, !(player.flags & FL_ONGROUND) &&
             (bv_display_kind != BV_SERVE || player.bv_serve_style == BV_TOPSPIN_SERVE));
@@ -157,10 +173,15 @@ vector(vector delta) BV_CameraSpace =
 
 vector(float view, float lift) BV_ContactPoint =
 {
+    local vector pocket;
     if (bv_display_kind == BV_SET) return BV_SetPocket(bv_display_lane, view, lift);
     if (view && bv_display_frame == BV_ANIM_CUT && bv_display_away)
-        return BV_ReboundPoint(BV_VIEW_ANIM_CUT_AWAY, TRUE);
-    return BV_ReboundPoint(bv_display_frame, view);
+        pocket = BV_ReboundPoint(BV_VIEW_ANIM_CUT_AWAY, TRUE);
+    else pocket = BV_ReboundPoint(bv_display_frame, view);
+    if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
+        bv_display_frame == BV_ANIM_CUT || bv_display_frame == BV_ANIM_FLOAT_SERVE)
+        pocket_y = pocket_y * BV_HandSign(bv_display_actor);
+    return pocket;
 };
 
 vector(vector entry, vector pocket, vector flight, float age, float view) BV_ContactPath =
@@ -168,6 +189,12 @@ vector(vector entry, vector pocket, vector flight, float age, float view) BV_Con
     local float t, contact_at, release_at, leave_at, lag;
     if (bv_display_kind != BV_SET)
     {
+        if (bv_display_kind == BV_SERVE && bv_display_frame == BV_ANIM_FLOAT_SERVE)
+        {
+            // The float load ends at impact. Follow the outgoing flight now,
+            // removing any remaining rig offset over the first camera blend.
+            return flight + (pocket - entry) * (1 - BV_Smooth(age / 0.10));
+        }
         contact_at = 0.09;
         release_at = 0.10;
         if (bv_display_kind == BV_SPIKE)
@@ -176,6 +203,15 @@ vector(vector entry, vector pocket, vector flight, float age, float view) BV_Con
             release_at = 0.05;
         }
         leave_at = release_at * 2.1;
+        if (bv_display_actor.bv_dive_until > bv_display_actor.bv_last_contact)
+        {
+            // The reaching arms have already arrived. Only the view rig
+            // needs to bridge the difference in camera-space reach.
+            if (!view) return flight;
+            contact_at = 0.025;
+            release_at = 0.035;
+            leave_at = 0.105;
+        }
         if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
             bv_display_frame == BV_ANIM_CUT)
         {
@@ -234,6 +270,10 @@ void() BV_DrawContact =
         BV_EndContactDisplay();
         return;
     }
+    // Several fixed flight steps can run between impact and the first
+    // draw. Begin the palm offset at the first published position.
+    if (age == 0 && bv_display_kind == BV_SERVE && bv_display_frame == BV_ANIM_FLOAT_SERVE)
+        bv_display_entry = bv_ball.origin;
     lift = BV_Clamp((age - 0.1) / 0.1, 0, 1);
     pocket = BV_ContactPoint(FALSE, lift);
     pocket = bv_display_actor.origin + BV_Heading(bv_display_actor.angles_y) * pocket_x +

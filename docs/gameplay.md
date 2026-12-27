@@ -188,10 +188,18 @@ prepare LMB toward your blue teammate and release at the hands, then get forward
 for their set. The compact scoreboard shows both teams and a serving-side dot.
 Optional coaching tips call out receive, set, attack, block or cover.
 
-Both receivers start deep, open their arms on the toss and split step near
+The server rolls the ball between both palms before the toss. The partner
+bends forward to signal behind the shorts and stays low through the strike. Both receivers start deep, open their arms on the toss and split step near
 serve contact. Opponents vary their serves between either receiver and the
 seam. On a close call, both bots step inward, then one yields and heads for
-the setting lane. You keep control of your own movement.
+the setting lane. A late call on a fast serve keeps both receivers low
+until the free player draws back. You keep control of your own movement.
+
+After a pass with time to spare, the hitter moves wide, then curves into
+the approach. A setter chasing a deep pass can bump it back overhead.
+To try it, aim toward your partner as you start holding LMB. Keep that
+aim locked while you turn and run under the ball, then release on the
+platform. A bot uses the same knee lift on a deep in-bounds chase.
 
 Watch for a high pass close to the net. The second player can jump with
 both hands up and either set a covered lane or attack an opening on two.
@@ -207,6 +215,10 @@ reach estimate; collisions, dives and changes of direction can still save a shot
 
 A bot can turn and run beyond the sideline to rescue a playable team
 deflection. The route stays on its own side and leaves room for the post.
+When chasing a wide ball with LMB, reach with the leading hand on touch
+two. On three, join the forearms and angle the platform infield. Bots take
+a braking step after contact. A hard spike brings out a low dig with an
+early release of the wrists.
 Receivers can make an emergency dive when ordinary movement would arrive late
 and a low dig is physically reachable. A dive commits to its original direction,
 lowers control and costs recovery time even when it misses. Dive while
@@ -221,9 +233,26 @@ Jump + LMB attacks high balls; jump + RMB gives a slower looping roll shot.
 Shot-specific follow-through briefly limits movement and prevents instant
 recontacts. A small ball shadow helps read height even with J overlays off.
 
-A jump spike meets a descending set at the hitting hand, above the right
-shoulder. Run in until the ball is almost overhead and just right of center. After a ball lands, its first sand contact decides
-the point. A bounce or roll across a line leaves the call unchanged.
+### Closing the approach
+
+| Hitting hand | Setup | Long braking step | Quick close |
+| --- | --- | --- | --- |
+| Right (default) | Left | Right | Left |
+| Left | Right | Left | Right |
+
+Get behind the set on the long step. Close with the other foot slightly ahead,
+then jump off both feet. Keep the ball just in front of your hitting shoulder.
+You control movement and jump timing. Holding the attack button keeps you loaded
+until you jump.
+
+Open the console with **F12**. Use `bv_left_handed 1` to hit and serve left-handed
+or `bv_left_handed 0` for right-handed. Start a new feed or serve to switch.
+In doubles, `bv_left_bot 1` selects your partner as a lefty. Use 2 or 3 for
+the first or second opponent, or 0 for all right-handed bots. Changes take effect
+on the next serve.
+
+After a ball lands, its first sand contact decides the point. A bounce or roll
+across a line leaves the call unchanged.
 
 ### Blocking and coverage
 
@@ -239,6 +268,8 @@ opens the court to a delayed roll. Releasing RMB lowers the hands. RMB keeps
 its set/roll action during your team's possession and when receiving a serve.
 
 The front bot takes the block and the other player covers the open diagonal.
+A covering bot reversing a lateral sprint can slide and brace with one hand.
+This costs no touch and leaves the next dive available.
 If you prepare a block, your blue partner covers behind you. Bots read the
 visible set and commit their lane when they jump; they cannot track a late cut
 across the court in midair. Watch the hands before choosing a spike, short cut,
@@ -250,13 +281,18 @@ play the next ball after it separates from the hands; subsequent contacts use
 the ordinary double-contact rule. Serves cannot be blocked, and a block sent
 out is charged to the blocking team. These rules follow
 [FIVB beach rules 14.4–14.5](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf).
-The arms reach across the tape and the wrist nearest a touch folds first.
+A clean two-palm press near the jump peak can put the ball straight
+down. An edge hit folds the contacted wrist first.
+Each palm and its fingertips can deflect the ball. A high brush can
+pop up and out, and a ball above the thumbs can split the hands.
 The collision volume stays on the defender's side. Collective blocks are
 outside the current rules simulation.
 
 The default match is first to seven, win by two. The winner serves next after
 a two-second pause. Bots finish landing before turning toward a teammate.
-Nearby winners can exchange a low hand slap. You keep control of your view.
+Nearby winners can exchange a low hand slap. After a missed dig, a bot
+can step over to a teammate still on one knee for a low tap. You keep
+control of your view.
 You serve home points and the far back bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
 inactive during doubles. `bv_match_points` sets the next match's target (3–21),
 and `bv_bot_speed` sets the bots' top running speed (80–220 units/second, default 155).

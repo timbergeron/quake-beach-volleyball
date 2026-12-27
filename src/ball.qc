@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
-.float bv_isplayer;
+.float bv_isplayer, bv_left_handed;
+var float autocvar_bv_left_handed = 0;
+var float autocvar_bv_left_bot = 0;
 .float bv_menu_active;
 .vector bv_menu_view_angles;
 .float bv_menu_view_started;
@@ -39,6 +41,10 @@
 .float bv_anim_swept;                     // Share of takeoff already spent on the sand.
 .float bv_swing_phase, bv_swing_lag, bv_swing_hit;
 // How the ball is met, and when the pass or set being finished was struck.
+.float bv_rescue_frame, bv_yield_at, bv_low_until;
+.vector bv_runout, bv_strike_drift;
+.float bv_brace_side, bv_brake_at, bv_brake_side, bv_signal_until;
+.float bv_chase_bump, bv_open_side;
 .float bv_pass_lane, bv_finish_started, bv_folding;
 .vector bv_swing_aim;
 .float bv_fold_clip, bv_split_until, bv_on_two;
@@ -87,9 +93,35 @@ float bv_ball_state, bv_accumulator, bv_next_feed, bv_net_touched, bv_under_net;
 float bv_antenna_touched;
 float bv_live_time;
 vector bv_toss_lift, bv_toss_drift;
-float bv_toss_drift_end;
+float bv_toss_drift_end, bv_toss_peak, bv_toss_height;
 entity bv_toss_actor;
 float(float value) BV_Smooth;
+// Change hands between plays. Body and camera use identical frame numbers.
+void(entity actor) BV_EquipAthlete =
+{
+    local float left;
+    left = autocvar_bv_left_handed != 0;
+    if (actor.bv_isbot) left = autocvar_bv_left_bot > 0 && actor.skin == autocvar_bv_left_bot;
+    actor.bv_left_handed = left;
+    if (left) setmodel(actor, "progs/bv_athlete_left.iqm");
+    else setmodel(actor, "progs/bv_athlete.iqm");
+    if (actor.bv_isbot) setsize(actor, '-14 -14 -24', '14 14 32');
+    else
+    {
+        setsize(actor, '-16 -16 -24', '16 16 32');
+        if (!actor.bv_menu_active)
+        {
+            if (left) actor.weaponmodel = "progs/bv_hands_left.iqm";
+            else actor.weaponmodel = "progs/bv_hands.iqm";
+        }
+    }
+};
+
+float(entity player) BV_HandSign =
+{
+    return 1 - 2 * player.bv_left_handed;
+};
+
 vector(entity player) BV_CarryPoint =
 {
     return player.origin + BV_Heading(player.v_angle_y) * BV_CARRY_FORWARD + '0 0 1' * BV_CARRY_HEIGHT;
@@ -228,13 +260,66 @@ float bv_hand_radius;
 // The middle of the airborne hitting zone: the ball in front of a hand that is
 // itself over the shoulder. Other strokes reach 17 units ahead.
 const float BV_STRIKE_REACH = 6;
+vector(float frame, float view) BV_ReboundPoint;
+float(entity player) BV_DiveFrame =
+{
+    if (player.bv_slide_side > 0) return BV_ANIM_SLIDE_L + 6;
+    if (player.bv_slide_side < 0) return BV_ANIM_SLIDE_R + 6;
+    return BV_ANIM_DIVE + 8;
+};
+
+// The outside hand leads on two. On three turn the platform infield.
+// Keep the side through the last step, even when the runner brakes.
+float(float touches, float left) BV_ChaseFrame =
+{
+    if (touches == 1)
+    {
+        if (left) return BV_ANIM_SAVE_L;
+        return BV_ANIM_SAVE_R;
+    }
+    if (left) return BV_ANIM_RUNOUT_L;
+    return BV_ANIM_RUNOUT_R;
+};
+
+float(entity player) BV_ReachFrame =
+{
+    if (player.bv_dive_until > time) return BV_DiveFrame(player);
+    if (player.bv_action != 1 || (!player.bv_preparing && player.bv_armed_until <= time)) return 0;
+    return player.bv_rescue_frame;
+};
+
 void(entity player, vector ball) BV_ContactZone =
 {
-    local float height, forward;
+    local float height, forward, pose, yaw;
+    local vector offset;
+    pose = BV_ReachFrame(player);
+    if (pose)
+    {
+        yaw = player.v_angle_y;
+        if (player.bv_isbot) yaw = player.angles_y;
+        offset = BV_ReboundPoint(pose, FALSE);
+        // The fitted point is the center of a resting ball. Sweep against
+        // the tissue immediately beneath it, including the ball radius.
+        bv_hand_radius = BV_RADIUS + 1;
+        bv_hand_position = player.origin + BV_Heading(yaw) * offset_x +
+            BV_Heading(yaw + 90) * offset_y + '0 0 1' * (offset_z - bv_hand_radius);
+        return;
+    }
     height = 20;
     forward = 17;
     bv_hand_radius = 25 + BV_RADIUS;
-    if (player.bv_action == 2) height = 45;
+    if (player.bv_action == 2)
+    {
+        height = 45;
+        if (player.bv_isbot && player.bv_plan_kind == BV_SET && !player.bv_on_two)
+        {
+            // Aim under the open fingers. The assisted sweep includes
+            // half a ball of tolerance beyond the width of the hands.
+            forward = 8.5;
+            height = 38;
+            bv_hand_radius = 13;
+        }
+    }
     if (player.bv_action == 1 && !BV_IsReceiving(player) && ball_z > player.origin_z + 36 &&
         (!bv_match || player.bv_match_hint != BV_HINT_RECEIVE) &&
         (!player.bv_isbot || player.bv_plan_kind != BV_PASS))
@@ -246,6 +331,15 @@ void(entity player, vector ball) BV_ContactZone =
     if (player.bv_serve_contact)
     {
         /* The extended serving hand meets the ball near the toss apex. */
+        if (player.bv_serve_style == BV_FLOAT_SERVE)
+        {
+            offset = BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
+            offset_y = offset_y * BV_HandSign(player);
+            bv_hand_position = player.origin + BV_Heading(player.v_angle_y) * offset_x +
+                BV_Heading(player.v_angle_y + 90) * offset_y + '0 0 1' * offset_z;
+            bv_hand_radius = 23 + BV_RADIUS;
+            return;
+        }
         height = 71;
         if (player.bv_serve_style == BV_TOPSPIN_SERVE)
         {
@@ -258,15 +352,8 @@ void(entity player, vector ball) BV_ContactZone =
         }
         bv_hand_radius = 23 + BV_RADIUS;
     }
-    if (player.bv_dive_until > time)
-    {
-        height = 2;
-        bv_hand_radius = 32 + BV_RADIUS;
-    }
     bv_hand_position = player.origin + BV_Heading(player.v_angle_y) * forward +
                        '0 0 1' * height;
-    if (player.bv_slide_side && player.bv_dive_until > time)
-        bv_hand_position = player.origin + player.bv_dive_direction * 17 + '0 0 2';
 };
 
 /* A slow ball can remain in the hands after a recovery timer expires.
@@ -294,6 +381,8 @@ void() BV_ClearContactLatches =
 /* The timing cue and actual contact share both reach and obstruction checks. */
 float(entity player, vector point) BV_Reachable =
 {
+    if (player.bv_dive_until > time &&
+        (player.bv_dive_until - time > 0.28 || player.bv_dive_until - time < 0.05)) return FALSE;
     if (vlen(point - bv_hand_position) > bv_hand_radius) return FALSE;
     traceline(bv_hand_position, point, TRUE, player);
     if (trace_fraction != 1) return FALSE;
@@ -307,7 +396,7 @@ float(entity player, vector point) BV_Reachable =
 };
 
 // A broad preparation/grade zone is useful for timing, but must not hit
-// a falling set before it reaches the right palm. The arm meets the ball at
+// a falling set before it reaches the striking palm. The arm meets the ball at
 // eleven o'clock seen from the side, so the hand is above the shoulder rather
 // than out in front. These two spheres were fitted to the exported strike.
 const float BV_PALM_FORWARD = 2.1;
@@ -317,13 +406,19 @@ const float BV_PALM_RADIUS = 1.6;
 const float BV_TIP_HEIGHT = 3.5;
 const float BV_TIP_BACK = 0.9;
 const float BV_TIP_RADIUS = 0.75;
+// Line up the set in front of the striking shoulder on either court.
+vector(entity player, float yaw) BV_StrikeOffset =
+{
+    return BV_Heading(yaw) * BV_PALM_FORWARD +
+        BV_Heading(yaw - 90) * (BV_PALM_RIGHT * BV_HandSign(player));
+};
+
 vector(entity player) BV_StrikePalm =
 {
     local float yaw;
     yaw = player.v_angle_y;
     if (player.bv_isbot) yaw = player.angles_y;
-    return player.origin + BV_Heading(yaw) * BV_PALM_FORWARD +
-        BV_Heading(yaw - 90) * BV_PALM_RIGHT + '0 0 1' * BV_PALM_HEIGHT;
+    return player.origin + BV_StrikeOffset(player, yaw) + '0 0 1' * BV_PALM_HEIGHT;
 };
 
 float(entity player) BV_IsJumpAttack =
@@ -353,16 +448,21 @@ float(vector offset, vector travel, float radius) BV_HandEntry =
 float(entity player, vector start, vector finish) BV_PalmSweep =
 {
     local vector offset, travel;
-    local float palm, tips, allowance, yaw;
+    local float palm, tips, yaw;
+    local vector across;
     yaw = player.v_angle_y;
     if (player.bv_isbot) yaw = player.angles_y;
     offset = start - BV_StrikePalm(player);
     travel = finish - start;
     travel = travel - player.velocity * BV_Clamp(vlen(travel) / BV_Clamp(vlen(bv_ball.velocity), 1, 2000), 0, BV_STEP);
-    // Slightly wider lateral tolerance on a manually released swing.
-    allowance = 0;
-    if (!player.bv_preparing) allowance = 1;
-    palm = BV_HandEntry(offset, travel, BV_RADIUS + BV_PALM_RADIUS + allowance);
+    // A manual release can catch the edge of the palm. Widen only across
+    // the hand so a ball still in front of the fingers cannot rebound early.
+    if (!player.bv_preparing)
+    {
+        across = BV_Heading(yaw + 90);
+        offset = offset - across * BV_Clamp(offset * across, -1, 1);
+    }
+    palm = BV_HandEntry(offset, travel, BV_RADIUS + BV_PALM_RADIUS);
     tips = BV_HandEntry(offset - '0 0 1' * BV_TIP_HEIGHT + BV_Heading(yaw) * BV_TIP_BACK, travel, BV_RADIUS + BV_TIP_RADIUS);
     if (tips >= 0 && (palm < 0 || tips < palm)) return tips;
     return palm;
@@ -386,6 +486,9 @@ float(vector start, vector finish) BV_TryContacts =
         if (player.bv_assisted && player.bv_preparing &&
             time - player.bv_prepare_started >= 0.12)
             ready = TRUE;
+        if (player.bv_isbot && player.bv_plan_kind == BV_SET && !player.bv_on_two &&
+            !player.bv_serve_contact && (bv_ball.velocity_z > 0 || player.bv_arrival_at > time + 0.12))
+            ready = FALSE;
         if (player.bv_serve_contact && player.bv_preparing &&
             BV_ServeTiming(player) < 0.92) ready = FALSE;
         if (player.bv_isplayer && ready && !player.bv_contact_latched &&
@@ -394,14 +497,20 @@ float(vector start, vector finish) BV_TryContacts =
         {
             BV_ContactZone(player, start);
             entry = 0;
-            if (BV_IsJumpAttack(player))
+            if (BV_ReachFrame(player))
+            {
+                entry = BV_HandEntry(start - bv_hand_position, finish - start, bv_hand_radius);
+                closest = start + (finish - start) * entry;
+                bv_hand_radius = bv_hand_radius + 0.001;
+            }
+            else if (BV_IsJumpAttack(player))
             {
                 entry = BV_PalmSweep(player, start, finish);
                 closest = start + (finish - start) * entry;
             }
             else closest = BV_ClosestPoint(start, finish, bv_hand_position);
             radius = bv_hand_radius;
-            if (player.bv_preparing) bv_hand_radius = radius * 0.45;
+            if (player.bv_preparing && !BV_ReachFrame(player)) bv_hand_radius = radius * 0.45;
             if (entry >= 0 && BV_Reachable(player, closest) && BV_MatchEligible(player, closest))
             {
                 if (player.bv_preparing) player.bv_charge = BV_Charge(player);
@@ -449,8 +558,7 @@ void(float dt) BV_BallStep =
     BV_IntegrateFlight(old, bv_ball.velocity, bv_ball_spin, dt, bv_ball_float, bv_ball_phase);
     bv_ball_phase = bv_step_phase;
     position = bv_step_position;
-    // Blend the hand lift into the opening flight. After release the old
-    // launch arc (including wind, drag and apex timing) is unchanged.
+    // Blend the guide hand into the toss, retaining wind and spin.
     if (bv_toss_actor != world && !bv_toss_actor.bv_serve_contact) bv_toss_actor = world;
     if (bv_toss_actor != world)
     {
@@ -459,7 +567,20 @@ void(float dt) BV_BallStep =
         fraction = BV_TossDriftFraction(bv_live_time);
         position = position + bv_toss_drift * (fraction -
             BV_TossDriftFraction(bv_live_time - dt));
-        if (bv_live_time >= bv_toss_drift_end) bv_toss_actor = world;
+        if (bv_toss_actor.bv_serve_style == BV_FLOAT_SERVE)
+        {
+            // The height left to climb on a parabola scales with time
+            // remaining squared. Fit the release to the standing palm at
+            // any practice gravity without a mid-toss drop or a new clock.
+            if (bv_live_time > 0.1001)
+            {
+                fraction = BV_Clamp(bv_toss_peak - bv_live_time, 0, 2);
+                fraction = fraction / (fraction + dt);
+                position_z = bv_toss_height + (old_z - bv_toss_height) * fraction * fraction;
+            }
+            if (bv_live_time >= bv_toss_peak) bv_toss_actor = world;
+        }
+        else if (bv_live_time >= bv_toss_drift_end) bv_toss_actor = world;
     }
     launch_velocity = bv_step_velocity;
     spin = bv_step_spin;
@@ -588,10 +709,24 @@ void(float dt) BV_SandStep =
 };
 
 void() BV_DrawContact;
+float bv_carry_start;
+float() BV_GripTurn =
+{
+    local float age;
+    age = time - bv_carry_start;
+    age = age - floor(age / 1.6) * 1.6;
+    return BV_Smooth((age - 0.12) / 0.2) - BV_Smooth((age - 0.42) / 0.2);
+};
+
 void() BV_UpdateBall =
 {
     if (bv_ball_state == BV_HELD && bv_holder != world)
+    {
         setorigin(bv_ball, BV_CarryPoint(bv_holder));
+        BV_ResetBallRotation();
+        BV_AdvanceBallRotation(BV_Heading(bv_holder.v_angle_y), BV_GripTurn() * BV_HandSign(bv_holder) * 8 * BV_PI / 180);
+        bv_ball.angles = bv_draw_angles;
+    }
     /* Retain fractional time, so changing rendering/server frame rates does
      * not change the ball flight. Cap backlog after a pause.
      */

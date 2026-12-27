@@ -8,11 +8,13 @@ import base64
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import zlib
 
-from player_assets import HERE, TAKEOFF_LIFT, iqm_harness
+from motion_contract import DOMINANT_CLIPS
+from player_assets import HERE, TAKEOFF_LIFT, FIRST_STEP, LONG_STEP, CLOSE_STEP, iqm_harness
 
 iqm_harness()
 from iqmharness.format import load
@@ -30,6 +32,11 @@ MODELS = {
     "bv_plants": ("Palms and dune grass", ("Beach",), (0, -500, 60), 1500, "Each palm sways on its own joint."),
     "bv_props": ("Beach props and surf", ("Beach",), (100, 0, 30), 900, "Umbrellas, boards, tower, surf and boats."),
 }
+
+
+for base in ("bv_athlete", "bv_hands"):
+    title, skins, target, distance, note = MODELS[base]
+    MODELS[base + "_left"] = (title + " · left-handed", skins, target, distance, note)
 
 
 def texture_png(tga):
@@ -97,6 +104,9 @@ def stroke_reviews(manifest):
     strokes["Hit · spike"] = [("approach", 0), ("takeoff", lifted), ("attack_swing", 1)] + finish
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
         strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
+        roof = "roof_"+("c" if lane == "_pike" else lane[1])
+        strokes[f"Block · {label} · two palms"] = [
+            ("block_load", 0), ("block"+lane, 1, 8), (roof, 1), ("land", 4)]
         for hand in ("l", "r"):
             fold = "fold_"+("c" if lane == "_pike" else lane[1])+"_"+hand
             strokes[f"Block · {label} · {hand.upper()} touch"] = [
@@ -107,6 +117,10 @@ def stroke_reviews(manifest):
     strokes["Dive · forward"] = [("dive", 0), ("getup", 1)]
     for side, label in (("l", "left"), ("r", "right")):
         strokes["Dive · "+label] = [("slide_"+side, 0), ("rise_"+side, 1)]
+        balance = 0 if side == "l" else 1
+        strokes["Hit · brace "+label] = strokes["Hit · spike"][:-1] + [
+            ("balance", balance, balance+1), ("rise_"+side, 0)]
+    strokes["Set · running bump"] = [("pass_load", 0), ("pass_swing", 1), ("chase_bump", 1)]
     reviews = []
     for name, parts in strokes.items():
         if not all(part[0] in clips for part in parts):
@@ -132,7 +146,8 @@ def generate_review(game, output, name):
         raise ValueError(f"cannot review an invalid export: {report['issues'][:3]}")
     title, skins, target, distance, note = MODELS[name]
     layout, data = pack(load(path))
-    clips = game/f"progs/{name}.animations.json"
+    base = name.removesuffix("_left")
+    clips = game/f"progs/{base}.animations.json"
     if clips.is_file():
         manifest = json.loads(clips.read_text())
         if any(c["start"]+c["count"] > report["frames"] for c in manifest["clips"]):
@@ -142,9 +157,24 @@ def generate_review(game, output, name):
         loop = name in ("bv_plants", "bv_props")
         manifest = dict(fps=fps, clips=[dict(name="all", start=0, count=report["frames"], loop=loop, note="",
                                              seconds=max(.1, (report["frames"]-(not loop))/fps))])
-    if name in ("bv_athlete", "bv_hands"):
-        manifest["strokes"] = stroke_reviews(manifest)
-        manifest["firstPerson"] = name == "bv_hands"
+    if base in ("bv_athlete", "bv_hands"):
+        if name != base:
+            for clip in manifest["clips"]:
+                if clip["name"] in DOMINANT_CLIPS:
+                    swap = {"Left": "Right", "Right": "Left", "left": "right", "right": "left"}
+                    clip["note"] = re.sub(r"\b(?:[Ll]eft|[Rr]ight)\b", lambda m: swap[m[0]], clip["note"])
+        strokes = stroke_reviews(manifest)
+        strokes.sort(key=lambda s: s["name"] != "Hit · spike")
+        approach = next(c for c in manifest["clips"] if c["name"] == "approach")
+        strokes[0]["note"] = approach["note"]
+        if base == "bv_athlete":
+            steps = "LRL" if base == name else "RLR"
+            manifest["steps"] = [
+                dict(label=f"{label} {foot}", frame=round(phase * (approach["count"] - 1)))
+                for label, foot, phase in zip(("Setup", "Brake", "Close"), steps,
+                                               (FIRST_STEP, LONG_STEP, CLOSE_STEP))]
+        manifest["strokes"] = strokes
+        manifest["firstPerson"] = base == "bv_hands"
     if name == "bv_ball":
         # The ball's print faces the in-game studio camera on the -X side.
         manifest["reverseFront"] = True

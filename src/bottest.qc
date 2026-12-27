@@ -205,6 +205,10 @@ void() BV_BotTestObserve =
     }
     if (bv_touch_actor == bv_opponent1 && !bv_bot_test_contact)
     {
+        local vector offset;
+        offset = bv_display_entry - bv_opponent1.origin;
+        dprint("BEACH DIVE ", ftos(bv_opponent1.frame), " ", ftos(offset * BV_Heading(bv_opponent1.angles_y)));
+        dprint(" ", ftos(offset * BV_Heading(bv_opponent1.angles_y + 90)), " ", ftos(offset_z), "\n");
         bv_bot_test_contact = time;
         if (bv_opponent1.bv_kind == BV_PASS && bv_opponent1.bv_contact_note == BV_NOTE_DIVE &&
             bv_opponent1.bv_quality < 0.8 && bv_opponent1.bv_recover_until >= time + 0.74)
@@ -217,7 +221,7 @@ void() BV_BotTestObserve =
         bv_bot_test_recovery = TRUE;
         if (bv_opponent1.frame >= BV_ANIM_GETUP + 4 &&
             bv_opponent1.frame < BV_ANIM_GETUP + BV_ANIM_GETUP_COUNT &&
-            fabs(bv_opponent1.origin_x - 148) < 3)
+            fabs(bv_opponent1.origin_x - 135.36) < 3)
             dprint("BEACH BOT PASS grounded-getup\n");
         else dprint("BEACH BOT FAIL grounded-getup\n");
         if (!bv_opponent1.bv_preparing && bv_opponent1.bv_recover_until > time &&

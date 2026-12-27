@@ -1,14 +1,14 @@
 {
   "schema": "beachvolley.animations.v1",
   "fps": 24,
-  "frames": 1012,
+  "frames": 1023,
   "axes": "X forward, Y athlete left, Z up; soles -24; entity motion owns translation",
   "reference": "Anders Mol / Christian S\u00f8rum: Norway kit, athletic silhouette, full mirrored sun shield",
   "clips": [
     {
       "name": "ready",
       "start": 0,
-      "count": 29,
+      "count": 12,
       "seconds": 1.2,
       "loop": true,
       "contact": null,
@@ -16,7 +16,7 @@
     },
     {
       "name": "run",
-      "start": 29,
+      "start": 12,
       "count": 36,
       "seconds": 0.64,
       "loop": true,
@@ -25,7 +25,7 @@
     },
     {
       "name": "jog",
-      "start": 65,
+      "start": 48,
       "count": 32,
       "seconds": 0.64,
       "loop": true,
@@ -34,7 +34,7 @@
     },
     {
       "name": "backpedal",
-      "start": 97,
+      "start": 80,
       "count": 30,
       "seconds": 0.64,
       "loop": true,
@@ -43,7 +43,7 @@
     },
     {
       "name": "shuffle_l",
-      "start": 127,
+      "start": 110,
       "count": 30,
       "seconds": 0.64,
       "loop": true,
@@ -52,7 +52,7 @@
     },
     {
       "name": "shuffle_r",
-      "start": 157,
+      "start": 140,
       "count": 30,
       "seconds": 0.64,
       "loop": true,
@@ -61,7 +61,7 @@
     },
     {
       "name": "split_step",
-      "start": 187,
+      "start": 170,
       "count": 10,
       "seconds": 0.36,
       "loop": false,
@@ -70,7 +70,7 @@
     },
     {
       "name": "pass_load",
-      "start": 197,
+      "start": 180,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -79,7 +79,7 @@
     },
     {
       "name": "pass_swing",
-      "start": 204,
+      "start": 187,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -88,7 +88,7 @@
     },
     {
       "name": "pass_swing_l",
-      "start": 209,
+      "start": 192,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -97,7 +97,7 @@
     },
     {
       "name": "pass_swing_r",
-      "start": 214,
+      "start": 197,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -106,7 +106,7 @@
     },
     {
       "name": "pass_swing_low",
-      "start": 219,
+      "start": 202,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -115,7 +115,7 @@
     },
     {
       "name": "pass",
-      "start": 224,
+      "start": 207,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -124,7 +124,7 @@
     },
     {
       "name": "pass_l",
-      "start": 243,
+      "start": 226,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -133,7 +133,7 @@
     },
     {
       "name": "pass_r",
-      "start": 262,
+      "start": 245,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -142,7 +142,7 @@
     },
     {
       "name": "pass_low",
-      "start": 281,
+      "start": 264,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -151,7 +151,7 @@
     },
     {
       "name": "set_load",
-      "start": 300,
+      "start": 283,
       "count": 11,
       "seconds": 0.42,
       "loop": false,
@@ -160,7 +160,7 @@
     },
     {
       "name": "set_touch",
-      "start": 311,
+      "start": 294,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -169,7 +169,7 @@
     },
     {
       "name": "set_touch_split",
-      "start": 316,
+      "start": 299,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -178,7 +178,7 @@
     },
     {
       "name": "set",
-      "start": 321,
+      "start": 304,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -187,7 +187,7 @@
     },
     {
       "name": "set_split",
-      "start": 340,
+      "start": 323,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -196,7 +196,7 @@
     },
     {
       "name": "bump_set",
-      "start": 359,
+      "start": 342,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -205,7 +205,7 @@
     },
     {
       "name": "back_set",
-      "start": 378,
+      "start": 361,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -214,7 +214,7 @@
     },
     {
       "name": "jump_set",
-      "start": 397,
+      "start": 380,
       "count": 12,
       "seconds": 0.46,
       "loop": false,
@@ -223,7 +223,7 @@
     },
     {
       "name": "approach",
-      "start": 409,
+      "start": 392,
       "count": 37,
       "seconds": 0.6,
       "loop": false,
@@ -232,7 +232,7 @@
     },
     {
       "name": "takeoff",
-      "start": 446,
+      "start": 429,
       "count": 18,
       "seconds": 0.28,
       "loop": false,
@@ -241,7 +241,7 @@
     },
     {
       "name": "attack_load",
-      "start": 464,
+      "start": 447,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -250,7 +250,7 @@
     },
     {
       "name": "attack_swing",
-      "start": 471,
+      "start": 454,
       "count": 17,
       "seconds": 0.2,
       "loop": false,
@@ -259,7 +259,7 @@
     },
     {
       "name": "spike",
-      "start": 488,
+      "start": 471,
       "count": 31,
       "seconds": 0.5,
       "loop": false,
@@ -268,7 +268,7 @@
     },
     {
       "name": "roll",
-      "start": 519,
+      "start": 502,
       "count": 23,
       "seconds": 0.36,
       "loop": false,
@@ -277,7 +277,7 @@
     },
     {
       "name": "cut",
-      "start": 542,
+      "start": 525,
       "count": 31,
       "seconds": 0.5,
       "loop": false,
@@ -286,7 +286,7 @@
     },
     {
       "name": "jump_serve",
-      "start": 573,
+      "start": 556,
       "count": 30,
       "seconds": 0.478,
       "loop": false,
@@ -295,7 +295,7 @@
     },
     {
       "name": "float_load",
-      "start": 603,
+      "start": 586,
       "count": 28,
       "seconds": 0.446,
       "loop": false,
@@ -304,7 +304,7 @@
     },
     {
       "name": "float_serve",
-      "start": 631,
+      "start": 614,
       "count": 28,
       "seconds": 0.45,
       "loop": false,
@@ -313,7 +313,7 @@
     },
     {
       "name": "attack_land",
-      "start": 659,
+      "start": 642,
       "count": 13,
       "seconds": 0.5,
       "loop": false,
@@ -322,7 +322,7 @@
     },
     {
       "name": "poke",
-      "start": 672,
+      "start": 655,
       "count": 9,
       "seconds": 0.34,
       "loop": false,
@@ -331,7 +331,7 @@
     },
     {
       "name": "block_load",
-      "start": 681,
+      "start": 664,
       "count": 8,
       "seconds": 0.28,
       "loop": false,
@@ -340,7 +340,7 @@
     },
     {
       "name": "block_pike",
-      "start": 689,
+      "start": 672,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -349,7 +349,7 @@
     },
     {
       "name": "block_l",
-      "start": 705,
+      "start": 688,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -358,7 +358,7 @@
     },
     {
       "name": "block_r",
-      "start": 721,
+      "start": 704,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -367,7 +367,7 @@
     },
     {
       "name": "peel",
-      "start": 737,
+      "start": 720,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -376,7 +376,7 @@
     },
     {
       "name": "dive",
-      "start": 751,
+      "start": 734,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -385,7 +385,7 @@
     },
     {
       "name": "pancake",
-      "start": 764,
+      "start": 747,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -394,7 +394,7 @@
     },
     {
       "name": "getup",
-      "start": 777,
+      "start": 760,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -403,7 +403,7 @@
     },
     {
       "name": "land",
-      "start": 794,
+      "start": 777,
       "count": 8,
       "seconds": 0.3,
       "loop": false,
@@ -412,7 +412,7 @@
     },
     {
       "name": "carry",
-      "start": 802,
+      "start": 785,
       "count": 3,
       "seconds": 0.1,
       "loop": false,
@@ -421,7 +421,7 @@
     },
     {
       "name": "receive_read",
-      "start": 805,
+      "start": 788,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -430,7 +430,7 @@
     },
     {
       "name": "fold_c_l",
-      "start": 819,
+      "start": 802,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -439,7 +439,7 @@
     },
     {
       "name": "fold_c_r",
-      "start": 826,
+      "start": 809,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -448,7 +448,7 @@
     },
     {
       "name": "fold_l_l",
-      "start": 833,
+      "start": 816,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -457,7 +457,7 @@
     },
     {
       "name": "fold_l_r",
-      "start": 840,
+      "start": 823,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -466,7 +466,7 @@
     },
     {
       "name": "fold_r_l",
-      "start": 847,
+      "start": 830,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -475,7 +475,7 @@
     },
     {
       "name": "fold_r_r",
-      "start": 854,
+      "start": 837,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -484,8 +484,8 @@
     },
     {
       "name": "ack",
-      "start": 861,
-      "count": 15,
+      "start": 844,
+      "count": 7,
       "seconds": 0.6,
       "loop": false,
       "contact": null,
@@ -493,8 +493,8 @@
     },
     {
       "name": "pump",
-      "start": 876,
-      "count": 17,
+      "start": 851,
+      "count": 9,
       "seconds": 0.65,
       "loop": false,
       "contact": null,
@@ -502,7 +502,7 @@
     },
     {
       "name": "slap_up",
-      "start": 893,
+      "start": 860,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -511,7 +511,7 @@
     },
     {
       "name": "slap_down",
-      "start": 907,
+      "start": 874,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -520,7 +520,7 @@
     },
     {
       "name": "slide_l",
-      "start": 921,
+      "start": 888,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -529,7 +529,7 @@
     },
     {
       "name": "rise_l",
-      "start": 934,
+      "start": 901,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -538,7 +538,7 @@
     },
     {
       "name": "slide_r",
-      "start": 951,
+      "start": 918,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -547,7 +547,7 @@
     },
     {
       "name": "rise_r",
-      "start": 964,
+      "start": 931,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -555,8 +555,134 @@
       "note": ""
     },
     {
-      "name": "cut_away",
+      "name": "save_l",
+      "start": 948,
+      "count": 4,
+      "seconds": 0.36,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "runout_l",
+      "start": 952,
+      "count": 4,
+      "seconds": 0.36,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "save_r",
+      "start": 956,
+      "count": 4,
+      "seconds": 0.36,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "runout_r",
+      "start": 960,
+      "count": 4,
+      "seconds": 0.36,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "dig",
+      "start": 964,
+      "count": 4,
+      "seconds": 0.45,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "yield",
+      "start": 968,
+      "count": 3,
+      "seconds": 0.3,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "signal",
+      "start": 971,
+      "count": 2,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "kneel",
+      "start": 973,
+      "count": 2,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "assist",
+      "start": 975,
+      "count": 2,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "chase_bump",
+      "start": 977,
+      "count": 4,
+      "seconds": 0.36,
+      "loop": false,
+      "contact": 0,
+      "note": ""
+    },
+    {
+      "name": "balance",
       "start": 981,
+      "count": 2,
+      "seconds": 0.1,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "roof_c",
+      "start": 983,
+      "count": 3,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "roof_l",
+      "start": 986,
+      "count": 3,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "roof_r",
+      "start": 989,
+      "count": 3,
+      "seconds": 0.2,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "cut_away",
+      "start": 992,
       "count": 31,
       "seconds": 0.5,
       "loop": false,

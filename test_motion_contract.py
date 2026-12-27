@@ -10,10 +10,41 @@ import player_assets
 from iqmharness.format import load
 from iqmharness.quality import check
 from iqmharness.skin import deform, matrices
-from motion_contract import stroke_contract
+from motion_contract import left_variant, stroke_contract
 
 
 class StrokeContract(unittest.TestCase):
+    def test_attack_setup_brake_and_close(self):
+        clip = next(c for c in player_assets.CLIPS if c.name == "approach")
+        # Identify each landing from the actual sole vertices. The first and
+        # last foot are the guide side, the braking heel is the hitting side.
+        for suffix, guide, hitting in (("", ".L", ".R"), ("_left", ".R", ".L")):
+            model = load(player_assets.HERE/f"resources/models/bv_athlete{suffix}.iqm")
+            mesh = model.meshes[0]
+            names = [j.name for j in model.joints]
+            bones = [names[max(w, key=w.get)] for w in mesh.weights]
+            soles = {side: [i for i, name in enumerate(bones) if name == "foot"+side]
+                     for side in (guide, hitting)}
+            contacts = []
+            for frame in (4, 14, 20, 23):
+                pose = model.frames[clip.start+frame].pose
+                points = deform(mesh, matrices(model, clip.start+frame))[0]
+                grounded = set()
+                for side, indices in soles.items():
+                    height = 24 + min(points[i][2] for i in indices)
+                    self.assertGreater(height, -.6)
+                    if height < .5:
+                        grounded.add(side)
+                contacts.append(grounded)
+                lead = (pose[names.index("foot"+guide)][1][0] -
+                        pose[names.index("foot"+hitting)][1][0])
+                with self.subTest(hand=hitting, frame=frame):
+                    if frame == 14:
+                        self.assertLess(lead, -18)
+                    else:
+                        self.assertGreater(lead, 4)
+            self.assertEqual(contacts, [{guide}, {hitting}, {guide, hitting}, {guide, hitting}])
+
     def test_planted_feet_cancel_world_travel(self):
         model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
         names = [j.name for j in model.joints]
@@ -94,6 +125,21 @@ class StrokeContract(unittest.TestCase):
                               for a, b in zip(held, release)) - ball_assets.RADIUS
                     with self.subTest(model=name, clip=clip, step=i):
                         self.assertAlmostEqual(gap, 0, delta=.9 if i else .08)
+
+    def test_grip_turn_and_low_partner_tap(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for name, eye in (("hands", 27), ("athlete", 0)):
+            model = load(player_assets.HERE/f"resources/models/bv_{name}.iqm")
+            for side in (".L", ".R"):
+                vertices = self.hand_vertices(model, starts["carry"]+1, side)
+                gap = min(math.dist(p, (17, 0, 20-eye)) for p in vertices) - ball_assets.RADIUS
+                self.assertLess(abs(gap), .08, (name, side, gap))
+        low = self.hand_vertices(model, starts["kneel"]+1, ".R")
+        high = self.hand_vertices(model, starts["assist"]+1, ".L")
+        # Both face inward from the real stop distance. Ignore the wrists.
+        gap = min(math.dist(a, (39-x, -y, z)) for x, y, z in high if x > 17
+                  for a in low if a[0] > 17)
+        self.assertLess(gap, .2)
 
     def test_block_contact_and_retraction(self):
         model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
@@ -214,6 +260,12 @@ class StrokeContract(unittest.TestCase):
             self.assertEqual(report["motion_checks"]["transitions"], 30 if view else 29)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
 
+            # Run the mirrored constraints on the shipped left-handed bytes.
+            _, mirrored = left_variant(model, contract)
+            left = load(player_assets.HERE/"resources/models"/(name+"_left.iqm"))
+            report = check(left, contract=mirrored, poses=0)
+            self.assertTrue(report["passed"], report["issues"])
+
             # Simulate a grip opening halfway through the receive, then a
             # dropped guard between preparation and a lateral block.
             starts = {c["name"]: c["start"] for c in clips}
@@ -231,7 +283,11 @@ class StrokeContract(unittest.TestCase):
             model.frames[starts["fold_c_l"]+2].pose = model.frames[starts["fold_c_r"]+2].pose
             model.frames[starts["approach"]+17].pose = model.frames[starts["ready"]].pose
             model.frames[starts["slide_l"]+12].pose = model.frames[starts["slide_r"]+12].pose
+            model.frames[starts["save_l"]].pose = model.frames[starts["save_r"]].pose
+            model.frames[starts["dig"]+1].pose = model.frames[starts["dig"]].pose
             issues = check(model, contract=contract, poses=0)["issues"]
+            for rule in ("leading arm", "early hand separation"):
+                self.assertTrue(any(i.get("rule") == rule for i in issues), rule)
             backswing = "sweep behind camera .R" if view else "long backswing .R"
             self.assertTrue(any(i.get("rule") == backswing for i in issues))
             self.assertTrue(any(i.get("rule") == "low brace" for i in issues))
@@ -246,6 +302,20 @@ class StrokeContract(unittest.TestCase):
                                     for i in issues))
             self.assertTrue(any(i.get("rule") == "back release .R" and i["frame"] == starts["back_set"]+4
                                 for i in issues))
+
+    def test_scramble_reviews_match_both_rigs(self):
+        from model_review import stroke_reviews
+        clips = {c.name: c for c in player_assets.CLIPS}
+        for manifest in (player_assets.animation_manifest(), hand_assets.hand_manifest()):
+            reviews = {s["name"]: s["order"] for s in stroke_reviews(manifest)}
+            for i, (label, lane) in enumerate((("left", "l"), ("right", "r"))):
+                order = reviews["Hit · brace "+label]
+                brace = order.index(clips["rise_"+lane].start)
+                self.assertEqual(order[brace-1], clips["balance"].start+i)
+            for label, lane in (("center", "c"), ("left", "l"), ("right", "r")):
+                order = reviews[f"Block · {label} · two palms"]
+                self.assertIn(clips["roof_"+lane].start+1, order)
+            self.assertIn(clips["chase_bump"].start+1, reviews["Set · running bump"])
 
     def test_set_reviews_share_contact_and_release_timing(self):
         from model_review import stroke_reviews

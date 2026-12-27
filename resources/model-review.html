@@ -13,6 +13,7 @@ select,button{color:#e6edf2;background:#253a47;border:1px solid #436274;border-r
 <label for="clip">Clip</label><select id="clip"></select><p id="note"></p>
 <div class="row"><button id="play">Pause</button><select id="speed" aria-label="Playback speed"><option value="1">1× speed</option><option value=".5">½ speed</option><option value=".25">¼ speed</option></select></div>
 <label for="scrub">Timeline <span id="pose"></span></label><input id="scrub" type="range" min="0" max="1" step=".001" value="0">
+<div id="steps"></div>
 <label for="skin">Skin</label><select id="skin"></select>
 <div class="row"><button id="front">Front</button><button id="quarter">Quarter</button><button id="side">Side</button></div>
 <button id="player" hidden>Player view</button>
@@ -67,6 +68,21 @@ $('front').onclick=()=>{playerView=false;yaw=0;lift=.08};$('quarter').onclick=()
 canvas.onpointerdown=e=>{playerView=false;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=()=>drag=null;
 canvas.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.006;lift=Math.max(-.4,Math.min(1.4,lift+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
 canvas.onwheel=e=>{e.preventDefault();playerView=false;distance=Math.max(manifest.distance*.2,Math.min(manifest.distance*2.5,distance*Math.exp(e.deltaY*.001)))};
+if(manifest.steps){
+  $('speed').value='.5';
+  $('steps').className='row';
+  for(const step of manifest.steps){
+    const button=document.createElement('button');
+    button.textContent=step.label;
+    button.onclick=()=>{
+      $('clip').value=0;
+      choose(0);
+      time=clip.times[step.frame];
+      play(false);
+    };
+    $('steps').append(button);
+  }
+}
 const blend=new Float32Array(joints*12);
 function skin(a,b,t){const key=`${a} ${b} ${t}`;if(key===shown)return;shown=key;const A=a*joints*12,B=b*joints*12;
 for(let i=0;i<blend.length;i++)blend[i]=poses[A+i]+(poses[B+i]-poses[A+i])*t;

@@ -3,6 +3,7 @@
 var float autocvar_bv_match_points = 7;
 entity(vector position, float side, float shirt) BV_SpawnBot;
 float bv_slap_at;
+entity bv_check_on;
 void() BV_UpdateBots;
 
 float(entity actor) BV_Team =
@@ -24,7 +25,7 @@ void() BV_StopMatch =
     bv_feeder = world;
     bv_touch_actor = world;
     bv_touch_was_block = FALSE;
-    bv_server = world;
+    bv_server = bv_check_on = world;
     bv_seam_owner = world;
     bv_ball_state = BV_IDLE;
     bv_sand_velocity = bv_sand_impact = '0 0 0';
@@ -46,6 +47,7 @@ void() BV_StopMatch =
 void(entity actor, vector position) BV_ResetActor =
 {
     BV_ResetBlock(actor);
+    BV_EquipAthlete(actor);
     setorigin(actor, position);
     actor.velocity = '0 0 0';
     actor.flags = actor.flags | FL_ONGROUND;
@@ -76,6 +78,7 @@ void() BV_MatchServe =
     local float rotation;
     bv_seam_owner = world;
     bv_seam_until = 0;
+    bv_check_on = world;
     bv_home_receiver = bv_away_receiver = world;
     BV_ResetActor(bv_match_owner, '-185 -58 24');
     if (bv_serving_team > 0)
@@ -156,6 +159,12 @@ void(float winner, string reason) BV_MatchPoint =
     bv_match_phase = BV_MATCH_POINT;
     bv_slap_at = 0;
     bv_match_next = time + 2;
+    bv_check_on = world;
+    if (winner < 0 && vlen(bv_opponent1.origin - bv_opponent2.origin) <= 78)
+    {
+        if (bv_opponent1.bv_low_until > time) bv_check_on = bv_opponent1;
+        else if (bv_opponent2.bv_low_until > time) bv_check_on = bv_opponent2;
+    }
     bv_match_owner.bv_message = reason;
     bv_point_reason = BV_RESULT_IN;
     if (reason == "OUT") bv_point_reason = BV_RESULT_OUT;
@@ -217,6 +226,8 @@ float(entity player) BV_MatchContact =
     {
         bv_match_phase = BV_MATCH_RALLY;
         bv_serve_pending = TRUE;
+        if (side > 0) bv_opponent1.bv_signal_until = time + 0.18;
+        else bv_partner.bv_signal_until = time + 0.18;
         if (side > 0) bv_match_owner.bv_split_until = bv_partner.bv_split_until = time + 0.14;
         else bv_opponent1.bv_split_until = bv_opponent2.bv_split_until = time + 0.14;
     }

@@ -32,7 +32,7 @@ Soft contact shading between the fingers is baked into vertex colours.
   release. A split step reaches farther forward. A back set takes the
   hands above the eyes.
 - Carry. Both palms support the ball before the toss. The release blends from
-  this same pose into the left hand for a float or the right for topspin.
+  this same pose into the guide hand for a float or the hitting hand for topspin.
 - On a float serve the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
@@ -45,13 +45,14 @@ Soft contact shading between the fingers is baked into vertex colours.
   elbow draws back.
   The palm meets the ball as the elbow straightens, then
   the wrist folds while the arm is still high. The jump serve starts with
-  the hitting hand tossing the ball. It follows the ball up, meets the left
+  the hitting hand tossing the ball. It follows the ball up, meets the guide
   hand at the top of the lift, then draws back like the spike.
 - Block. The hands rise vertically from a bent-elbow guard, then drive
   forward as the palms tilt down. The thumbs open away from the index
   fingers while the other fingers stay long and spread. A lateral press
-  shifts both hands and turns the outside palm inward. On a touch, the nearer
-  wrist folds over the ball first. Both arms retract before landing.
+  shifts both hands and turns the outside palm inward. Both wrists turn
+  down on a square two-palm block. On an edge touch the nearer wrist
+  folds first. Both arms retract before landing.
 - Cut shots: the forearm and wrist turn across the ball, with separate inward
   and wrist-away follow-throughs. A short spike (`F`, depth below −0.2) whose
   stored heading turns more than about 20° during preparation (`Shift` + mouse)
@@ -60,7 +61,7 @@ Soft contact shading between the fingers is baked into vertex colours.
 
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
-contacts and placement. The model contains 1012 poses: the first 981
+contacts and placement. The model contains 1023 poses: the first 992
 retain the body frame ranges; 31 additional poses supply wrist-away.
 Live play sends a pose every server step during swings, serves and sprints, and
 at Quake's 0.1-second blending pace otherwise.
@@ -74,10 +75,10 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first 24 choices show entire movements, followed by single clips. Drag
+The first 30 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
-1012 poses before it replaces an existing file.
+1023 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 

@@ -17,15 +17,16 @@ void(entity player, float style) BV_CheckCarry =
         ((style == BV_FLOAT_SERVE && player.frame == BV_ANIM_FLOAT_LOAD + BV_FLOAT_LOAD_RELEASE) ||
          (style == BV_TOPSPIN_SERVE && player.frame == BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE)));
     // The jump toss ends up over the hitting shoulder.
-    reference = player.origin + '22 0 43';
+    reference = player.origin + BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
     if (style == BV_TOPSPIN_SERVE) reference = player.origin + '9 -4 43';
     launch = bv_ball.velocity;
     i = 0;
     worst = 0;
-    while (launch_z > 0 && i < 200)
+    while ((launch_z > 0 || bv_toss_actor != world) && i < 200)
     {
         previous = bv_ball.origin;
         BV_IntegrateFlight(reference, launch, '0 0 0', BV_STEP, 0, 0);
+        if (style == BV_FLOAT_SERVE) bv_step_position_z = reference_z;
         reference = bv_step_position;
         launch = bv_step_velocity;
         BV_BallStep(BV_STEP);

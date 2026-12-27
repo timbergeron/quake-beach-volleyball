@@ -1,12 +1,14 @@
 {
   "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-  "progs_sha256": "ae16d4dbcec35ed57ca4030cbe3a4b9c21c00bd701df021b84aaa62ba5b823b2",
-  "csprogs_sha256": "c1451e381e0422b2428efe58e30eaa491e90049f8ff63d046218fbaaa2842447",
+  "progs_sha256": "7e1f4e2096897499663bae0efdbdf8018592e7b67faaaf35a193891e3462aa79",
+  "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
   "map_sha256": "98a47db8c1e9a73f3c118c55ddcf620baad2814ab6e77a616cb72794a3c03cb4",
   "models_sha256": {
-    "bv_athlete.iqm": "c79f0ff466fb3312b3a6ee4d903eca909f2c728f59b87db08bb9fb98066ab8e5",
+    "bv_athlete.iqm": "ec25512c3b4cef6737896e669a7c01cec2a983149209d69dd8751e7188cce11d",
+    "bv_athlete_left.iqm": "74ed2fe9f7c82812e508420df916b20c1a5d7c6a9a6698d66286a11f22357f15",
     "bv_ball.iqm": "7cbaafb33091b29ee0fc3f622b83516a2600594875e8ecc5bfd8924ac07dcaa6",
-    "bv_hands.iqm": "6a6e8e80eaad57b225d89d890f38b263ef6e76eac907690b6bf6fb41cfdb6b4a",
+    "bv_hands.iqm": "25ec3c4c9227edcfc25bc5fd2d9b07e83517c822d01583b93f79baa281993ab5",
+    "bv_hands_left.iqm": "64bf78361e4a57acf9b66717ed55e5d47e38c78b35f9ba44039d5080f5120e78",
     "bv_net.iqm": "a9bf6b716c4b7c7e06c160dd38260ef5986370332ec47ee1a6451f6780239060",
     "bv_plants.iqm": "6f1fd3070024b68185ac0577311868a048a403abb0bfc8359b49e1ac5951b8d0",
     "bv_props.iqm": "965a66cef3646ebe42fe6115d53ca01669b100cb5d4309efb9e8bf5795996a13"
@@ -513,12 +515,14 @@
         "moving-palm-sweeps-first-entry",
         "wide-set-misses-palm",
         "manual-release-keeps-slight-edge-tolerance",
+        "manual-edge-does-not-extend-forward",
         "airborne-hitter-holds-net-facing",
         "turn-limited-through-landing",
         "descending-set-waits-for-fingers",
         "moving-palm-sweeps-first-entry",
         "wide-set-misses-palm",
         "manual-release-keeps-slight-edge-tolerance",
+        "manual-edge-does-not-extend-forward",
         "airborne-hitter-holds-net-facing",
         "turn-limited-through-landing",
         "side-slide-keeps-chest-open",
@@ -542,19 +546,145 @@
         "cover-ready-low",
         "cover-clears-landing-lane",
         "clean-lane-releases-cover",
+        "single-palm-returns-to-cover",
         "rebound-reassigns-cover-to-dig",
         "covered-rebound-is-legal-first-touch",
         "setter-covers-inside-blocked-lane",
         "cover-ready-low",
         "cover-clears-landing-lane",
         "clean-lane-releases-cover",
+        "single-palm-returns-to-cover",
         "rebound-reassigns-cover-to-dig",
         "covered-rebound-is-legal-first-touch",
         "sand-scores-at-first-impact",
         "dead-ball-bounces-beyond-line",
         "rolling-sand-friction",
         "roll-stops-without-rescore",
-        "serve-clears-dead-ball"
+        "serve-clears-dead-ball",
+        "launch-cannot-dig",
+        "dive-misses-outside-forearms",
+        "dive-sweep-uses-extended-pose",
+        "dive-rebounds-once-in-both-views",
+        "launch-cannot-dig",
+        "dive-misses-outside-forearms",
+        "dive-sweep-uses-extended-pose",
+        "dive-rebounds-once-in-both-views",
+        "launch-cannot-dig",
+        "dive-misses-outside-forearms",
+        "dive-sweep-uses-extended-pose",
+        "dive-rebounds-once-in-both-views",
+        "launch-cannot-dig",
+        "dive-misses-outside-forearms",
+        "dive-sweep-uses-extended-pose",
+        "dive-rebounds-once-in-both-views",
+        "high-center-gap-beats-fingers",
+        "outside-edge-clears-hand",
+        "high-brush-turns-up-and-out",
+        "brush-folds-contacted-hand-without-power",
+        "mirror-fingertip-deflection",
+        "shifted-press-opens-opposite-edge",
+        "drive-sinks-into-low-dig",
+        "dig-parts-early",
+        "soft-ball-keeps-pass-lift",
+        "late-seam-check-has-one-owner",
+        "seam-loser-withdraws",
+        "only-caller-digs-the-seam",
+        "partner-signals-behind-back",
+        "turn-grip-keeps-ball-seated",
+        "signal-through-toss-preserves-panels",
+        "signal-held-through-strike",
+        "serve-releases-signal",
+        "helper-steps-to-palm-distance",
+        "low-partner-tap-synchronized",
+        "serve-interrupts-low-tap",
+        "runner-reaches-shank-in-stride",
+        "one-arm-second-touch-to-mate",
+        "outside-foot-brakes-before-turn",
+        "runout-releases-steering",
+        "runner-reaches-shank-in-stride",
+        "one-arm-second-touch-to-mate",
+        "outside-foot-brakes-before-turn",
+        "runout-releases-steering",
+        "runner-reaches-shank-in-stride",
+        "angled-third-touch-high-infield",
+        "outside-foot-brakes-before-turn",
+        "runout-releases-steering",
+        "runner-reaches-shank-in-stride",
+        "angled-third-touch-high-infield",
+        "outside-foot-brakes-before-turn",
+        "runout-releases-steering",
+        "float-toss-arrives-over-palm",
+        "float-hits-both-palms-at-launch",
+        "float-flies-forward-from-palm",
+        "float-toss-arrives-over-palm",
+        "float-hits-both-palms-at-launch",
+        "float-flies-forward-from-palm",
+        "float-toss-arrives-over-palm",
+        "float-hits-both-palms-at-launch",
+        "float-flies-forward-from-palm",
+        "left-kit-matches-view",
+        "gravity-keeps-float-toss-in-reach",
+        "gravity-keeps-float-toss-in-reach",
+        "both-palms-cover-center",
+        "roof-presses-down-once",
+        "roof-retracts-before-landing",
+        "roof-shifts-with-press",
+        "both-wrists-follow-lane",
+        "manual-reverse-bump-keeps-aim",
+        "setup-long-quick-close",
+        "plants-behind-hitting-shoulder",
+        "close-lines-up-striking-palm",
+        "setup-long-quick-close",
+        "plants-behind-hitting-shoulder",
+        "close-lines-up-striking-palm",
+        "setup-long-quick-close",
+        "plants-behind-hitting-shoulder",
+        "close-lines-up-striking-palm",
+        "setup-long-quick-close",
+        "plants-behind-hitting-shoulder",
+        "close-lines-up-striking-palm",
+        "passer-opens-outside-setter",
+        "outside-route-closes-for-plant",
+        "short-pass-skips-outside-route",
+        "passer-opens-outside-setter",
+        "outside-route-closes-for-plant",
+        "short-pass-skips-outside-route",
+        "moving-gather-before-dish",
+        "moving-dish-no-sideways-snap",
+        "moving-gather-before-dish",
+        "moving-dish-no-sideways-snap",
+        "retreating-platform-returns-high",
+        "bump-set-stays-in-hitting-lane",
+        "knee-lift-before-turn",
+        "retreating-platform-returns-high",
+        "bump-set-stays-in-hitting-lane",
+        "knee-lift-before-turn",
+        "spike-carries-approach-speed",
+        "post-hit-air-drift",
+        "hold-plant-through-weight-transfer",
+        "first-step-releases-plant",
+        "spike-carries-approach-speed",
+        "post-hit-air-drift",
+        "hold-plant-through-weight-transfer",
+        "first-step-releases-plant",
+        "spike-carries-approach-speed",
+        "post-hit-air-drift",
+        "free-leg-before-brace",
+        "hold-plant-through-weight-transfer",
+        "brace-on-leading-hand",
+        "first-step-releases-plant",
+        "spike-carries-approach-speed",
+        "post-hit-air-drift",
+        "free-leg-before-brace",
+        "hold-plant-through-weight-transfer",
+        "brace-on-leading-hand",
+        "first-step-releases-plant",
+        "cover-brakes-on-outside-hip",
+        "brake-never-arms-dive",
+        "brake-yields-to-next-read",
+        "cover-brakes-on-outside-hip",
+        "brake-never-arms-dive",
+        "brake-yields-to-next-read"
       ],
       "screenshot": null,
       "contact_screenshot": null,
@@ -626,12 +756,14 @@
       "name": "match",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 0.55,
-          "drive_degrees": -22.0
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": 0.44,
+          "drive_degrees": -11.0
         }
       ],
       "passes": [
+        "hands-up-before-set",
         "spike-palm-impact",
         "bounded-rally-turns",
         "smooth-ground-recovery",
@@ -646,9 +778,10 @@
       "name": "match-set",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 0.71,
-          "drive_degrees": -13.0
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": 0.04,
+          "drive_degrees": 9.0
         }
       ],
       "passes": [
@@ -664,6 +797,10 @@
     },
     {
       "name": "bot-dive",
+      "dive_gaps_cm": {
+        ".L": 0.05,
+        ".R": -0.053
+      },
       "passes": [
         "physical-dive-and-pose",
         "live-emergency-dig",
@@ -676,6 +813,10 @@
     },
     {
       "name": "bot-dive-fast",
+      "dive_gaps_cm": {
+        ".L": 0.05,
+        ".R": -0.053
+      },
       "passes": [
         "physical-dive-and-pose",
         "live-emergency-dig",
@@ -748,14 +889,16 @@
       "name": "match-topspin",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 0.77,
-          "drive_degrees": -21.0
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": 0.25,
+          "drive_degrees": -10.0
         }
       ],
       "passes": [
         "forward-plant-and-flight",
         "opponent-jump-topspin",
+        "hands-up-before-set",
         "spike-palm-impact",
         "timed-dip-and-setter-cover",
         "bounded-rally-turns",
@@ -770,9 +913,10 @@
       "name": "match-fast",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 0.21,
-          "drive_degrees": -13.0
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": -0.56,
+          "drive_degrees": 8.0
         }
       ],
       "passes": [
@@ -790,9 +934,10 @@
       "name": "match-seam",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 0.29,
-          "drive_degrees": -13.0
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": -0.09,
+          "drive_degrees": 8.0
         }
       ],
       "passes": [
@@ -811,18 +956,62 @@
       "name": "match-drive",
       "strikes": [
         {
-          "frame": 487,
-          "gap_cm": 1.97,
+          "frame": 470,
+          "hand": "R",
+          "gap_cm": 1.21,
           "drive_degrees": 0.0
         }
       ],
       "passes": [
+        "hands-up-before-set",
         "spike-palm-impact",
         "bounded-rally-turns",
         "live-first-person-drive",
         "point-scored-once"
       ],
       "screenshot": "match-drive.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "match-left",
+      "strikes": [
+        {
+          "frame": 470,
+          "hand": "L",
+          "gap_cm": 1.22,
+          "drive_degrees": 0.0
+        }
+      ],
+      "passes": [
+        "hands-up-before-set",
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "live-first-person-drive",
+        "point-scored-once"
+      ],
+      "screenshot": "match-left.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "match-left-bot",
+      "strikes": [
+        {
+          "frame": 470,
+          "hand": "L",
+          "gap_cm": -0.56,
+          "drive_degrees": 9.0
+        }
+      ],
+      "passes": [
+        "set-nests-and-releases",
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "live-receive-set-attack-return",
+        "point-scored-once"
+      ],
+      "screenshot": "match-left-bot.tga",
       "contact_screenshot": null,
       "custom_font": true
     },
@@ -945,6 +1134,8 @@
     "match-fast",
     "match-seam",
     "match-drive",
+    "match-left",
+    "match-left-bot",
     "block",
     "block-roll",
     "block-bot",

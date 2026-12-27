@@ -69,6 +69,8 @@ void() worldspawn =
     precache_model("progs/bv_marker.mdl");
     precache_model("progs/bv_athlete.iqm");
     precache_model("progs/bv_hands.iqm");
+    precache_model("progs/bv_athlete_left.iqm");
+    precache_model("progs/bv_hands_left.iqm");
     precache_model("progs/bv_shadow.mdl");
     precache_sound("beach/pass.wav");
     precache_sound("beach/set.wav");

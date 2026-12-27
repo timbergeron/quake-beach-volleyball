@@ -102,6 +102,7 @@ class HandAssets(unittest.TestCase):
         clips = hands.hand_manifest()["clips"]
         self.assertEqual([(c["name"], c["start"], c["count"]) for c in clips[:-1]],
                          [(c.name, c.start, c.count) for c in player.CLIPS])
+        self.assertLessEqual(hands.HAND_FRAME_COUNT, 1024)
         self.assertEqual(clips[-1]["start"], player.FRAME_COUNT)
         self.assertEqual(clips[-1]["start"]+clips[-1]["count"], hands.HAND_FRAME_COUNT)
 

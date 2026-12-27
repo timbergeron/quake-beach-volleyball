@@ -13,6 +13,12 @@ float(entity player) BV_IsReceiving =
     return player.bv_mode == 1 && bv_feeder == player && bv_last_player != player;
 };
 
+float(entity player) BV_HardDrive =
+{
+    return BV_IsReceiving(player) && vlen(bv_ball.velocity) > 360 &&
+        bv_last_player != world && bv_last_player.bv_kind == BV_SPIKE;
+};
+
 float(entity player) BV_ReceiveError =
 {
     local vector relative_position, relative_velocity;
@@ -128,7 +134,9 @@ float(entity player) BV_ReadPlatform =
         return fall;
     }
     player.bv_pass_lane = BV_LANE_FRONT;
-    if (sideways > wide) player.bv_pass_lane = BV_LANE_LEFT;
+    if (BV_HardDrive(player) || (player == bv_seam_owner && player.bv_low_until > time))
+        player.bv_pass_lane = BV_LANE_LOW;
+    else if (sideways > wide) player.bv_pass_lane = BV_LANE_LEFT;
     else if (sideways < -wide) player.bv_pass_lane = BV_LANE_RIGHT;
     else if (arrival_z < -8 || forward > 12) player.bv_pass_lane = BV_LANE_LOW;
     return fall;

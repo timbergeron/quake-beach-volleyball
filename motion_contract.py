@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Volleyball technique checks on the decoded IQM, in model or camera space."""
-from player_assets import PALM_RELEASE, cross, mul, rotate, sub, unit
+from player_assets import FIRST_STEP, LONG_STEP, CLOSE_STEP, PALM_RELEASE, cross, mul, rotate, sub, unit
 
 
 def stroke_contract(clips, bones, *, view):
@@ -75,11 +75,42 @@ def stroke_contract(clips, bones, *, view):
                             0, last, min=145)
 
     up, forward = (0, 0, 1), (1, 0, 0)
+    # Check the actual contact and first recovery samples on both rigs.
+    wrists = ["hand.R", "hand.L"]
+    measure("dive", "locked dive reach", wrists, 8, 8, min=1.6, max=2.6)
+    measure("dig", "joined at impact", wrists, 0, 0, max=2.6)
+    measure("dig", "early hand separation", wrists, 1, 1, axis=(0, 1, 0), min=10)
+    measure("carry", "roll around held center", wrists, 1, 1, axis=up, min=.9)
+    if not view:
+        measure("dig", "absorb low", ["torso"], 0, 2, axis=up, max=-1.8)
+        measure("yield", "check reach", wrists, 1, 1, min=20)
+        measure("yield", "stay low", ["torso"], 0, 1, axis=up, max=-1.8)
+        for hand in wrists:
+            measure("signal", "behind shorts "+hand, [hand], 0, 1, axis=forward, max=-5)
+            measure("signal", "at hip "+hand, [hand], 0, 1, axis=up, min=2, max=6)
+        for clip, hand in (("kneel", "hand.R"), ("assist", "hand.L")):
+            measure(clip, "low tap", [hand], 1, 1, axis=up, max=0)
+            measure(clip, "reach partner", [hand], 1, 1, axis=forward, min=15)
+        measure("signal", "hinge over hips", ["torso", "head"], 0, 1, axis=forward, min=12)
+        measure("chase_bump", "raise free leg", ["foot.R", "foot.L"], 1, 1, axis=up, min=8)
+        for i, side in enumerate((".L", ".R")):
+            other = ".R" if not i else ".L"
+            measure("balance", "single foot landing "+side, ["foot"+side, "foot"+other], i, i, axis=up, min=10)
+    measure("chase_bump", "joined at contact", wrists, 0, 0, max=2.6)
+    for hand in wrists:
+        measure("chase_bump", "overhead lift "+hand, [hand], 1, 1, axis=up, min=4 if view else 39)
+    for lane in "clr":
+        for side in (".L", ".R"):
+            measure("roof_"+lane, "both wrists press "+side, ["hand"+side, tip(side, 3)],
+                    1, 1, axis=up, max=3)
     join("dive", "getup")
     for lane, lead, other, sign in (("l", ".L", ".R", 1), ("r", ".R", ".L", -1)):
         slide = "slide_"+lane
         join(slide, "rise_"+lane)
         reach, balance = "hand"+lead, "hand"+other
+        measure("save_"+lane, "leading arm", [balance, reach], 0, 0, axis=forward, min=11 if view else 34)
+        measure("runout_"+lane, "joined through brake", wrists, 0, 1, max=2.6)
+        measure("runout_"+lane, "infield angle", [reach], 0, 0, axis=(0, sign, 0), min=7 if view else 12)
         measure(slide, "lateral reach", [reach], 6, 6, axis=(0, sign, 0), min=7 if view else 20)
         measure(slide, "joined platform", [reach, balance], 6, 6, max=2.6)
         measure(slide, "low brace", [reach], 12, 12, axis=up, max=-14 if view else -21)
@@ -108,7 +139,7 @@ def stroke_contract(clips, bones, *, view):
             measure("receive_read", "open on toss "+side, ["hand"+side], 13, 13, axis=up, min=5)
         for gesture, side in (("slap_up", ".R"), ("slap_down", ".L")):
             measure(gesture, "reach teammate", [tip(side, 3)], 6, 7, axis=forward, min=20)
-        measure("pump", "raise fist", ["hand.R"], 5, 5, axis=up, min=19)
+        measure("pump", "raise fist", ["hand.R"], 3, 3, axis=up, min=19)
 
     # Measure the dish relative to the brow on the body. A rising torso
     # can hide the depth of the wrist drop in absolute coordinates.
@@ -210,7 +241,19 @@ def stroke_contract(clips, bones, *, view):
     palm("spike", at("spike", 1/6), ".R", (0, 0, -1), .9)
     # Both arms stay behind the torso through the plant. The hitting
     # elbow draws back again after takeoff, ahead of the snapping wrist.
-    planted, laid = (at("approach", .4), at("approach", .55)), at("attack_swing", .575)
+    first, long, close = (at("approach", t) for t in (FIRST_STEP, LONG_STEP, CLOSE_STEP))
+    planted, laid = (long, close), at("attack_swing", .575)
+    if not view:
+        feet = ["foot.R", "foot.L"]
+        measure("approach", "setup foot ahead", feet, first, first, axis=forward, min=12)
+        measure("approach", "setup supports stride", feet, first, first, axis=up, max=-5)
+        measure("approach", "long braking step", feet, long, long, axis=forward, max=-18)
+        measure("approach", "free knee through", feet, long, long, axis=up, min=4)
+        measure("approach", "close ahead", feet, close, close, axis=forward, min=4, max=7)
+        measure("approach", "base width", feet, close, close, axis=(0, 1, 0), min=10, max=14)
+        for foot in feet:
+            measure("approach", "two-foot load "+foot, [foot], close, close+2, axis=up, max=-21)
+        measure("approach", "hips behind front foot", ["torso", "foot.L"], close, close, axis=forward, min=6)
     for side in (".L", ".R"):
         hand = "hand"+side
         if view:
@@ -243,3 +286,69 @@ def stroke_contract(clips, bones, *, view):
         measure("spike", "high contact", ["upperarm.R", "hand.R"], 0, 0, axis=(0, 0, 1), min=15)
     return dict(clips=[{k: c[k] for k in ("name", "start", "count")} for c in clips],
                 transitions=joins, pose_checks=rules)
+
+
+# Reflect the absolute joint transforms, keeping the mesh, kit lettering and
+# court-relative defensive clips intact. Both rigs share the same frame IDs.
+DOMINANT_CLIPS = {"approach", "takeoff", "attack_load", "attack_swing", "spike",
+                  "roll", "cut", "cut_away", "attack_land", "carry", "float_load",
+                  "float_serve", "jump_serve"}
+
+
+def opposite(name):
+    if name.endswith((".L", ".R")):
+        return name[:-1] + ("L" if name.endswith(".R") else "R")
+    return name
+
+
+def reflect(v):
+    return v[0], -v[1], v[2]
+
+
+def left_variant(model, contract):
+    from copy import deepcopy
+    from dataclasses import replace
+    from iqmharness.skin import pose_bounds
+
+    def mirror(transform):
+        rotation, position, *scale = transform
+        # Reflect both the bone's local axes and the world axes.
+        x, y, z = map(reflect, rotation)
+        return ((x, tuple(-v for v in y), z), reflect(position), *scale)
+
+    indices = {joint.name: i for i, joint in enumerate(model.joints)}
+    source = [indices[opposite(joint.name)] for joint in model.joints]
+    left = replace(model, frames=list(model.frames))
+    for clip in contract["clips"]:
+        if clip["name"] in DOMINANT_CLIPS:
+            for i in range(clip["start"], clip["start"] + clip["count"]):
+                frame = model.frames[i]
+                left.frames[i] = replace(frame, pose=[mirror(frame.pose[j]) for j in source])
+    left.bounds = pose_bounds(left)
+    checks = deepcopy(contract)
+    for rule in checks["pose_checks"]:
+        if rule["clip"] in DOMINANT_CLIPS:
+            rule["points"] = [opposite(p) if isinstance(p, str) else
+                              dict(joint=opposite(p["joint"]), offset=reflect(p["offset"]))
+                              for p in rule["points"]]
+            if "axis" in rule:
+                rule["axis"] = reflect(rule["axis"])
+            rule["name"] = opposite(rule["name"])
+    return left, checks
+
+
+def export_pair(name, model, game, contract, reports):
+    from pathlib import Path
+    from iqmharness.quality import export, save_json
+
+    def write(label, asset, checks):
+        path = Path(game)/"progs"/f"bv_{label}.iqm"
+        report = export(asset, path, game, checks, poses=None if reports else 24)
+        if reports:
+            save_json(Path(reports)/f"{label}.contract.json", checks)
+            save_json(Path(reports)/f"{label}.report.json", report)
+        return report
+
+    report = write(name, model, contract)
+    write(name + "_left", *left_variant(model, contract))
+    return report
