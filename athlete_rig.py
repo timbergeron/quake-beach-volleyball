@@ -456,7 +456,8 @@ def solve(state, data=None):
             # Wrap the outer fingers from the knuckles, leaving the index
             # and thumb open around the lower half of the ball.
             if joint == 1 and number >= 3:
-                curl += 9*state["dish"]
+                wrap = smooth((finger_val-.18)/.18)
+                curl += mix(9, (4, 17, 30)[number-3], wrap)*state["dish"]
             bend = unit(cross(sub(bone["tail"], bone["head"]), mul(dorsal, -1)))
             local = axis_rotation(bend, curl*(.35 if number == 1 else 1))
             if joint == 1 and number > 1 and state["spread"]:

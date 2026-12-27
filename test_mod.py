@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -44,6 +45,79 @@ def render_environment():
     return env
 
 
+def check_rebounds(log, game):
+    """Check the VM's fitted centers against the actual arms and striking palms."""
+    import ball_assets
+    import player_assets
+    player_assets.iqm_harness()
+    from iqmharness.format import load
+    from iqmharness.skin import deform, matrices
+
+    centers = {}
+    for line in log.splitlines():
+        if line.startswith("BEACH REBOUND "):
+            _, _, frame, view, *xyz = line.split()
+            centers[int(frame), int(view)] = tuple(map(float, xyz))
+    clips = {c.name: c.start for c in player_assets.CLIPS}
+    platforms = ("pass", "pass_l", "pass_r", "pass_low", "bump_set")
+    for view, name in enumerate(("athlete", "hands")):
+        model = load(game / f"progs/bv_{name}.iqm")
+        shots = platforms + ("float_serve", "spike", "cut", "roll")
+        if view:
+            shots += ("cut_away",)
+        for shot in shots:
+            frame = player_assets.FRAME_COUNT if shot == "cut_away" else clips[shot]
+            if (frame, view) not in centers:
+                raise RuntimeError(f"missing {name} {shot} contact sample")
+            center = centers[frame, view]
+            pose = matrices(model, frame)
+            gaps = {".L": math.inf, ".R": math.inf} if shot in platforms else {"palm": math.inf}
+            clearance = math.inf
+            for mesh in model.meshes:
+                for p, weights in zip(deform(mesh, pose)[0], mesh.weights):
+                    joint = model.joints[max(weights, key=weights.get)].name
+                    if not joint.startswith(("forearm", "lowerarm", "hand", "finger", "wrist")):
+                        continue
+                    gap = math.dist(p, center) - ball_assets.RADIUS
+                    clearance = min(clearance, gap)
+                    if shot in platforms and joint.startswith(("forearm", "lowerarm")):
+                        gaps[joint[-2:]] = min(gaps[joint[-2:]], gap)
+                    elif shot not in platforms and joint == "hand.R":
+                        gaps["palm"] = min(gaps["palm"], gap)
+            if clearance < -.08 or max(gaps.values()) > .08:
+                raise RuntimeError(f"{name} {shot} contact gaps {gaps}, clearance {clearance:.3f}")
+
+
+def check_strikes(log, game):
+    """Measure the ball surface against the posed right hand at velocity reversal."""
+    import ball_assets
+    import player_assets
+    player_assets.iqm_harness()
+    from iqmharness.format import load
+    from iqmharness.skin import deform, matrices
+
+    model = load(game / "progs/bv_athlete.iqm")
+    samples = []
+    for line in log.splitlines():
+        if not line.startswith("BEACH STRIKE "):
+            continue
+        frame, x, y, z, yaw = map(float, line.split()[2:])
+        transforms = matrices(model, int(frame))
+        distance = math.inf
+        for mesh in model.meshes:
+            for point, weights in zip(deform(mesh, transforms)[0], mesh.weights):
+                bone = model.joints[max(weights, key=weights.get)].name
+                if bone.endswith(".R") and bone.startswith(("hand", "finger")):
+                    distance = min(distance, math.dist(point, (x, y, z)))
+        gap = distance - ball_assets.RADIUS
+        if abs(gap) > .65 or abs(yaw) > 45:
+            raise RuntimeError(f"strike frame {frame}: hand gap {gap:.2f} units, drive angle {yaw:.1f}°")
+        samples.append(dict(frame=int(frame), gap_cm=round(100*gap/32, 2), drive_degrees=round(yaw, 2)))
+    if not samples:
+        raise RuntimeError("missing measured spike")
+    return samples
+
+
 def run_case(binary, basedir, game, workspace, visual, play=False, profile="default", artifacts=None, timeout=120):
     name = "play" if play else "visual" if visual else "gameplay"
     if profile != "default":
@@ -52,7 +126,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
     runtime = workspace / name
     runtime.mkdir()
     shutil.copytree(game, runtime / "beachvolley", copy_function=stage_asset)
-    match = profile in ("match", "match-set", "match-topspin")
+    match = profile in ("match", "match-set", "match-topspin", "match-fast", "match-seam", "match-drive")
     bot = profile in ("bot-dive", "bot-dive-fast")
     block = profile in ("block", "block-roll", "block-bot", "block-fast")
     receive = profile in ("receive-float", "receive-topspin", "receive-early", "receive-late")
@@ -68,7 +142,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         "bv_selftest": int(not (visual or play or match or bot or receive or block)),
         "bv_visualtest": 2 if profile == "compact" else int(visual),
         "bv_playtest": {"opposite": 2, "sweet": 3, "late": 4, "jump-serve": 5}.get(profile, 1) if play else 0,
-        "bv_matchtest": 3 if profile == "match-topspin" else 2 if profile == "match-set" else int(match),
+        "bv_matchtest": {"match-topspin": 3, "match-set": 2, "match-fast": 2, "match-seam": 4, "match-drive": 5}.get(profile, int(match)),
         "bv_bottest": int(bot),
         "bv_blocktest": {"block": 1, "block-roll": 2, "block-bot": 3, "block-fast": 1}.get(profile, 0),
         "bv_receivetest": {"receive-float": 1, "receive-topspin": 2,
@@ -85,7 +159,8 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         # Shader warmup and screenshot readback must not lengthen the scripted
         # button hold. Variable server rates are checked separately in QC.
         settings.update(host_timescale=0,
-                        host_framerate=0.02 if visual or match or profile in ("bot-dive", "block", "block-roll", "block-bot") else 0.01,
+                        host_framerate=0.02 if visual or (match and profile != "match-fast") or
+                        profile in ("bot-dive", "block", "block-roll", "block-bot") else 0.01,
                         host_maxfps=100)
         if block:
             settings.update(scr_conspeed=100000, con_notifytime=0, con_notifylines=0,
@@ -137,7 +212,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             shutil.copyfile(images[0], artifacts / screenshot)
             shutil.copyfile(images[-1], artifacts / f"{name}-contact.tga")
     elif receive:
-        for marker in ("BEACH RECEIVE PASS manual-physical-contact", "BEACH RECEIVE PASS timing-and-control",
+        for marker in ("BEACH RECEIVE PASS platform-impact", "BEACH RECEIVE PASS manual-physical-contact", "BEACH RECEIVE PASS timing-and-control",
                        "BEACH RECEIVE HUD timing-and-cushion", "BEACH RECEIVE DONE"):
             if marker not in result.stdout:
                 errors.append(f"missing {marker}")
@@ -150,7 +225,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             shutil.copyfile(images[-1], artifacts / f"{name}-contact.tga")
     elif bot:
         for marker in ("BEACH BOT PASS physical-dive-and-pose", "BEACH BOT PASS live-emergency-dig",
-                       "BEACH BOT PASS dig-recovery", "BEACH BOT DONE"):
+                       "BEACH BOT PASS grounded-getup", "BEACH BOT PASS dig-recovery", "BEACH BOT DONE"):
             if marker not in result.stdout:
                 errors.append(f"missing {marker}")
         images = sorted((runtime / "beachvolley/screenshots").glob("*.tga"))
@@ -161,14 +236,29 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             shutil.copyfile(images[0], artifacts / screenshot)
             shutil.copyfile(images[-1], artifacts / f"{name}-contact.tga")
     elif match:
-        for marker in ("BEACH MATCH PASS live-receive-set-attack-return",
-                       "BEACH MATCH PASS point-scored-once", "BEACH MATCH HUD score-and-guidance",
+        try:
+            strikes = check_strikes(result.stdout, game)
+        except (RuntimeError, ValueError) as exc:
+            errors.append(str(exc))
+        if profile in ("match-set", "match-fast", "match-seam") and "BEACH MATCH PASS set-nests-and-releases" not in result.stdout:
+            errors.append("missing first-person set pocket or release")
+        if profile == "match-seam" and "BEACH MATCH PASS shared-read-single-platform" not in result.stdout:
+            errors.append("missing seam read and separation")
+        if profile == "match" and "BEACH MATCH PASS smooth-ground-recovery" not in result.stdout:
+            errors.append("missing ground acceleration and braking check")
+        sequence = "live-first-person-drive" if profile == "match-drive" else "live-receive-set-attack-return"
+        for marker in (f"BEACH MATCH PASS {sequence}", "BEACH MATCH PASS bounded-rally-turns",
+                       "BEACH MATCH PASS spike-palm-impact", "BEACH MATCH PASS point-scored-once", "BEACH MATCH HUD score-and-guidance",
                        "BEACH MATCH HUD point-reason",
                        "BEACH MATCH DONE"):
             if marker not in result.stdout:
                 errors.append(f"missing {marker}")
         if profile == "match-topspin" and "BEACH MATCH PASS opponent-jump-topspin" not in result.stdout:
             errors.append("missing physical opponent jump serve")
+        if profile == "match-topspin" and "BEACH MATCH PASS forward-plant-and-flight" not in result.stdout:
+            errors.append("missing jump serve approach")
+        if profile == "match-topspin" and "BEACH MATCH PASS timed-dip-and-setter-cover" not in result.stdout:
+            errors.append("missing timed dip or setter cover")
         images = sorted((runtime / "beachvolley/screenshots").glob("*.tga"))
         if len(images) != 2:
             errors.append("missing live doubles/point captures")
@@ -178,7 +268,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             shutil.copyfile(images[-1], artifacts / f"{name}-point.tga")
     elif play:
         landing_marker = "late-serve-misses" if profile == "late" else "serve-landed-in"
-        for marker in ("BEACH PLAY PASS serve-contact", f"BEACH PLAY PASS {landing_marker}",
+        for marker in ("BEACH PLAY PASS serving-palm-impact", "BEACH PLAY PASS serve-contact", f"BEACH PLAY PASS {landing_marker}",
                        "BEACH PLAY PASS serve-quality", "BEACH PLAY HUD timing",
                        "BEACH PLAY HUD quality",
                        "BEACH PLAY HUD serve", "BEACH PLAY HUD reach", "BEACH PLAY HUD preview",
@@ -220,18 +310,30 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                 else:
                     shutil.copyfile(images[0], artifacts / "compact-help.tga")
     else:
+        check_rebounds(result.stdout, game)
         completed = re.search(r"BEACH DONE pass=(\d+) fail=(\d+)", result.stdout)
-        if not completed or int(completed[2]) or int(completed[1]) < 402:
+        if not completed or int(completed[2]) or int(completed[1]) < 531:
             errors.append("missing or failed gameplay completion marker")
         for marker in ("shuffle-uses-exported-stride", "toss-smooth-through-release-preserves-apex",
+                       "small-diagonal-drift-keeps-shuffle", "gait-change-completes-current-blend",
+                       "gait-change-on-next-beat", "sand-accelerates-and-brakes", "reversal-keeps-momentum",
+                       "moving-finish-parts-before-stride", "braking-does-not-replay-finish",
+                       "setter-steps-until-gather", "plant-never-backs-away", "cover-clears-landing-lane",
                        "shifted-pair-folds-nearest-wrist", "both-receivers-split-before-contact",
                        "open-lane-attacks-on-two", "covered-lane-jump-sets-to-partner",
-                       "emergency-dive-can-save-own-shank-outside-line", "winners-turn-and-meet-palms"):
+                       "emergency-dive-can-save-own-shank-outside-line", "winners-turn-and-meet-palms",
+                       "moving-palm-sweeps-first-entry", "turn-limited-through-landing",
+                       "missed-slide-braces-before-running", "block-dip-follows-set-clock",
+                       "seam-call-stays-single-and-separated", "covered-rebound-is-legal-first-touch",
+                       "roll-stops-without-rescore", "set-seats-between-thumb-pads",
+                       "set-rejoins-flight-continuously", "set-display-preserves-live-shot",
+                       "forearm-pass-keeps-free-ball", "rebound-fits-both-views",
+                       "rebound-leaves-without-hold", "rebound-restores-one-ball"):
             if f"BEACH PASS {marker}" not in result.stdout:
                 errors.append(f"missing gameplay regression {marker}")
     if errors:
         raise RuntimeError(f"{name}: {', '.join(errors)}\n{result.stdout[-6000:]}")
-    return {"name": name, "passes": re.findall(r"BEACH (?:(?:PLAY|MATCH|BOT|BLOCK|RECEIVE|NET) )?PASS (.+)", result.stdout),
+    return {"name": name, **({"strikes": strikes} if match else {}), "passes": re.findall(r"BEACH (?:(?:PLAY|MATCH|BOT|BLOCK|RECEIVE|NET) )?PASS (.+)", result.stdout),
             "screenshot": screenshot if visual or play or match or bot or receive or block else None,
             "contact_screenshot": f"{name}-contact.tga" if play or bot or receive or block else None,
             "custom_font": "BEACH HUD FONT custom" in result.stdout if visual or play or match or bot or receive or block else None}
@@ -251,7 +353,7 @@ def main():
     selection.add_argument("--skip-visual", action="store_true")
     selection.add_argument("--case", action="append", choices=("gameplay", "visual", "play", "opposite",
         "sweet", "late", "compact", "match", "match-set", "bot-dive", "bot-dive-fast", "jump-serve",
-        "receive-float", "receive-topspin", "receive-early", "receive-late", "match-topspin",
+        "receive-float", "receive-topspin", "receive-early", "receive-late", "match-topspin", "match-fast", "match-seam", "match-drive",
         "block", "block-roll", "block-bot", "block-fast",
         "net-hero", "net-opposite", "net-close", "net-post", "net-hit", "net-antenna", "net-hardware"),
         help="run a selected case; repeat to select several")
@@ -294,6 +396,9 @@ def main():
                  ("receive-early", False, False, "receive-early"),
                  ("receive-late", False, False, "receive-late"),
                  ("match-topspin", False, False, "match-topspin"),
+                 ("match-fast", False, False, "match-fast"),
+                 ("match-seam", False, False, "match-seam"),
+                 ("match-drive", False, False, "match-drive"),
                  ("block", False, False, "block"), ("block-roll", False, False, "block-roll"),
                  ("block-bot", False, False, "block-bot"), ("block-fast", False, False, "block-fast"),
                  ("net-hero", True, False, "net-hero"), ("net-opposite", True, False, "net-opposite"),

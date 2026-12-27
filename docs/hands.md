@@ -25,19 +25,24 @@ Soft contact shading between the fingers is baked into vertex colours.
   clear. Holding a pass or set keeps the hands low while the ball is distant.
   The predicted arrival triggers the lift on the last step.
 - Deep dish. Both hands open high, sink together and turn up and inward.
-  The thumbs open sideways under the ball. The index fingers frame the
-  sides while the other fingers bend at the knuckles. Both hands extend
-  through release. A split step reaches farther forward. A back
-  set takes the hands above the eyes. The ball stays free throughout.
+  The wrists bend back as the elbows widen. The thumbs open under the
+  ball while the index, middle and ring fingers curve around its sides.
+  The ball settles between the finger pads and gives slightly above the
+  thumbs. It rounds out as the wrists lift and both hands extend through
+  release. A split step reaches farther forward. A back set takes the
+  hands above the eyes.
 - Carry. Both palms support the ball before the toss. The release blends from
   this same pose into the left hand for a float or the right for topspin.
 - On a float serve the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
-- Forearm pass: the wrists join low, then the locked platform swings up to the
-  ball, turned toward it for a wide receive. It rises after contact and stays
+- Forearm pass. The wrists join low and the ball rebounds off both forearms
+  just behind the grip. For a wide receive the platform turns toward the
+  incoming ball. It rises after contact and stays
   joined for about a third of a second before the hands part.
-- Spike and jump serve. The hitting hand opens as the elbow leads, then
+- Spike and jump serve. Both arms sweep behind the camera on the plant.
+  The guide hand returns first while the hitting elbow draws back.
+  The palm meets the ball as the elbow straightens, then
   the wrist folds while the arm is still high. The jump serve starts with
   the hitting hand tossing the ball ahead of the backswing.
 - Block. The hands rise vertically from a bent-elbow guard, then drive
@@ -53,8 +58,8 @@ Soft contact shading between the fingers is baked into vertex colours.
 
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
-contacts and placement. The model contains 698 poses sampled at 24 Hz: the
-first 685 retain the body frame ranges; 13 additional poses supply wrist-away.
+contacts and placement. The model contains 758 poses sampled at 24 Hz: the
+first 745 retain the body frame ranges; 13 additional poses supply wrist-away.
 Live play sends frames at Quake's 0.1-second blending pace.
 
 ## Build and review
@@ -66,10 +71,10 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first 21 choices show entire movements, followed by single clips. Drag
+The first 24 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
-698 poses before it replaces an existing file.
+758 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 
@@ -79,7 +84,8 @@ python3 hand_view.py --bin /path/to/quakespasm --basedir /path/to/quake
 
 This captures carry, the receive read, split step, both wrist folds, ready, running, the low pass and set gathers, the lift, setting
 window, dish, four releases, recovery, float preparation and contact,
-both cuts, the passing platforms, attack phases, jump toss, block guard and
+both cuts, the passing platforms, attack phases, jump toss, left and right
+sliding digs, a one-hand brace, block guard and
 three presses in `artifacts/hands-qssm`. Capture metadata records exact frames
 and engine/model/skin hashes. The optional `bv_handview` fixture is disabled
 during normal play. `test_mod.py --case gameplay` exercises cut selection and

@@ -215,6 +215,11 @@ void() BV_BotTestObserve =
     if (bv_bot_test_contact && !bv_bot_test_recovery && time > bv_bot_test_contact + 0.5)
     {
         bv_bot_test_recovery = TRUE;
+        if (bv_opponent1.frame >= BV_ANIM_GETUP + 4 &&
+            bv_opponent1.frame < BV_ANIM_GETUP + BV_ANIM_GETUP_COUNT &&
+            fabs(bv_opponent1.origin_x - 148) < 3)
+            dprint("BEACH BOT PASS grounded-getup\n");
+        else dprint("BEACH BOT FAIL grounded-getup\n");
         if (!bv_opponent1.bv_preparing && bv_opponent1.bv_recover_until > time &&
             bv_opponent1.origin_x >= 20)
             dprint("BEACH BOT PASS dig-recovery\n");

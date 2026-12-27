@@ -291,6 +291,27 @@ void(entity player) BV_RunAttackAnimationTests =
         player.bv_anim_clip == BV_ANIM_FLOAT_SERVE);
 };
 
+void(entity player, float kind, float clip) BV_CheckRunningFinish =
+{
+    BV_PassTestBall(player, '0 0 0', '0 0 -170');
+    player.bv_preparing = 0;
+    player.bv_kind = kind;
+    player.bv_finish_started = player.bv_last_contact = time;
+    player.velocity = '110 0 0';
+    BV_Animate(player);
+    time = time + 0.2;
+    BV_Animate(player);
+    time = time + 0.1;
+    BV_Animate(player);
+    BV_Assert("moving-finish-parts-before-stride", player.frame == player.weaponframe &&
+        player.frame >= clip + 12 && player.frame <= clip + 14);
+    player.velocity = '0 0 0';
+    time = time + 0.12;
+    BV_Animate(player);
+    BV_Assert("braking-does-not-replay-finish", player.bv_anim_clip == BV_ANIM_READY &&
+        !player.bv_finish_started);
+};
+
 void(entity player) BV_RunAnimationTests =
 {
     local float saved_time, saved_frametime, first, phase;
@@ -315,9 +336,19 @@ void(entity player) BV_RunAnimationTests =
     frametime = 0.02;
     BV_Animate(player);
     BV_Assert("animation-left-shuffle-follows-local-travel", player.bv_anim_clip == BV_ANIM_SHUFFLE_L);
+    first = player.frame;
+    player.velocity = '103 100 0';
+    time = time + 0.02;
+    BV_Animate(player);
+    BV_Assert("small-diagonal-drift-keeps-shuffle", player.bv_anim_clip == BV_ANIM_SHUFFLE_L);
     player.velocity = '0 -120 0';
     BV_Animate(player);
     BV_Assert("animation-right-shuffle-follows-local-travel", player.bv_anim_clip == BV_ANIM_SHUFFLE_R);
+    BV_Assert("gait-change-completes-current-blend", player.frame == first && player.weaponframe == first);
+    time = time + 0.08;
+    BV_Animate(player);
+    BV_Assert("gait-change-on-next-beat", player.frame >= BV_ANIM_SHUFFLE_R &&
+        player.frame < BV_ANIM_SPLIT_STEP && player.frame == player.weaponframe);
     player.velocity = '-120 0 0';
     BV_Animate(player);
     BV_Assert("animation-backpedal-keeps-facing-net", player.bv_anim_clip == BV_ANIM_BACKPEDAL);
@@ -448,6 +479,8 @@ void(entity player) BV_RunAnimationTests =
     BV_RunPassAnimationTests(player);
     BV_RunSetAnimationTests(player);
     BV_RunAttackAnimationTests(player);
+    BV_CheckRunningFinish(player, BV_PASS, BV_ANIM_PASS);
+    BV_CheckRunningFinish(player, BV_SET, BV_ANIM_SET);
     time = saved_time;
     frametime = saved_frametime;
     BV_TestReset(player);

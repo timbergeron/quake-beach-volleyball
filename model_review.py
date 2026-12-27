@@ -103,6 +103,9 @@ def stroke_reviews(manifest):
     strokes["Receive · read and split"] = [("receive_read", 0), ("split_step", 1)]
     strokes["Serve · float"] = [("carry", 0), ("float_load", 1), ("float_serve", 1)]
     strokes["Serve · jump topspin"] = [("carry", 0), ("jump_serve", 1)] + finish
+    strokes["Dive · forward"] = [("dive", 0), ("getup", 1)]
+    for side, label in (("l", "left"), ("r", "right")):
+        strokes["Dive · "+label] = [("slide_"+side, 0), ("rise_"+side, 1)]
     reviews = []
     for name, parts in strokes.items():
         if not all(part[0] in clips for part in parts):

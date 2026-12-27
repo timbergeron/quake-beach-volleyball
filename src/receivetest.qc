@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
 .float bv_receive_test_started, bv_receive_test_released, bv_receive_test_capture;
-.float bv_receive_test_contact;
+.float bv_receive_test_contact, bv_receive_test_impact;
 
 void() BV_ReceiveTestInput =
 {
@@ -85,6 +85,15 @@ void() BV_ReceiveTestObserve =
         dprint("BEACH RECEIVE DETAIL quality=", ftos(self.bv_quality),
             " timing=", ftos(self.bv_timing), " note=", ftos(self.bv_contact_note), "\n");
         localcmd("screenshot tga\n");
+    }
+    if (!self.bv_receive_test_impact && bv_display_actor == self && bv_display_kind == BV_PASS &&
+        time - self.bv_last_contact >= 0.089 && time - self.bv_last_contact <= 0.101 &&
+        bv_display_frame == self.bv_anim_clip && bv_display_view.modelindex &&
+        vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 0.02 &&
+        bv_display_view.viewmodelforclient == self && !bv_ball.modelindex)
+    {
+        self.bv_receive_test_impact = TRUE;
+        dprint("BEACH RECEIVE PASS platform-impact\n");
     }
     if (self.bv_receive_test_contact && time > self.bv_receive_test_contact + 0.3)
     {

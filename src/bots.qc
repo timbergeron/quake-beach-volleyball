@@ -3,7 +3,6 @@
 var float autocvar_bv_bot_speed = 155;
 vector bv_intercept;
 float bv_intercept_time;
-entity bv_home_receiver, bv_away_receiver;
 float bv_bot_plan_at;
 
 /* Forecast a descending contact using the same drag, wind, spin and net
@@ -321,6 +320,20 @@ entity(float side, vector point) BV_SelectReceiver =
         if (bv_touch_actor == first) return second;
         return first;
     }
+    if (bv_touch_team == -side && !bv_touches && point_x * side > 0)
+    {
+        if (bv_seam_owner != world) return bv_seam_owner;
+        if (fabs(point_y) < 24 && fabs(BV_ArrivalTime(first, point, 30) -
+            BV_ArrivalTime(second, point, 30)) < 0.2)
+        {
+            bv_seam_owner = first;
+            if (!first.bv_preparing && BV_ArrivalTime(second, point, 30) <
+                BV_ArrivalTime(first, point, 30)) bv_seam_owner = second;
+            // Commit once, but let both players shade toward the seam.
+            bv_seam_until = time + BV_Clamp(bv_intercept_time - 0.38, 0, 0.22);
+            return bv_seam_owner;
+        }
+    }
     if (first.bv_dive_until > time) return first;
     if (second.bv_dive_until > time) return second;
     if (BV_ArrivalTime(first, point, 30) <= BV_ArrivalTime(second, point, 30) + 0.08)
@@ -403,9 +416,10 @@ void(float side) BV_PlanDefense =
         {
             BV_BeginBlock(blocker);
             peak = BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800);
+            blocker.bv_block_jump_at = time + bv_intercept_time - peak - 0.12;
             if ((blocker.flags & FL_ONGROUND) && time >= blocker.bv_jump_ready &&
                 vlen(blocker.bv_goal - blocker.origin) < 16 &&
-                ((bv_intercept_time < peak + 0.12 && bv_intercept_time > 0.08) ||
+                ((blocker.bv_block_jump_at < time && bv_intercept_time > 0.08) ||
                  (bv_ball.velocity_x * side > 80 && fabs(bv_ball.origin_x) < 90)))
             {
                 blocker.velocity_z = BV_JumpSpeed();
@@ -436,7 +450,9 @@ void(entity actor) BV_FinishBotDive =
 {
     if (actor.bv_dive_until > 0 && actor.bv_dive_until <= time)
     {
+        actor.bv_getup_at = actor.bv_dive_until;
         actor.bv_dive_until = 0;
+        actor.bv_finish_started = 0;
         actor.bv_preparing = 0;
         actor.bv_armed_until = 0;
         /* Missing the ball carries the same commitment as making the dig. */
@@ -482,8 +498,11 @@ float(entity actor, float side) BV_TryBotDive =
     actor.bv_goal = point - heading * 17;
     actor.bv_goal_x = side * BV_Clamp(actor.bv_goal_x * side, 28, 248);
     actor.bv_goal_z = 24;
-    actor.bv_dive_direction = heading;
-    actor.v_angle_y = vectoyaw(heading);
+    // A lateral save keeps the chest toward the play.
+    actor.v_angle_y = 0;
+    if (side > 0) actor.v_angle_y = 180;
+    BV_SetDiveDirection(actor, heading);
+    if (!actor.bv_slide_side) actor.v_angle_y = vectoyaw(heading);
     actor.angles_y = actor.v_angle_y;
     actor.velocity = heading * 250 + '0 0 55';
     actor.flags = actor.flags - (actor.flags & FL_ONGROUND);
@@ -509,7 +528,10 @@ vector(entity actor, float side) BV_ApproachOffset =
     delta = actor.bv_goal + offset - actor.origin;
     delta_z = 0;
     if (vlen(delta) + vlen(offset) > wait * speed) return '0 0 0';
-    if (wait < 0.8 && delta_x * side > 10) return '0 0 0';
+    // If the hitter is already closer, shorten the run-in instead of
+    // stepping backwards to recreate a step that was skipped.
+    if (wait < 0.8 && delta_x * side > 0)
+        offset_x = side * BV_Clamp((actor.origin_x - actor.bv_goal_x) * side, 0, fabs(offset_x));
     return offset;
 };
 
@@ -518,13 +540,18 @@ float(entity defender, vector point) BV_CoversLane =
     return fabs(defender.origin_x) < 48 && fabs(defender.origin_y - point_y) < 27;
 };
 
+float(float side, vector point) BV_BlockThreat =
+{
+    if (side > 0) return BV_CoversLane(bv_match_owner, point) || BV_CoversLane(bv_partner, point);
+    return BV_CoversLane(bv_opponent1, point) || BV_CoversLane(bv_opponent2, point);
+};
+
 // Preserve the ordinary setting forecast for the teammate and any fallback.
 // Both options use the same approach and jump, even against a late block.
 void(entity actor, float side) BV_SecondBall =
 {
     local vector takeoff;
     local float peak;
-    local entity first, second;
     BV_Forecast(BV_ATTACK_HEIGHT);
     peak = BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800);
     takeoff = bv_intercept;
@@ -534,11 +561,8 @@ void(entity actor, float side) BV_SecondBall =
         bv_intercept_time >= peak - 0.06 && time + bv_intercept_time - peak >= actor.bv_jump_ready &&
         BV_ArrivalTime(actor, takeoff, 10) <= bv_intercept_time - peak + 0.08)
     {
-        first = bv_match_owner; second = bv_partner;
-        if (side < 0) { first = bv_opponent1; second = bv_opponent2; }
         actor.bv_on_two = BV_SPIKE;
-        if (BV_CoversLane(first, bv_intercept) || BV_CoversLane(second, bv_intercept))
-            actor.bv_on_two = BV_SET;
+        if (BV_BlockThreat(side, bv_intercept)) actor.bv_on_two = BV_SET;
     }
 };
 
@@ -593,13 +617,38 @@ void(entity actor, float side, float forecast) BV_PlanBot =
         bv_away_receiver = receiver;
         if (point_x * side < 10) bv_away_receiver = world;
     }
-    if (actor.bv_dive_until > time) return;
+    if (actor.bv_dive_until > time || (actor.bv_getup_at && time < actor.bv_getup_at + 0.35)) return;
+    // Stay in cover until the hitter lands. Running to base across their
+    // landing lane causes repeated hull collisions. A deflection or a new
+    // possession always releases the cover on the very next plan.
+    if (actor.bv_covering && bv_touch_team == side && bv_touches == 3 &&
+        bv_touch_actor != world && !(bv_touch_actor.flags & FL_ONGROUND) &&
+        !bv_touch_was_block && time - bv_touch_actor.bv_last_contact < 0.5)
+    {
+        actor.v_angle_y = vectoyaw(bv_ball.origin - actor.origin);
+        return;
+    }
+    actor.bv_covering = FALSE;
+    // Finish the strike facing the court before turning for the return.
+    if (!(actor.flags & FL_ONGROUND) && actor.bv_recover_until > time &&
+        (actor.bv_kind == BV_SPIKE || actor.bv_kind == BV_ROLL))
+    {
+        actor.bv_goal = actor.origin;
+        return;
+    }
     if (point_x * side < 10 || receiver != actor)
     {
         actor.bv_preparing = 0;
         actor.bv_armed_until = 0;
         actor.bv_goal = '0 0 24';
-        if (width > 112 && fabs(point_y) > 112 && receiver != world)
+        if (receiver != world && receiver == bv_seam_owner && bv_touch_team != side)
+        {
+            actor.bv_goal_x = side * 78;
+            if (time < bv_seam_until) actor.bv_goal_x = side * 170;
+            actor.bv_goal_y = point_y + 37;
+            if (actor.origin_y < point_y) actor.bv_goal_y = point_y - 37;
+        }
+        else if (width > 112 && fabs(point_y) > 112 && receiver != world)
         {
             actor.bv_goal_x = side * 88;
             actor.bv_goal_y = BV_Clamp(point_y, -108, 108);
@@ -613,10 +662,20 @@ void(entity actor, float side, float forecast) BV_PlanBot =
         }
         else if (bv_touch_team == side && bv_touches == 2)
         {
-            // Pull back into an attacking approach lane for touch 3.
-            actor.bv_goal_x = side * 124;
-            actor.bv_goal_y = 58;
-            if (actor == bv_opponent1) actor.bv_goal_y = -58;
+            // Leave the hitter's path open and cover a short block rebound.
+            if (point_x * side > 0 && point_x * side <= 105 && BV_BlockThreat(side, point))
+            {
+                actor.bv_covering = TRUE;
+                actor.bv_goal_x = side * (fabs(point_x) + 51);
+                actor.bv_goal_y = point_y + 38;
+                if (point_y > 0) actor.bv_goal_y = point_y - 38;
+            }
+            else
+            {
+                actor.bv_goal_x = side * 124;
+                actor.bv_goal_y = 58;
+                if (actor == bv_opponent1) actor.bv_goal_y = -58;
+            }
         }
         else
         {
@@ -624,6 +683,12 @@ void(entity actor, float side, float forecast) BV_PlanBot =
             if (actor == bv_opponent2) actor.bv_goal_x = side * 185;
             actor.bv_goal_y = 58;
             if (actor == bv_opponent1) actor.bv_goal_y = -58;
+            // Recover on the side each player came down on. The fixed
+            // shirt order would send both players through each other when
+            // the hitter comes across the setter on a back set.
+            if (side > 0 && bv_touch_team == side && bv_touches == 3 &&
+                bv_opponent1.origin_y > bv_opponent2.origin_y)
+                actor.bv_goal_y = -actor.bv_goal_y;
         }
         // Keep eyes on the ball while moving off-ball so lateral shuffles and
         // backpedals match real FIVB court tracking.
@@ -662,16 +727,22 @@ void(entity actor, float side, float forecast) BV_PlanBot =
     heading = normalize(bv_ball.origin - actor.origin);
     heading_z = 0;
     if (vlen(heading) < 0.5) heading = BV_Heading(actor.v_angle_y);
-    if (actor.bv_on_two) heading = '-1 0 0' * side;
+    if (actor.bv_on_two || kind == BV_SPIKE) heading = '-1 0 0' * side;
     else if (width > 112 && fabs(point_y) > 112) heading = point - actor.origin;
     actor.v_angle_y = vectoyaw(heading);
     actor.angles_y = actor.v_angle_y;
     actor.bv_goal = point - BV_Heading(actor.v_angle_y) * 17;
-    if (kind == BV_SPIKE && !actor.bv_on_two) actor.bv_goal = actor.bv_goal + BV_ApproachOffset(actor, side);
+    if (kind == BV_SPIKE && !actor.bv_on_two)
+    {
+        // Arrive behind the set, with the ball just right of the midline.
+        actor.bv_goal = point - heading * 15.5 - BV_Heading(actor.v_angle_y - 90) * 3;
+        actor.bv_goal = actor.bv_goal + BV_ApproachOffset(actor, side);
+    }
     actor.bv_goal_x = side * BV_Clamp(fabs(actor.bv_goal_x), 28, 248);
     actor.bv_goal_y = BV_Clamp(actor.bv_goal_y, -width, width);
     actor.bv_goal_z = 24;
     actor.bv_plan_kind = kind;
+    actor.bv_arrival_at = time + arrival;
     target = partner.origin;
     target_z = 69;
     actor.bv_shot_apex = 158;
@@ -714,17 +785,56 @@ void(entity actor, float side, float forecast) BV_PlanBot =
     }
 };
 
+// Take shorter steps into the plant. Limit the change in the whole velocity
+// vector so a new assignment cannot reverse a sprint in one server frame.
+const float BV_SAND_ACCEL = 1650;
+vector(entity actor, vector delta, float distance, float speed) BV_SandStride =
+{
+    local vector current, change, desired;
+    local float limit, brake, age;
+    current = actor.velocity;
+    current_z = 0;
+    limit = BV_SAND_ACCEL * frametime;
+    // Leave the feet under the finish before pushing off for the next touch.
+    age = time - actor.bv_last_contact;
+    if (actor.bv_recover_until > time)
+    {
+        if (actor.bv_kind == BV_PASS || actor.bv_kind == BV_SET)
+            speed = speed * BV_Smooth((age - 0.10) / 0.18);
+        if (actor.bv_kind == BV_SERVE)
+            speed = speed * BV_Smooth((age - 0.22) / 0.23);
+        if (actor.bv_kind == BV_SPIKE && actor.bv_anim_air)
+            speed = 0;
+        else if (actor.bv_kind == BV_SPIKE && actor.bv_anim_started > actor.bv_last_contact)
+            speed = speed * BV_Smooth((time - actor.bv_anim_started) / 0.18);
+    }
+    desired = '0 0 0';
+    if (distance > 2)
+    {
+        // Leave half a step for discrete movement at server cadence. Aim
+        // just inside the two-unit tolerance so a small correction settles.
+        brake = sqrt(2 * BV_SAND_ACCEL * (distance - 1) + 0.25 * limit * limit) - 0.5 * limit;
+        desired = normalize(delta) * BV_Clamp(brake, 0, speed);
+    }
+    change = desired - current;
+    if (vlen(change) > limit) return current + normalize(change) * limit;
+    return desired;
+};
+
 void(entity actor) BV_MoveBot =
 {
     local entity saved;
     local vector delta, before;
-    local float distance, speed;
+    local float distance, speed, step, turn;
     BV_FinishBotDive(actor);
     delta = actor.bv_goal - actor.origin;
     delta_z = 0;
     distance = vlen(delta);
     speed = BV_Clamp(autocvar_bv_bot_speed, 80, 220);
     if (actor.bv_recover_until > time) speed = speed * 0.65;
+    if (actor.bv_getup_at && time > actor.bv_getup_at + 0.7) actor.bv_getup_at = 0;
+    if (actor.bv_getup_at)
+        speed = speed * BV_Smooth((time - actor.bv_getup_at - 0.26) / 0.41);
     if (actor.bv_block_started && actor.bv_blocking) speed = 0;
     if (actor.bv_dive_until > time)
     {
@@ -734,6 +844,7 @@ void(entity actor) BV_MoveBot =
         delta = actor.bv_dive_direction;
         distance = BV_Clamp((actor.bv_goal - actor.origin) * delta, 0, 256);
         speed = BV_Clamp(distance / BV_Clamp(frametime, 0.001, 0.25), 0, 250);
+        if (actor.bv_slide_side) speed = speed * BV_Clamp((actor.bv_dive_until - time) / 0.15, 0, 1);
         delta = delta * speed;
     }
     before = actor.origin;
@@ -741,11 +852,18 @@ void(entity actor) BV_MoveBot =
         BV_Clamp(cvar("sv_gravity"), 1, 2000);
     if (actor.flags & FL_ONGROUND)
     {
-        if (distance > 2)
+        if (actor.bv_dive_until <= time && !actor.bv_getup_at)
+        {
+            delta = BV_SandStride(actor, delta, distance, speed);
+            step = vlen(delta) * frametime;
+        }
+        else if (distance > 2) step = BV_Clamp(distance, 0, speed * frametime);
+        else step = 0;
+        if (step > 0)
         {
             saved = self;
             self = actor;
-            walkmove(vectoyaw(delta), BV_Clamp(distance, 0, speed * frametime));
+            walkmove(vectoyaw(delta), step);
             self = saved;
         }
         actor.velocity = (actor.origin - before) * (1 / BV_Clamp(frametime, 0.001, 0.25));
@@ -758,6 +876,13 @@ void(entity actor) BV_MoveBot =
         actor.velocity_y = delta_y;
     }
     BV_UpdateFooting(actor);
+    // Eyes and aim can track the ball instantly. Body rotation is bounded
+    // even at the handoff from attack to defense.
+    turn = BV_AngleDelta(actor.v_angle_y, actor.bv_body_yaw);
+    if (fabs(turn) > 0.5) turn = turn * BV_Clamp(20 * frametime, 0, 1);
+    actor.bv_body_yaw = actor.bv_body_yaw + BV_Clamp(turn,
+        -480 * frametime, 480 * frametime);
+    actor.angles_y = actor.bv_body_yaw;
     actor.bv_charge = BV_Charge(actor);
     BV_Animate(actor);
 };
@@ -766,6 +891,7 @@ void(entity player, float start, float count, float phase, float looping) BV_Ani
 float(entity actor) BV_ReadyToReact =
 {
     return (actor.flags & FL_ONGROUND) && !actor.bv_anim_air &&
+        (!actor.bv_getup_at || time >= actor.bv_getup_at + 0.67) &&
         time >= actor.bv_anim_started + 0.3 && time >= actor.bv_recover_until &&
         (!actor.bv_dive_until || time >= actor.bv_dive_until + 0.67);
 };
@@ -822,6 +948,22 @@ void(entity actor, entity mate) BV_PauseBot =
     BV_Animation(actor, BV_ANIM_PUMP, BV_ANIM_PUMP_COUNT, phase, FALSE);
 };
 
+// Carry the toss forward with the approach. Only bots supply automatic
+// movement. The player can run into their own toss with ordinary input.
+void(entity actor) BV_ServeApproach =
+{
+    local entity saved;
+    local float step;
+    step = BV_Clamp(fabs(actor.origin_x) - BV_HALF_LENGTH - 14, 0, BV_SERVE_RUN * frametime);
+    if (step > 0)
+    {
+        saved = self;
+        self = actor;
+        walkmove(actor.v_angle_y, step);
+        self = saved;
+    }
+};
+
 void() BV_UpdateBots =
 {
     if (bv_match_phase >= BV_MATCH_POINT)
@@ -837,6 +979,9 @@ void() BV_UpdateBots =
         {
             BV_BeginPreparation(bv_server, 1);
         }
+        if (bv_server.bv_isbot && bv_server.bv_serve_contact &&
+            bv_server.bv_serve_style == BV_TOPSPIN_SERVE && (bv_server.flags & FL_ONGROUND))
+            BV_ServeApproach(bv_server);
         /* Toss first, then put the shorter jump's apex at the toss apex. */
         if (bv_server.bv_isbot && bv_server.bv_serve_contact &&
             bv_server.bv_serve_style == BV_TOPSPIN_SERVE &&
@@ -845,6 +990,7 @@ void() BV_UpdateBots =
             (BV_TossSpeed(bv_server) - BV_JumpSpeed()) /
                 BV_Clamp(autocvar_bv_gravity, 100, 800))
         {
+            bv_server.velocity = BV_Heading(bv_server.v_angle_y) * BV_SERVE_RUN;
             bv_server.velocity_z = BV_JumpSpeed();
             bv_server.flags = bv_server.flags - (bv_server.flags & FL_ONGROUND);
             bv_server.bv_jump_ready = time + 1;

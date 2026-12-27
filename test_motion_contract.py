@@ -64,6 +64,17 @@ class StrokeContract(unittest.TestCase):
                     result.append(point)
         return result
 
+    def test_sand_brace_and_getup(self):
+        model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for side, other in ((".L", ".R"), (".R", ".L")):
+            frame = starts["slide_"+side[-1].lower()]+12
+            for pose in (frame, starts["getup"]+5):
+                palm = self.hand_vertices(model, pose, side)
+                self.assertAlmostEqual(min(p[2] for p in palm), -24, delta=.25)
+            balance = self.hand_vertices(model, frame, other)
+            self.assertGreater(min(p[2] for p in balance), -5)
+
     def test_carry_and_palm_release(self):
         starts = {c.name: c.start for c in player_assets.CLIPS}
         for name, eye in (("bv_athlete", 0), ("bv_hands", 27)):
@@ -127,15 +138,15 @@ class StrokeContract(unittest.TestCase):
                         self.assertLess(max(x for x, _, z in vertices if z+height <= tape), distance)
 
     def test_setting_hands_fit_the_ball(self):
-        # Fit a stationary ball in the dish for this pose check only. The
-        # viewmodel has its own camera-space wrist and finger proportions.
-        for name, forward in (("bv_athlete", .4), ("bv_hands", .6)):
+        # Rest the uncompressed ball on the same thumb pads before the
+        # underside gives. These offsets are measured from each wrist.
+        for name, forward, height in (("bv_athlete", -1.63, 2.75), ("bv_hands", .1, 3.08)):
             model = load(player_assets.HERE/"resources/models"/(name+".iqm"))
             names = [j.name for j in model.joints]
             for clip in ("set", "set_split"):
                 frame = next(c.start for c in player_assets.CLIPS if c.name == clip)
                 wrist = model.frames[frame].pose[names.index("hand.L")][1]
-                center = (wrist[0]+forward, 0, wrist[2]+4.75)
+                center = (wrist[0]+forward, 0, wrist[2]+height)
                 transforms = matrices(model, frame)
                 gaps = {}
                 for mesh in model.meshes:
@@ -147,10 +158,46 @@ class StrokeContract(unittest.TestCase):
                             gap = math.dist(point, center)-ball_assets.RADIUS
                             gaps[key] = min(gap, gaps.get(key, math.inf))
                 for side in (".L", ".R"):
-                    for finger, tolerance in ((1, .2), (2, .2), (3, .55)):
+                    for finger, tolerance in ((1, .2), (2, .2), (3, .2), (4, .2), (5, .45)):
                         with self.subTest(model=name, clip=clip, side=side, finger=finger):
                             self.assertAlmostEqual(gaps[side, finger], 0, delta=tolerance)
                 self.assertGreater(min(gaps.values()), -.08)
+
+    def test_set_pocket_on_compressed_cover(self):
+        # These centers also run through BV_CheckSetPocket in the VM.
+        root = player_assets.HERE/"resources/models"
+        ball = load(root/"bv_ball.iqm")
+        mesh = ball.meshes[0]
+        shell = deform(mesh, matrices(ball, 6))[0]
+        cover = [p for p, w in zip(shell, mesh.weights) if len(ball.joints)-1 not in w]
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for name, dish, split in (("bv_athlete", (7.95, 0, 33.28), (9.5, 0, 29.38)),
+                                  ("bv_hands", (13.11, 0, -1.03), (14.44, 0, -1.62))):
+            model = load(root/(name+".iqm"))
+            names = [j.name for j in model.joints]
+            for clip in ("set", "set_split", "back_set", "jump_set"):
+                center = split if clip == "set_split" else dish
+                pads = {}
+                transforms = matrices(model, starts[clip])
+                for mesh in model.meshes:
+                    for point, weights in zip(deform(mesh, transforms)[0], mesh.weights):
+                        joint = names[max(weights, key=weights.get)]
+                        if joint.startswith(("finger1-", "finger2-", "finger3-", "finger4-")):
+                            key = (joint[-2:], joint[6])
+                            relative = player_assets.sub(point, center)
+                            if key not in pads or math.hypot(*relative) < math.hypot(*pads[key]):
+                                pads[key] = relative
+                self.assertEqual(len(pads), 8)
+                for side in (".L", ".R"):
+                    # Thumb below, index across the side, middle and ring
+                    # curled around the upper half of the actual cover.
+                    self.assertLess(pads[side, "1"][2], -2)
+                    self.assertGreater(pads[side, "2"][2], .25)
+                    for digit in ("3", "4"):
+                        self.assertGreater(pads[side, digit][2], .8)
+                for finger, pad in pads.items():
+                    with self.subTest(model=name, clip=clip, finger=finger):
+                        self.assertLess(min(math.dist(pad, p) for p in cover), .19)
 
     def test_exported_athlete_and_viewmodel(self):
         for view in (False, True):
@@ -162,7 +209,7 @@ class StrokeContract(unittest.TestCase):
             # Skip the expensive mesh pass here. All landmark checks still run.
             report = check(model, contract=contract, poses=0)
             self.assertEqual([i for i in report["issues"] if i["severity"] == "error"], [], name)
-            self.assertEqual(report["motion_checks"]["transitions"], 22)
+            self.assertEqual(report["motion_checks"]["transitions"], 25)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
 
             # Simulate a grip opening halfway through the receive, then a
@@ -180,12 +227,21 @@ class StrokeContract(unittest.TestCase):
             model.frames[dish].pose = model.frames[starts["set_touch_split"]].pose
             model.frames[starts["back_set"]+4].pose = model.frames[starts["set"]+4].pose
             model.frames[starts["fold_c_l"]+2].pose = model.frames[starts["fold_c_r"]+2].pose
+            model.frames[starts["approach"]+6].pose = model.frames[starts["ready"]].pose
+            model.frames[starts["slide_l"]+12].pose = model.frames[starts["slide_r"]+12].pose
             issues = check(model, contract=contract, poses=0)["issues"]
+            backswing = "sweep behind camera .R" if view else "long backswing .R"
+            self.assertTrue(any(i.get("rule") == backswing for i in issues))
+            self.assertTrue(any(i.get("rule") == "low brace" for i in issues))
             self.assertTrue(any(i.get("rule") == "contacted fingertips fold first" for i in issues))
             self.assertTrue(any(i.get("rule") == "thumb pads" and i["frame"] == mid for i in issues))
             self.assertTrue(any(i["code"] == "motion.transition" and i["clip"] == "block_l" for i in issues))
             self.assertTrue(any(i.get("rule") == "press wrists .R" and i["frame"] == press for i in issues))
             self.assertTrue(any(i.get("rule") == "deep dish .L" and i["frame"] == dish for i in issues))
+            self.assertTrue(any(i.get("rule") == "palm direction .L" and i["frame"] == dish for i in issues))
+            if not view:
+                self.assertTrue(any(i.get("rule") == "elbows outside wrists .L" and i["frame"] == dish
+                                    for i in issues))
             self.assertTrue(any(i.get("rule") == "back release .R" and i["frame"] == starts["back_set"]+4
                                 for i in issues))
 

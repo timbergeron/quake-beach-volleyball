@@ -154,14 +154,20 @@ float(entity player) BV_SwingTime =
 {
     local vector relative, closing;
     local float arrival;
-    if (bv_ball_state != BV_LIVE || !(player.bv_armed_until > time || (player.bv_assisted && player.bv_preparing))) return 10;
+    if (bv_ball_state != BV_LIVE || !(player.bv_armed_until > time || player.bv_preparing)) return 10;
     relative = bv_ball.origin - player.origin;
     closing = bv_ball.velocity - player.velocity;
     if (closing_z > -20) return 10;
-    arrival = (66 - relative_z) / closing_z;
+    if (BV_IsJumpAttack(player))
+        arrival = (BV_PALM_HEIGHT + BV_TIP_HEIGHT + BV_TIP_RADIUS + BV_RADIUS - relative_z) / closing_z;
+    else arrival = (66 - relative_z) / closing_z;
     relative = relative + closing * arrival - BV_Heading(player.v_angle_y) * 17;
     relative_z = 0;
     if (arrival < -0.25 || vlen(relative) > 34) return 10;
+    // Lead only the last hand blend on a manual jump attack. Release
+    // still owns the actual hit. Keep the bow while waiting for a high set.
+    if (player.bv_armed_until <= time && !player.bv_assisted &&
+        (!BV_IsJumpAttack(player) || arrival > 0.08 || arrival < 0)) return 10;
     return arrival;
 };
 

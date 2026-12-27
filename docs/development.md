@@ -61,13 +61,30 @@ looping sea. No recordings are used.
 
 ### Ball
 
-`ball_assets.py` generates `bv_ball.iqm` with 10,381 vertices, 20,544 triangles
+`ball_assets.py` generates `bv_ball.iqm` with 10,389 vertices, 20,547 triangles
 and a 2048×1024 skin. The gold band narrows toward the blue side panels.
 Rows of coral dots fade away from the seam. `ball_print.py` draws the Mikasa,
 FIVB and Volleyball World markings. The ball keeps its 3.4-unit radius and
 gameplay controls its spin. Run `python3 ball_assets.py` to regenerate the ball
 and `python3 -m unittest test_ball_assets` to check geometry, texture joins and
 print orientation on the bundled skin.
+
+`src/contactball.qc` fits the visible ball to the stroke on each model.
+Passes meet both forearms behind the joined wrists, including side and
+low passes. Float serves, jump serves, spikes, rolls and cuts meet the
+striking palm. The game still applies one impulse at the original contact.
+The two noncolliding render models follow the incoming ball into the
+pose and blend back to the live trajectory within 105 ms for spikes or
+210 ms for serves, passes and rolls. Another touch or an impact ends
+the display immediately. Diving saves keep their own reach and animation.
+
+On a hand set, the ball settles against the finger pads separately
+in the court and first-person views. Six pressure poses let the side facing
+the thumbs yield by up to 5 mm at contact, regardless of panel orientation.
+The ball follows the wrists up and rejoins its simulated flight within 0.32 s.
+The simulation still applies one impulse and uses the usual collision radius.
+`test_motion_contract.py` checks both hands against the exported ball mesh
+on front, split-step, back and jump sets.
 
 ![The volleyball on court in QSS-M](ball.png)
 
@@ -123,7 +140,7 @@ sponsor logos. One 64-joint IQM serves all four players through `self.skin`.
 
 ![The home-kit athlete on court in QSS-M](player.png)
 
-`player_assets.py` authors 56 clips and 685 poses at 24 samples per second. The
+`player_assets.py` authors 60 clips and 745 poses at 24 samples per second. The
 first-person hands share those frame ranges and add 13 wrist-away poses.
 
 ```sh
@@ -145,6 +162,14 @@ game sends poses at Quake's 0.1-second blending pace, selecting
 from the more densely sampled clips. Stride phase follows distance traveled.
 The generated stride distances are 60 units per run cycle and 48 for a shuffle
 or backpedal. Contact physics and collision still determine when a shot happens.
+
+A direction change finishes the current 100 ms stride blend. A new ball
+action can interrupt it immediately. The current gait gets a 20% bias near
+diagonals to prevent rapid switching. Bots choose steps relative to the
+turning body and use their aim independently. On sand, ordinary pursuit
+limits horizontal velocity changes to 1,650 units/s² and shortens the steps
+as the remaining distance approaches the stopping distance. Dives, getups
+and airborne steering have their own movement rules.
 
 In doubles, both receivers start deep and split near the serve apex. The
 free player moves toward the setting lane. A bot that can reach a high,
@@ -171,7 +196,9 @@ the decoded IQM. The rules cover elbow extension through wide passes, wrist
 and thumb separation, palm direction, finger spread, lateral presses, toss
 hand, elbow lead and wrist snap. For hand sets they check the drop from the
 open window to the deep dish, finger flexion and the direction and height of
-the held release. Twenty-two joins per model also check every joint for changes
+the held release. Slide checks measure lateral reach, the brace hand and
+opposite arm, hip height, and the transition to standing. Mesh tests check
+the palms against the sand during a push-up. Twenty-five joins per model also check every joint for changes
 in translation or rotation at shared poses.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
@@ -187,8 +214,9 @@ done
 `test_motion_contract.py` checks the shipped models and verifies that a dropped
 guard, an open grip, a shallow dish and a forward push on a back set fail.
 It also fits a stationary sphere with the game ball’s radius between the
-hands at contact, measuring clearance at the thumb, index and middle fingers
-on each side. For blocks, the contracts check the vertical lift, forward
+hands at contact, measuring clearance at all five fingers on each side.
+Against the compressed cover it checks that both thumbs support the lower
+half and the index, middle and ring fingers touch above the equator. For blocks, the contracts check the vertical lift, forward
 press, thumb opening and finger spread in both views. The body checks also
 measure elbow, hip and knee angles. A mesh test places all three blocks at
 the closest player position, facing the net, and checks body and kit clearance
@@ -198,10 +226,31 @@ block rebound and withdrawal above the tape. `src/paritytest.qc` exercises
 the seven movement and doubles behaviors in the gameplay fixture. For native
 first-person captures, select `carry`, `receive-read`, `split-step`, `fold-left`
 or `fold-right` with `hand_view.py --case` and the engine paths below.
+Use `--case set-pocket --case split-pocket` to inspect the ball at the
+bottom of the dish. Select `pass-impact`, `serve-impact`, `spike-impact` or
+`roll-impact` to see the other contact poses. For a court view, set
+`bv_modelview 4` and choose the first frame of a pass, set, float serve,
+spike, roll or cut with `bv_modelframe` before loading the map.
+For example, the following console commands show the front set at contact.
+
+```text
+fov 52
+set bv_modelview 4
+set bv_modelframe 223
+set bv_modelshots 1
+set bv_modelyaw 151
+set bv_modelside 3.4
+set bv_modelpitch -9
+set bv_modeldist 46
+set bv_modelheight 20
+map beach
+```
+
+Run this in a test session. The model viewer takes a screenshot and quits.
 
 ## Anatomical first-person hands
 
-The hand model has 28,601 triangles and 698 poses across 57 clips, with opposed
+The hand model has 28,601 triangles and 758 poses across 61 clips, with opposed
 thumbs, individual finger joints and a separate 512×2048 skin atlas. Stroke
 extensions retract 26% toward the low resting wrists. The harness checks
 fingertip clearance below the camera during footwork and early preparation.
@@ -221,7 +270,7 @@ These are native QSS-M captures of the stroke fixtures. The doubles and
 serve feedback images come from live gameplay fixtures; setting, float
 pose and cut images use fixed poses to show the anatomy clearly.
 [Capture metadata](screenshots/review.json) records image, model, skin and
-engine hashes. The first 685 hand frames retain the body ranges; 13 appended
+engine hashes. The first 745 hand frames retain the body ranges; 13 appended
 frames provide the wrist-away cut.
 
 [The hand notes](hands.md) cover rebuilding, review, motion details, source
@@ -343,7 +392,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 402 assertions inside the actual QC VM, captures the court and compact
+It runs 531 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing
@@ -351,10 +400,34 @@ window and the weaker result of a late strike, plus a physical jump topspin
 serve. Four live receive fixtures cover clean float/topspin passes and early/late
 manual releases, with timing/cushion HUD and contact feedback captures.
 It also verifies that timing, contact grades, and landing cues reach the client HUD.
-Three live doubles fixtures run at 50 Hz: human receive → bot set → human jump
-attack → opponent return, and bot receive → human set → bot attack. They follow
-normal reach/collision paths into a scored point, with match HUD captures;
-the third verifies an opponent's physical jump topspin serve and the return rally.
+The gameplay harness reads the court and first-person contact centers
+from the QC VM. It skins the corresponding IQM frames and checks both
+forearms or the right palm within 0.08 game units (2.5 mm) of the ball.
+It also checks that the ball does not clip through the hand or fingers
+beyond this tolerance.
+
+Six live doubles fixtures run through a scored point. They include both
+receiving roles, a jump topspin serve, a seam serve and the human setting
+for a bot at 50 and 100 Hz. These cases require the same `iqmharness` checkout
+as the exporters. `--case match-drive` exercises a fast first-person spike
+after a human receive and a bot set. At the instant a measured spike changes the ball velocity,
+the runner skins the recorded body frame and measures the ball against the
+right hand and fingers. The summary records signed gaps in centimeters and
+drive angles in degrees. The test allows 0.65 game units of surface error
+and 45 degrees of turn from the drive in these rallies.
+
+The 50 Hz `match` fixture also measures each bot's horizontal velocity
+change between consecutive grounded frames. The ceiling is 36 units/s
+per frame, allowing 33 for acceleration and 3 for heading quantization.
+The QC tests exercise braking and reversals at both 50 and 100 Hz. They
+also check the diagonal gait boundary, the setter's final step, the
+attacker's plant and the transition from follow-through to running.
+
+`src/rallytest.qc` checks first contact on a moving palm, turn speed, slide
+braking and recovery, the block dip on two set timings, seam calls, two
+live block rebounds and a dead ball rolling over the end line. The score and
+HUD landing point stay fixed. The next serve clears the cosmetic motion.
+
 Audio uses SDL's dummy device. Use `--skip-visual` for
 dedicated-only checks. Emergency digs also run through live movement and contact
 at 50 and 100 Hz, verifying the dive pose, reduced control and recovery. Use

@@ -14,6 +14,7 @@ float(entity actor) BV_Team =
 void() BV_StopMatch =
 {
     if (!bv_match) return;
+    BV_EndContactDisplay();
     bv_match = FALSE;
     bv_toss_actor = world;
     bv_match_phase = 0;
@@ -24,7 +25,9 @@ void() BV_StopMatch =
     bv_touch_actor = world;
     bv_touch_was_block = FALSE;
     bv_server = world;
+    bv_seam_owner = world;
     bv_ball_state = BV_IDLE;
+    bv_sand_velocity = bv_sand_impact = '0 0 0';
     bv_ball.velocity = '0 0 0';
     if (bv_partner != world) remove(bv_partner);
     if (bv_opponent1 != world) remove(bv_opponent1);
@@ -70,6 +73,10 @@ void(entity actor, vector position) BV_ResetActor =
 
 void() BV_MatchServe =
 {
+    local float rotation;
+    bv_seam_owner = world;
+    bv_seam_until = 0;
+    bv_home_receiver = bv_away_receiver = world;
     BV_ResetActor(bv_match_owner, '-185 -58 24');
     if (bv_serving_team > 0)
     {
@@ -97,7 +104,12 @@ void() BV_MatchServe =
     bv_feeder = world;
     bv_server.bv_plan_next = time + 0.7;
     bv_server.bv_plan_kind = BV_SERVE;
+    // Alternate deep corners with a serve between the two receivers.
+    rotation = bv_home_score + bv_away_score;
+    rotation = rotation - 4 * floor(rotation / 4);
     bv_server.bv_shot_target = '-185 -58 44';
+    if (rotation == 2) bv_server.bv_shot_target = '-170 58 44';
+    if (rotation == 1 || rotation == 3) bv_server.bv_shot_target = '-175 0 44';
     bv_server.bv_shot_apex = 145;
     bv_slap_at = 0;
     bv_match_phase = BV_MATCH_SERVE;
@@ -132,6 +144,7 @@ entity bv_referee;
 void(float winner, string reason) BV_MatchPoint =
 {
     if (bv_match_phase >= BV_MATCH_POINT) return;
+    BV_EndContactDisplay();
     bv_ball_state = BV_DEAD;
     bv_ball.velocity = '0 0 0';
     bv_ball_spin = '0 0 0';
@@ -221,6 +234,7 @@ float(entity player) BV_MatchContact =
         }
     }
     if (bv_touch_team != side) bv_touches = 0;
+    bv_seam_owner = world;
     bv_touches = bv_touches + 1;
     bv_touch_team = side;
     bv_touch_actor = player;

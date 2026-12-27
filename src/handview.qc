@@ -13,7 +13,7 @@ void(entity player) BV_HandVisualSetup =
     player.bv_overlays = FALSE;
     bv_holder = world;
     bv_ball_state = BV_IDLE;
-    if (cvar("bv_handview") != 32) bv_ball.modelindex = 0;
+    if (cvar("bv_handview") != 32 && cvar("bv_handview") < 40) bv_ball.modelindex = 0;
     setorigin(player, '-285 0 24');
     player.v_angle = '0 0 0';
     player.angles = player.v_angle;
@@ -61,6 +61,32 @@ void() BV_HandVisualObserve =
     if (view == 34) frame = BV_ANIM_SPLIT_STEP + 4;
     if (view == 35) frame = BV_ANIM_FOLD_C_L + 2;
     if (view == 36) frame = BV_ANIM_FOLD_C_R + 2;
+    if (view == 37) frame = BV_ANIM_SLIDE_L + 6;
+    if (view == 38) frame = BV_ANIM_SLIDE_R + 6;
+    if (view == 39) frame = BV_ANIM_SLIDE_L + 12;
+    if (view >= 40)
+    {
+        frame = BV_ANIM_SET;
+        self.bv_pass_lane = BV_LANE_FRONT;
+        if (view == 41) { frame = BV_ANIM_SET_SPLIT; self.bv_pass_lane = BV_LANE_LOW; }
+        self.bv_kind = BV_SET;
+        if (view == 42) { frame = BV_ANIM_PASS; self.bv_kind = BV_PASS; }
+        if (view == 43) { frame = BV_ANIM_FLOAT_SERVE; self.bv_kind = BV_SERVE; }
+        if (view == 44) { frame = BV_ANIM_SPIKE; self.bv_kind = BV_SPIKE; }
+        if (view == 45) { frame = BV_ANIM_ROLL; self.bv_kind = BV_ROLL; }
+        if (bv_display_actor == world)
+        {
+            BV_ResetBallRotation();
+            bv_ball_state = BV_LIVE;
+            bv_last_player = self;
+            BV_BeginContactDisplay(self, BV_CarryPoint(self));
+            if (view >= 42) bv_display_frame = frame;
+        }
+        bv_ball.velocity = '0 0 0';
+        setorigin(bv_ball, BV_CarryPoint(self));
+        self.bv_last_contact = time - 0.095;
+        BV_DrawContact();
+    }
     self.weaponframe = frame;
     if (time > 2 && !self.bv_handview_capture)
     {

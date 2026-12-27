@@ -8,6 +8,7 @@ void(entity player) BV_ResetBlock =
 {
     player.bv_blocking = FALSE;
     player.bv_block_started = 0;
+    player.bv_block_jump_at = 0;
     player.bv_fold_clip = 0;
     player.bv_block_contacted = FALSE;
     player.bv_takeoff_at = 0;
@@ -63,6 +64,7 @@ float(entity player) BV_BlockInput =
     if (player.flags & FL_ONGROUND)
     {
         player.bv_block_started = 0;
+    player.bv_block_jump_at = 0;
         player.bv_block_contacted = FALSE;
     }
     if (!player.bv_menu_active && player.button3 && !player.button0 && BV_CanBlock(player))

@@ -17,7 +17,7 @@ from pathlib import Path
 from anatomy_mesh import refine_quads, triangulate
 from athlete_rig import about, align, axis_rotation, euler, tuck_thumb
 from player_assets import HERE, CLIPS, FPS, FRAME_COUNT, add, sub, mul, dot, cross, unit, mix, rotate, smooth, grip_angles
-from player_assets import SET_WINDOW_ANGLES, SET_DISH_ANGLES, SET_PUSH_ANGLES, SET_BACK_ANGLES
+from player_assets import SET_WINDOW_ANGLES, SET_PUSH_ANGLES, SET_BACK_ANGLES
 from kit_texture import noise
 from surface_kit import Surface, corners, occlusion, surfels
 from iqmharness.format import Frame, Joint, Mesh, Model
@@ -96,7 +96,9 @@ def motion(clip, t, side):
     gather = ((7.2, side*5.8, -17.8), (4, -side*47, -side*10), (15, 22, 13), 1.2, 18, (4.8, side*10, -16))
     # Negative opposition opens the thumb sideways under the ball.
     window = ((16, side*4.95, 5.2), setting(SET_WINDOW_ANGLES), (8, 12, 7), 4, -24, (12.8, side*9.6, -10.6))
-    dish = ((14.8, side*4.65, .45), setting(SET_DISH_ANGLES), (18, 25, 14), 6, -26, (14.4, side*10.2, -13.2))
+    # The shorter view hands need a little less roll to seat the same
+    # four pads. Keep the elbows outside the wrists through compression.
+    dish = ((15.47, side*3.93, 1.05), setting((-111.2, 32, -38.7)), (18, 24.25, 15), 3.9, -45, (14.4, side*13, -11))
     release = ((19.4, side*5.4, 7.4), setting(SET_PUSH_ANGLES), (2, 6, 3), 3, 14, (11.5, side*9.4, -10.8))
     if clip == "back_set":
         release = ((13.7, side*5.4, 6.5), setting(SET_BACK_ANGLES), (2, 6, 3), 3, 14, (13.6, side*9.5, -10))
@@ -106,12 +108,12 @@ def motion(clip, t, side):
     fold = ((13.6, side*6.4, -7.2), (-62, -side*18, -side*10), (10, 15, 9), .6, 15, (8.6, side*11.0, -13.8))
     # Attack: both arms swing up together, the left hand then tracks the ball while
     # the right draws back past the ear, whips over and crosses to the left hip.
-    backswing = ((4.6, side*10.6, -16.0), (30, -side*40, -side*4), (12, 17, 10), -2.5, 10, (.6, side*13.0, -19.0))
+    backswing = ((-6, side*11.6, -12), (146, -side*22, -side*4), (12, 17, 10), -2.5, 10, (1, side*12, -15))
     sweep = ((17.6, side*6.4, -11.4), (-6, -side*22, -side*6), (10, 14, 9), -1.5, 11, (8.4, side*11.2, -17.4))
     lift = ((19.6, side*4.6, 6.6), (-74, side*10, -side*8), (6, 9, 5), -1.0, 12, (15.8, side*10.2, -10.8))
-    bow = (((9.0, -9.6, 5.4), (-94, 14, -14), (8, 12, 7), 1.5, 10, (8.0, -14.0, -9.5)) if side < 0 else
+    bow = (((1, -12, 6), (-108, 14, -14), (8, 12, 7), 1.5, 10, (2, -16, -9.5)) if side < 0 else
            ((21.4, 3.6, 7.2), (-62, -14, 4), (5, 8, 4), -2.0, 10, (15.6, 9.8, -11.0)))
-    whip = (((14.4, -6.8, 7.5), (-116, 8, -10), (5, 7, 4), 3.0, 10, (12.5, -11.8, -8.0)) if side < 0 else
+    whip = (((7, -10, 8), (-142, 8, -10), (5, 7, 4), 3.0, 10, (11, -14, -8)) if side < 0 else
             ((18.4, 6.6, -2.2), (-34, -40, -4), (10, 14, 8), -2.0, 11, (10.6, 11.4, -13.6)))
     strike = (((22.0, -3.6, 8.0), (-80, 4, -4), (4, 6, 3), 1.8, 10, (17.5, -8.5, -10.0)) if side < 0 else
               ((14.4, 7.6, -10.2), (-16, -58, -10), (14, 20, 12), -2.0, 12, (7.5, 12.2, -15.5)))
@@ -186,7 +188,7 @@ def motion(clip, t, side):
     elif clip.startswith("block") or clip.startswith("fold_"):
         guard = ((15, side*7.4, -5), (-81, side*6, -6*side), (8, 12, 6), 3, 12, (10, side*11, -17))
         if clip == "block_load":
-            sit = ((15, side*8, -12), (-30, -side*35, 0), (12, 16, 8), 0, 13, (8, side*11, -18))
+            sit = ((13, side*5, -19), (-30, -side*35, 0), (12, 16, 8), 0, 13, (8, side*11, -18))
             keys = [(0, neutral), (.45, sit), (1, guard)]
         else:
             lane = {"l": 1, "r": -1}.get(clip.split("_")[1], 0)
@@ -200,6 +202,26 @@ def motion(clip, t, side):
                          (-18 if hit else -54, side*4-lane*5, -side*10-lane*6),
                          (7, 10, 5), 10, -14, press[-1])
                 keys = [(0, press), (.32, wrist), (.55, wrist), (.8, reach), (1, guard)]
+    elif clip == "getup":
+        start = motion("dive", 1, side)
+        brace = compact(((14, side*9, -11), (8, 0, 0), (6, 9, 4), 5, 4, (5, side*10, -16)))
+        if t <= .31:
+            return tuple(mix(x, y, smooth(t/.31)) for x, y in zip(start, brace))
+        return tuple(mix(x, y, smooth((t-.31)/.43)) for x, y in zip(brace, neutral))
+    elif clip.startswith(("slide_", "rise_")):
+        lead = 1 if clip.endswith("_l") else -1
+        brace = ((13, side*11, -15), (6, 0, 0), (6, 9, 4), 5, 4, (5, side*10, -16))
+        if side != lead:
+            brace = ((10, side*15, -9), (18, -side*34, 0), (12, 15, 7), 4, 6, (4, side*11, -15))
+        if clip.startswith("rise"):
+            keys = [(0, brace), (.28, brace), (1, neutral)]
+        else:
+            # Reuse the off-center passing grip before the hands separate.
+            start = motion("pass", 0, side)
+            reach = motion("pass"+clip[-2:], 0, side)
+            if t <= .64:
+                return tuple(mix(x, y, smooth(t/.42)) for x, y in zip(start, reach))
+            return tuple(mix(x, y, smooth((t-.64)/.36)) for x, y in zip(reach, compact(brace)))
     elif clip.startswith("pass") or clip in ("bump_set", "peel", "dive", "pancake", "poke"):
         # Supinate both forearms before joining. Offset the cupping hand
         # slightly forward, then carry the grip and elbows as a unit.
@@ -209,8 +231,8 @@ def motion(clip, t, side):
             curls = (38, 48, 28) if side > 0 else (50, 63, 42)
             return (wrist, grip_angles(tilt, -side*123, -side*6), curls, -3.3, 22, (elbow_x, side*4.2, elbow_z))
         pass_low = grip(19, -10, 2, 7, -14)
-        platform = grip(21, -4.2, -8, 8, -12)
-        pass_lift = grip(22.85, -.8, -17, 9, -10)
+        platform = grip(21, -1, -8, 8, -8)
+        pass_lift = grip(22.85, 2.2, -17, 9, -7)
         if clip == "poke":
             platform = ((20.5, side*3.6, 6.2), (-78, side*8, -side*8), (36, 48, 28), -3.2, 22, (16.0, side*9.2, -11.0))
         def lane(parameters):
@@ -428,7 +450,9 @@ def solve(parameters, side):
             scale = 1 + cascade_strength*(-.08, 0.0, .06, .12)[finger-2]
             curl = curls[joint-1]*scale
             if joint == 1 and finger >= 3:
-                curl += 9*dish
+                # Close the ulnar side progressively as the wrists yield.
+                wrap = smooth((-opposition-24)/21)
+                curl += mix(9, (5, 14, 24)[finger-3], wrap)*dish
             local = axis_rotation(bend, curl)
             if joint == 1:
                 # Apply abduction/adduction in knuckle plane, plus subtle palm

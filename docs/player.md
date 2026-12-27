@@ -16,7 +16,7 @@ entity.
 
 | File | Role |
 | --- | --- |
-| `player_assets.py` | Key poses, 56 clips, timing, and the generated QC constants |
+| `player_assets.py` | Key poses, 60 clips, timing, and the generated QC constants |
 | `athlete_rig.py` | Turns a key pose into a skeleton: limbs, shoulders, elbows, wrists, fingers |
 | `athlete_model.py` | Body, clothing, cap, hair and shield geometry, then export |
 | `kit_texture.py` | Paints the four 1024×1024 kits |
@@ -42,7 +42,7 @@ The first command writes the athlete and hands, their textures and clip
 manifests under `dist/beachvolley/progs`, and reports under
 `build/model-quality`. It needs only Python and `iqmharness`. `--output` takes a
 game root. The second writes `build/model-review/bv_athlete.html`, an offline
-page that plays, scrubs and orbits the exact exported file. The first 21
+page that plays, scrubs and orbits the exact exported file. The first 24
 choices join preparation, contact and recovery at the authored frame rate.
 Individual clips follow them. Jump height and ball flight come from the game.
 
@@ -72,7 +72,8 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | attack_swing, spike, attack_land | Elbow-led swing, high contact, arm across to the left hip, left-foot landing |
 | roll, cut, poke | Soft roll, cut and closed knuckles |
 | float_load, float_serve, jump_serve | Toss, firm float contact, approach and bow for topspin |
-| block_load, block_pike, block_l, block_r, peel | Raised palms, hip pike, lateral press, retreat to defense |
+| block_load, block_pike, block_l, block_r, peel | Timed knee bend, raised palms, hip pike, lateral press, retreat to defense |
+| slide_l, slide_r, rise_l, rise_r | Lateral dig, hip slide, one-hand brace and recovery over the outside foot |
 | dive, pancake, getup, land | Low platform, one-hand pancake, push-up recovery and bent-knee landing |
 
 Pass, set, attack, cut, roll, serve, block, dive and movement clips are connected
@@ -108,9 +109,13 @@ Mol/Sørum and Åhman/Hellvig.
 A set uses the same arrival prediction. The hands stay low under a high ball
 and rise past the chest on the last step. The setter opens the hands above
 the forehead with elbows forward and knees bent.
-As the hips start to rise, the elbows bend and the wrists sink toward the brow.
-The palms turn up and in. The thumbs point toward each other under the ball
-and the fingers fan out around its sides.
+As the hips rise, the setter looks up and flares the elbows outside the
+wrists. The palms turn inward as the hands settle above the brow. The thumbs
+support the underside of the ball while the index, middle and ring fingers
+curve around its upper half.
+
+![Court view of the hands around the ball at set contact](screenshots/set-contact.png)
+
 The setter then drives through the fingertips, finishes tall on the toes and
 holds the reach for about a third of a second before folding the arms down.
 
@@ -119,26 +124,35 @@ split step. A backward aim sends the hands up behind the head. An airborne
 hand set keeps its own release through landing. In a match, a forearm second
 ball uses `bump_set`.
 
-Only the motion differs: the contact zone, timing, 0.28-second recovery and ball
-flight are the same as before. Any new input ends the finish at once, and so does
-running off. `elbows` in a key pose makes `natural_arms` follow the authored elbow
-direction instead of choosing the most relaxed one.
+The ball sinks into the hands, compresses slightly on the underside and
+rounds out as it leaves the fingertips. The game judges a single touch and
+keeps the same contact zone, timing, 0.28-second recovery and flight.
+New input ends the finish immediately. When the player runs out of a pass
+or set, the hands start to part or fold sooner. A stop during that first
+step keeps the arms down. The `elbows` value
+in a key pose controls how closely `natural_arms` follows the requested
+elbow direction.
 
 The poses follow the same Mol/Sørum and Åhman/Hellvig footage.
 
 ## Hitting
 
+![Approach, draw and swing above forearm pass, float serve and spike contact in QSS-M](screenshots/strokes.png)
+
 `BV_TakeoffTime` in `src/receive.qc` predicts the jump that meets the set at its
 peak. Until 0.6 seconds before it, an attacker runs or waits with free arms. Then
-come the last two steps: a long right with both arms straight back, and a quick
-left close into a deep crouch. The arms swing through together and finish overhead
+the attacker takes a long right step and quickly plants the left foot.
+Both arms sweep back nearly level with the shoulders through the plant.
+The arms swing through together and finish overhead
 as the legs straighten. A player who has not jumped yet stays loaded, because only
 the player decides when to jump.
 
 In the air the left arm aims at the ball while the right elbow draws back at
 shoulder height, with the chest open and both heels tucked behind. `BV_SwingTime`
-starts `attack_swing` about 0.16 seconds before the ball arrives, so the arm meets
-it. A player still holding the button keeps the bow. After contact the trunk folds,
+leads the swing on an armed attack. A manual attacker holding the button keeps
+the bow until the last 80 ms of a reachable jump attack. The striking hand
+trails the elbow before accelerating to the ball. Releasing the button still
+controls whether the ball is hit. After contact the trunk folds,
 the arm crosses to the left hip, and the right leg swings through. The athlete
 lands on the left foot and then steps down. New input ends the landing at once,
 and running off ends it after 0.2 seconds. A hit without a jump uses the standing

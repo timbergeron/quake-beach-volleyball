@@ -16,6 +16,7 @@ from iqmharness.format import Frame, Joint, Mesh, Model
 from iqmharness.materials import write_tga
 from iqmharness.math3 import REST
 from iqmharness.quality import export
+from iqmharness.skin import add_cull_bounds
 
 
 RADIUS = 3.4  # Matches BV_RADIUS: 21.25 cm at 32 Quake units/metre.
@@ -106,8 +107,24 @@ def sphere_mesh():
 
 def ball_model():
     vertices, coords, triangles = sphere_mesh()
-    mesh = Mesh("ball", [SHADER], vertices, vertices, coords, [{0: 1}]*len(vertices), triangles)
-    return Model([Joint("ball")], [mesh], [Frame("rest", [REST])])
+    # Weight the stitched shell by the squared direction cosines. Each
+    # vertex blends at most three caps. Pick the cap facing the fingers at
+    # contact without turning the ball or changing its physical radius.
+    axes = ("+x", "-x", "+y", "-y", "+z", "-z")
+    joints = [Joint("ball")] + [Joint("cap"+axis, 0) for axis in axes]
+    weights = [{1 + 2*i + int(x < 0): (x/RADIUS)**2 for i, x in enumerate(p) if abs(x) > 1e-7}
+               for p in vertices]
+    mesh = Mesh("ball", [SHADER], vertices, vertices.copy(), coords, weights, triangles)
+    frames = [Frame("rest", [REST]*len(joints))]
+    for i, axis in enumerate(axes):
+        # A few millimetres of give under the pads, tapering to zero at
+        # the equator. The opposite face retains its round profile.
+        offset = [0., 0., 0.]
+        offset[i//2] = .16 if i % 2 else -.16
+        pose = [REST]*len(joints)
+        pose[i+1] = (REST[0], tuple(offset))
+        frames.append(Frame("press"+axis, pose))
+    return add_cull_bounds(Model(joints, [mesh], frames))
 
 
 WHITE, GOLD, BLUE = (244, 243, 239), (255, 207, 5), (17, 65, 171)
@@ -211,7 +228,7 @@ def generate_ball(directory):
     rgba = bytes(c for p in _pixels(TEXTURE_SIZE) for c in p)
     write_tga(directory / "bv_ball.tga", TEXTURE_SIZE, TEXTURE_SIZE // 2, rgba)
     return export(ball_model(), directory / "bv_ball.iqm", directory.parent,
-                  dict(frames=1, dimensions=[2 * RADIUS] * 3))
+                  dict(frames=7, dimensions=[2 * RADIUS] * 3))
 
 
 if __name__ == "__main__":

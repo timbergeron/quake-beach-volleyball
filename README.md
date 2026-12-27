@@ -132,8 +132,9 @@ The compact layout keeps them readable on a smaller viewport.
 <summary><strong>Look closer: hands, strokes, and equipment</strong></summary>
 
 Your arms stay below the camera as you run. On the last step, both hands rise
-to meet the ball. For a deep-dish set, the wrists sink toward the forehead
-before both hands extend through the ball.
+to meet the ball. On a deep-dish set, the wrists sink toward the forehead.
+The ball settles between the fingers and gives slightly above the thumbs,
+then springs back into shape as both hands extend.
 
 ![First-person deep-dish setting with spread fingers and low thumbs](docs/hands.png)
 
@@ -157,7 +158,7 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **56 clips / 685 poses**. First-person hands have **57 clips / 698
+The body has **60 clips / 745 poses**. First-person hands have **61 clips / 758
 poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 

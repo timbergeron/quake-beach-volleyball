@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 timbergeron
+// Gameplay resolves one impulse. Draw that contact on the two different
+// rigs while the client blends into the stroke. Neither shell can collide.
+.entity nodrawtoclient, viewmodelforclient;
+entity bv_display_actor, bv_display_world, bv_display_view;
+float bv_display_model, bv_set_cap, bv_display_lane;
+vector bv_display_entry;
+float bv_display_kind, bv_display_frame, bv_display_away;
+
+// Contact centers fitted against both exported meshes. Forearms meet the
+// underside behind the joined wrists. Attacks meet the open striking palm.
+vector(float frame, float view) BV_ReboundPoint =
+{
+    if (view)
+    {
+        if (frame == BV_ANIM_PASS_L) return '11.93 5.60 -2.43';
+        if (frame == BV_ANIM_PASS_R) return '12.35 -5.39 -2.32';
+        if (frame == BV_ANIM_PASS_LOW) return '12.98 0.10 -4.05';
+        if (frame == BV_ANIM_PASS || frame == BV_ANIM_BUMP_SET) return '12.68 0.17 -2.49';
+        if (frame == BV_ANIM_FLOAT_SERVE) return '21.67 -4.70 1.77';
+        if (frame == BV_ANIM_ROLL) return '21.42 -5.04 -0.07';
+        if (frame == BV_ANIM_CUT) return '21.70 -2.79 1.53';
+        if (frame == BV_VIEW_ANIM_CUT_AWAY) return '21.37 -7.24 2.38';
+        return '21.94 -5.32 2.74';
+    }
+    if (frame == BV_ANIM_PASS_L) return '20.98 13.04 14.89';
+    if (frame == BV_ANIM_PASS_R) return '21.01 -11.85 15.97';
+    if (frame == BV_ANIM_PASS_LOW) return '28.10 0 5.32';
+    if (frame == BV_ANIM_PASS || frame == BV_ANIM_BUMP_SET) return '23.75 0.05 14.42';
+    if (frame == BV_ANIM_FLOAT_SERVE) return '16.47 -3.86 47.98';
+    if (frame == BV_ANIM_ROLL) return '16.33 -3.41 49.58';
+    if (frame == BV_ANIM_CUT) return '19.08 3.60 51.61';
+    return '16.20 -4.03 52.62';
+};
+
+float(float lane) BV_PlatformFrame =
+{
+    if (lane == BV_LANE_LEFT) return BV_ANIM_PASS_L;
+    if (lane == BV_LANE_RIGHT) return BV_ANIM_PASS_R;
+    if (lane == BV_LANE_LOW) return BV_ANIM_PASS_LOW;
+    if (lane == BV_LANE_BUMP) return BV_ANIM_BUMP_SET;
+    return BV_ANIM_PASS;
+};
+
+float(entity player, float swung) BV_HitFrame =
+{
+    if (player.bv_kind == BV_ROLL) return BV_ANIM_ROLL;
+    if (!swung) return BV_ANIM_FLOAT_SERVE;
+    if (player.bv_kind == BV_SPIKE && player.bv_anim_cut) return BV_ANIM_CUT;
+    return BV_ANIM_SPIKE;
+};
+
+// The body and the shorter first-person arms have distinct wrist paths.
+// Centers measured on the decoded meshes relative to the feet origin or
+// the camera. The thumbs support the lower face while the finger pads close.
+vector(float lane, float view, float lift) BV_SetPocket =
+{
+    local vector dish, push;
+    if (view)
+    {
+        dish = '13.11 0 -1.03';
+        push = '15.95 0 4.56';
+        if (lane == BV_LANE_LOW) { dish = '14.44 0 -1.62'; push = '17.4 0 3.84'; }
+        if (lane == BV_LANE_BACK) push = '12.1 0 4';
+    }
+    else
+    {
+        dish = '7.95 0 33.28';
+        push = '11.5 0 51.46';
+        if (lane == BV_LANE_LOW) { dish = '9.5 0 29.38'; push = '14.1 0 45.45'; }
+        if (lane == BV_LANE_BACK) push = '-1.5 0 52.96';
+    }
+    return dish + (push - dish) * lift;
+};
+
+// Match the signed axes of the six pressure poses in ball_assets.py.
+// Choose once on arrival so a spinning panel cannot flip the dent mid-set.
+float(vector down) BV_SetCap =
+{
+    if (fabs(down_x) > fabs(down_y) && fabs(down_x) > fabs(down_z))
+    {
+        if (down_x > 0) return 1;
+        return 2;
+    }
+    if (fabs(down_y) > fabs(down_z))
+    {
+        if (down_y > 0) return 3;
+        return 4;
+    }
+    if (down_z > 0) return 5;
+    return 6;
+};
+
+entity() BV_ContactShell =
+{
+    local entity shell;
+    shell = spawn();
+    shell.classname = "contact_shell";
+    shell.movetype = MOVETYPE_NONE;
+    shell.solid = SOLID_NOT;
+    shell.effects = BV_EF_NOSHADOW;
+    setmodel(shell, "progs/bv_ball.iqm");
+    shell.modelindex = 0;
+    return shell;
+};
+
+void() BV_EndContactDisplay =
+{
+    if (bv_display_actor == world) return;
+    bv_ball.modelindex = bv_display_model;
+    bv_display_world.modelindex = bv_display_view.modelindex = 0;
+    bv_display_world.nodrawtoclient = bv_display_view.viewmodelforclient = world;
+    bv_display_actor = world;
+};
+
+void(entity player, vector contact) BV_BeginContactDisplay =
+{
+    local vector down, left;
+    if (bv_display_world == world)
+    {
+        bv_display_world = BV_ContactShell();
+        bv_display_view = BV_ContactShell();
+    }
+    BV_EndContactDisplay();
+    bv_display_actor = player;
+    bv_display_kind = player.bv_kind;
+    bv_display_lane = player.bv_pass_lane;
+    bv_display_frame = BV_PlatformFrame(bv_display_lane);
+    if (bv_display_kind != BV_PASS && bv_display_kind != BV_SET)
+        bv_display_frame = BV_HitFrame(player, !(player.flags & FL_ONGROUND) &&
+            (bv_display_kind != BV_SERVE || player.bv_serve_style == BV_TOPSPIN_SERVE));
+    bv_display_away = player.bv_anim_cut < 0;
+    bv_display_entry = contact;
+    bv_display_model = bv_ball.modelindex;
+    left = BV_Cross(bv_visual_up, bv_visual_forward);
+    down_x = -bv_visual_forward_z;
+    down_y = -left_z;
+    down_z = -bv_visual_up_z;
+    bv_set_cap = BV_SetCap(down);
+    bv_ball.modelindex = 0;
+    bv_display_world.modelindex = bv_display_model;
+    if (!player.bv_isbot)
+    {
+        bv_display_world.nodrawtoclient = player;
+        bv_display_view.viewmodelforclient = player;
+        bv_display_view.modelindex = bv_display_model;
+    }
+};
+
+vector(vector delta) BV_CameraSpace =
+{
+    local vector point;
+    point_x = delta * v_forward;
+    point_y = -(delta * v_right);
+    point_z = delta * v_up;
+    return point;
+};
+
+vector(float view, float lift) BV_ContactPoint =
+{
+    if (bv_display_kind == BV_SET) return BV_SetPocket(bv_display_lane, view, lift);
+    if (view && bv_display_frame == BV_ANIM_CUT && bv_display_away)
+        return BV_ReboundPoint(BV_VIEW_ANIM_CUT_AWAY, TRUE);
+    return BV_ReboundPoint(bv_display_frame, view);
+};
+
+vector(vector entry, vector pocket, vector flight, float age) BV_ContactPath =
+{
+    local float t, contact_at, release_at;
+    if (bv_display_kind != BV_SET)
+    {
+        // Spikes already swing into the swept palm before contact. Get
+        // through the snap before a fast drive can reach the tape.
+        contact_at = 0.09;
+        release_at = 0.10;
+        if (bv_display_kind == BV_SPIKE)
+        {
+            contact_at = 0.04;
+            release_at = 0.05;
+        }
+        if (age < contact_at) return entry + (pocket - entry) * (age / contact_at);
+        t = BV_Clamp((age - release_at) / (release_at * 1.1), 0, 1);
+        return pocket + (flight - pocket) * (t * (1 + t - t*t));
+    }
+    // Brake into the pads during the blend into the dish. The wrists start
+    // driving on the next 100 ms sample, then the ball peels away from them.
+    t = BV_Clamp(1 - age / 0.09, 0, 1);
+    if (t > 0) return pocket + (entry - pocket) * (t * t);
+    return pocket + (flight - pocket) * BV_Smooth((age - 0.13) / 0.19);
+};
+
+vector(float lift) BV_ViewContactPoint =
+{
+    local vector pocket;
+    local float fov, scale;
+    pocket = BV_ContactPoint(TRUE, lift);
+    // QSS-M shortens viewmodel mesh X at wide FOVs but leaves the
+    // entity origin alone. Apply that same projection to the wrist depth.
+    fov = cvar("fov");
+    scale = cvar("cl_gun_fovscale");
+    if (!fov) { fov = 100; scale = 1; }
+    if (fov > 90 && scale > 0)
+    {
+        fov = fov * BV_PI / 360;
+        pocket_x = pocket_x * cos(fov) / (sin(fov) * scale);
+    }
+    return pocket;
+};
+
+void() BV_DrawContact =
+{
+    local float age, lift;
+    local vector pocket, eye, entry, flight, axis, up;
+    if (bv_display_actor == world) return;
+    age = time - bv_display_actor.bv_last_contact;
+    if (bv_ball_state != BV_LIVE || bv_last_player != bv_display_actor ||
+        bv_display_actor.bv_kind != bv_display_kind || age >= 0.32 || age < 0 ||
+        (bv_display_kind != BV_SET && age >= 0.21) ||
+        (bv_display_kind == BV_SPIKE && age >= 0.105))
+    {
+        BV_EndContactDisplay();
+        return;
+    }
+    lift = BV_Clamp((age - 0.1) / 0.1, 0, 1);
+    pocket = BV_ContactPoint(FALSE, lift);
+    pocket = bv_display_actor.origin + BV_Heading(bv_display_actor.angles_y) * pocket_x +
+        BV_Heading(bv_display_actor.angles_y + 90) * pocket_y + '0 0 1' * pocket_z;
+    setorigin(bv_display_world, BV_ContactPath(bv_display_entry, pocket, bv_ball.origin, age));
+    // Match the HUD and sand shadow to the court view.
+    bv_ball_position = bv_display_world.origin;
+    bv_display_world.angles = bv_ball.angles;
+    bv_display_world.frame = 0;
+    // Lead the return to round by one model blend.
+    if (bv_display_kind == BV_SET && age < 0.10) bv_display_world.frame = bv_set_cap;
+    if (bv_display_actor.bv_isbot) return;
+
+    // QSS-M draws this entity in the same coordinate system and depth
+    // range as the fingers, even while the setter looks up at the ball.
+    makevectors(bv_display_actor.v_angle);
+    eye = bv_display_actor.origin + bv_display_actor.view_ofs;
+    entry = BV_CameraSpace(bv_display_entry - eye);
+    flight = BV_CameraSpace(bv_ball.origin - eye);
+    pocket = BV_ViewContactPoint(lift);
+    // A low or late receive can put the physical contact below the
+    // camera rig. Approach the near face of the forearms from above.
+    if (bv_display_kind == BV_PASS && age < 0.09)
+    {
+        if (entry_x < pocket_x + 9) entry_x = pocket_x + 9;
+        if (entry_z < pocket_z + 2) entry_z = pocket_z + 2;
+    }
+    setorigin(bv_display_view, BV_ContactPath(entry, pocket, flight, age));
+    bv_display_view.frame = bv_display_world.frame;
+    axis = BV_CameraSpace(bv_visual_forward);
+    up = BV_CameraSpace(bv_visual_up);
+    bv_display_view.angles = BV_BallAngles(axis, up, bv_display_view.angles);
+};

@@ -98,6 +98,7 @@ void(entity player, vector contact) BV_BuildShot =
     bv_shot_spin = spin;
 };
 
+void(entity player, vector contact) BV_RecordStrike;
 void(entity player, vector contact) BV_Contact =
 {
     local vector cut_direction;
@@ -109,11 +110,13 @@ void(entity player, vector contact) BV_Contact =
         player.bv_receive_contact = FALSE;
         return;
     }
+    BV_EndContactDisplay();
     BV_ResolveContact(player, contact);
     player.bv_contact_latched = TRUE;
     player.bv_latch_offset = bv_hand_position - player.origin;
     player.bv_latch_radius = bv_hand_radius;
     BV_ReadPlatform(player);
+    player.bv_folding = 0;
     player.bv_finish_started = 0;
     if (bv_shot_kind == BV_PASS)
     {
@@ -149,6 +152,9 @@ void(entity player, vector contact) BV_Contact =
     player.bv_receive_committed = FALSE;
     player.bv_aim_locked = FALSE;
     player.bv_kind = bv_shot_kind;
+    if (player.bv_kind == BV_SPIKE && cvar("bv_matchtest") &&
+        (player.bv_isbot || cvar("bv_matchtest") == 5))
+        BV_RecordStrike(player, contact);
     /* A cut is a short angled attack, authored from the change in stored
      * heading during this preparation. Spin controls alone do not select it.
      * Capture at contact so looking around during recovery cannot change it.
@@ -162,6 +168,8 @@ void(entity player, vector contact) BV_Contact =
         if (cut_direction_z < 0)
             player.bv_anim_cut = -1;
     }
+    if (player.bv_dive_until <= time)
+        BV_BeginContactDisplay(player, contact);
     player.bv_quality = bv_contact_quality;
     player.bv_contact_note = bv_contact_reason;
     player.bv_feedback_at = time;
@@ -184,7 +192,9 @@ void(entity player) BV_ReadyServe =
 {
     BV_ResetBlock(player);
     local vector position;
+    BV_EndContactDisplay();
     BV_ClearContactLatches();
+    bv_sand_velocity = bv_sand_impact = '0 0 0';
     bv_holder = player;
     bv_ball_state = BV_HELD;
     bv_live_time = 0;
@@ -248,7 +258,9 @@ void(entity player, float automatic) BV_Feed =
     if (!player.bv_isplayer) return;
     bv_toss_actor = world;
     heading = '0 0 0';
+    BV_EndContactDisplay();
     BV_ClearContactLatches();
+    bv_sand_velocity = bv_sand_impact = '0 0 0';
     if (!player.bv_mode) player.bv_mode = 1;
     side = 1;
     if (player.origin_x > 0) side = -1;
@@ -348,6 +360,12 @@ void(entity player, float action) BV_BeginPreparation =
         bv_toss_actor = player;
         bv_toss_lift = player.bv_aim * (22 - BV_CARRY_FORWARD) + '0 0 1' * (43 - BV_CARRY_HEIGHT);
         bv_ball.velocity = '0 0 1' * BV_TossSpeed(player);
+        if (player.bv_serve_style == BV_TOPSPIN_SERVE)
+        {
+            if (player.bv_isbot) bv_ball.velocity = bv_ball.velocity + player.bv_aim * BV_SERVE_RUN;
+            else bv_ball.velocity = bv_ball.velocity + player.bv_aim *
+                BV_Clamp(player.velocity * player.bv_aim, 0, 150);
+        }
         bv_ball_float = 0;
         bv_ball_phase = 0;
         player.bv_float_seed = random() * 2 * BV_PI;
@@ -412,6 +430,19 @@ void(entity player) BV_HandVisualSetup;
 void(entity player) BV_ModelVisualSetup;
 void() BV_HandVisualObserve;
 void() BV_ModelVisualObserve;
+
+// Select the brace from travel relative to the chest before committing.
+// Looking around during the slide never swaps the planted hand.
+void(entity player, vector direction) BV_SetDiveDirection =
+{
+    local float lateral;
+    player.bv_dive_direction = direction;
+    player.bv_getup_at = 0;
+    player.bv_slide_side = 0;
+    lateral = direction * BV_Heading(player.v_angle_y + 90);
+    if (lateral > 0.65) player.bv_slide_side = 1;
+    if (lateral < -0.65) player.bv_slide_side = -1;
+};
 
 void() PlayerPreThink =
 {
@@ -535,6 +566,7 @@ void() PlayerPreThink =
         horizontal = self.velocity;
         horizontal_z = 0;
         if (vlen(horizontal) > 20) heading = normalize(horizontal);
+        BV_SetDiveDirection(self, heading);
         self.velocity = heading * 250 + '0 0 55';
         self.flags = self.flags - (self.flags & FL_ONGROUND);
         self.bv_dive_until = time + 0.48;
@@ -553,6 +585,8 @@ void() PlayerPreThink =
     if (self.bv_recover_until > time) speed = 135;
     if (self.bv_block_started && self.bv_blocking) speed = 65;
     if (self.bv_dive_until > time) speed = 250;
+    if (self.bv_slide_side && self.bv_dive_until > 0)
+        speed = speed * BV_Clamp(fabs(time - self.bv_dive_until) / 0.22, 0, 1);
     if (vlen(horizontal) > speed)
     {
         horizontal = normalize(horizontal) * speed;
@@ -706,6 +740,7 @@ void() ClientKill =
 void() ClientDisconnect =
 {
     if (self == bv_match_owner) BV_StopMatch();
+    if (self == bv_display_actor) BV_EndContactDisplay();
     self.bv_isplayer = FALSE;
     if (self.bv_marker != world) remove(self.bv_marker);
     if (bv_holder == self) bv_holder = world;

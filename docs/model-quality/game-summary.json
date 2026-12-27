@@ -1,12 +1,12 @@
 {
   "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-  "progs_sha256": "bba591fe81f3726d950779021a5491fa47f194e84282a9aee155ff1ea1d1901d",
+  "progs_sha256": "708ee552c10c0c0b2b291a208f1dfe620fdf82bc500be66198331fab7ca11dd7",
   "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
   "map_sha256": "98a47db8c1e9a73f3c118c55ddcf620baad2814ab6e77a616cb72794a3c03cb4",
   "models_sha256": {
-    "bv_athlete.iqm": "7d2824ec1c42befe546b37755e72067163eb7dc0604a45188d2185f3c62d1c15",
-    "bv_ball.iqm": "59b1920556a924f0a78edc320a5e7d782685bbc5f67ab805e90eadcc774b1067",
-    "bv_hands.iqm": "84c6ab3d12b68aab01113fa40697c7f4276302680f7e4478bee7dd1e6e47e01c",
+    "bv_athlete.iqm": "bf10ead25fc87e3577924773e18e0f907da4469467f4032cb8de7308361a58d5",
+    "bv_ball.iqm": "7cbaafb33091b29ee0fc3f622b83516a2600594875e8ecc5bfd8924ac07dcaa6",
+    "bv_hands.iqm": "6b655b7f5ca68d7d216a2cf935c6eaf7d3e8dffe0b07c6e0c9824f61f2af2ad5",
     "bv_net.iqm": "a9bf6b716c4b7c7e06c160dd38260ef5986370332ec47ee1a6451f6780239060",
     "bv_plants.iqm": "6f1fd3070024b68185ac0577311868a048a403abb0bfc8359b49e1ac5951b8d0",
     "bv_props.iqm": "965a66cef3646ebe42fe6115d53ca01669b100cb5d4309efb9e8bf5795996a13"
@@ -187,7 +187,10 @@
         "two-point-lead-finishes-match",
         "animation-idle-has-valid-body-and-hands",
         "animation-left-shuffle-follows-local-travel",
+        "small-diagonal-drift-keeps-shuffle",
         "animation-right-shuffle-follows-local-travel",
+        "gait-change-completes-current-blend",
+        "gait-change-on-next-beat",
         "animation-backpedal-keeps-facing-net",
         "animation-opposite-side-footwork-mirrors",
         "animation-stopping-preserves-stride-phase",
@@ -265,6 +268,10 @@
         "attack-landing-plays-only-once",
         "attack-landing-yields-to-new-input",
         "attack-standing-hit-keeps-feet-down",
+        "moving-finish-parts-before-stride",
+        "braking-does-not-replay-finish",
+        "moving-finish-parts-before-stride",
+        "braking-does-not-replay-finish",
         "continuous-overlap-cannot-recontact-after-recovery",
         "changing-pose-does-not-release-contact-latch",
         "separation-allows-next-practice-touch",
@@ -417,7 +424,129 @@
         "winners-turn-and-meet-palms",
         "losing-partner-nods-human-keeps-control",
         "next-serve-clears-gestures",
-        "distant-winners-pump-without-warping"
+        "distant-winners-pump-without-warping",
+        "only-one-set-ball-per-camera",
+        "set-seats-between-thumb-pads",
+        "set-lifts-with-opening-fingers",
+        "set-push-follows-selected-lane",
+        "set-display-preserves-live-shot",
+        "set-rejoins-flight-continuously",
+        "set-restores-round-ball",
+        "only-one-set-ball-per-camera",
+        "set-seats-between-thumb-pads",
+        "set-lifts-with-opening-fingers",
+        "set-push-follows-selected-lane",
+        "set-display-preserves-live-shot",
+        "set-rejoins-flight-continuously",
+        "set-restores-round-ball",
+        "only-one-set-ball-per-camera",
+        "set-seats-between-thumb-pads",
+        "set-lifts-with-opening-fingers",
+        "set-push-follows-selected-lane",
+        "set-display-preserves-live-shot",
+        "set-rejoins-flight-continuously",
+        "set-restores-round-ball",
+        "only-one-set-ball-per-camera",
+        "set-seats-between-thumb-pads",
+        "set-lifts-with-opening-fingers",
+        "set-push-follows-selected-lane",
+        "set-display-preserves-live-shot",
+        "set-rejoins-flight-continuously",
+        "set-restores-round-ball",
+        "new-serve-cancels-set-display",
+        "forearm-pass-keeps-free-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "rebound-fits-both-views",
+        "rebound-leaves-without-hold",
+        "rebound-restores-one-ball",
+        "pressure-tracks-rotated-cover",
+        "sand-accelerates-and-brakes",
+        "reversal-keeps-momentum",
+        "plant-never-backs-away",
+        "stride-follows-turning-body",
+        "setter-steps-until-gather",
+        "final-step-allows-touch",
+        "sand-accelerates-and-brakes",
+        "reversal-keeps-momentum",
+        "plant-never-backs-away",
+        "stride-follows-turning-body",
+        "setter-steps-until-gather",
+        "final-step-allows-touch",
+        "descending-set-waits-for-fingers",
+        "moving-palm-sweeps-first-entry",
+        "wide-set-misses-palm",
+        "manual-release-keeps-slight-edge-tolerance",
+        "airborne-hitter-holds-net-facing",
+        "turn-limited-through-landing",
+        "descending-set-waits-for-fingers",
+        "moving-palm-sweeps-first-entry",
+        "wide-set-misses-palm",
+        "manual-release-keeps-slight-edge-tolerance",
+        "airborne-hitter-holds-net-facing",
+        "turn-limited-through-landing",
+        "side-slide-keeps-chest-open",
+        "hip-slide-brakes-before-brace",
+        "missed-slide-braces-before-running",
+        "rise-releases-steering-and-contact",
+        "side-slide-keeps-chest-open",
+        "hip-slide-brakes-before-brace",
+        "missed-slide-braces-before-running",
+        "rise-releases-steering-and-contact",
+        "block-dip-follows-set-clock",
+        "no-early-held-high-guard",
+        "block-dip-follows-set-clock",
+        "no-early-held-high-guard",
+        "both-close-on-middle-serve",
+        "seam-call-stays-single-and-separated",
+        "seam-call-clears-on-pass",
+        "serve-rotation-includes-middle",
+        "seam-read-does-not-steer-human",
+        "setter-covers-inside-blocked-lane",
+        "cover-ready-low",
+        "cover-clears-landing-lane",
+        "clean-lane-releases-cover",
+        "rebound-reassigns-cover-to-dig",
+        "covered-rebound-is-legal-first-touch",
+        "setter-covers-inside-blocked-lane",
+        "cover-ready-low",
+        "cover-clears-landing-lane",
+        "clean-lane-releases-cover",
+        "rebound-reassigns-cover-to-dig",
+        "covered-rebound-is-legal-first-touch",
+        "sand-scores-at-first-impact",
+        "dead-ball-bounces-beyond-line",
+        "rolling-sand-friction",
+        "roll-stops-without-rescore",
+        "serve-clears-dead-ball"
       ],
       "screenshot": null,
       "contact_screenshot": null,
@@ -435,6 +564,7 @@
       "passes": [
         "serve-contact",
         "serve-quality",
+        "serving-palm-impact",
         "serve-landed-in"
       ],
       "screenshot": "serve-preparation.tga",
@@ -446,6 +576,7 @@
       "passes": [
         "serve-contact",
         "serve-quality",
+        "serving-palm-impact",
         "serve-landed-in"
       ],
       "screenshot": "opposite-serve.tga",
@@ -457,6 +588,7 @@
       "passes": [
         "serve-contact",
         "serve-quality",
+        "serving-palm-impact",
         "serve-landed-in"
       ],
       "screenshot": "sweet-serve.tga",
@@ -468,6 +600,7 @@
       "passes": [
         "serve-contact",
         "serve-quality",
+        "serving-palm-impact",
         "late-serve-misses"
       ],
       "screenshot": "late-serve.tga",
@@ -483,7 +616,17 @@
     },
     {
       "name": "match",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": 0.5,
+          "drive_degrees": -22.0
+        }
+      ],
       "passes": [
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "smooth-ground-recovery",
         "live-receive-set-attack-return",
         "point-scored-once"
       ],
@@ -493,7 +636,17 @@
     },
     {
       "name": "match-set",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": 0.29,
+          "drive_degrees": -13.0
+        }
+      ],
       "passes": [
+        "set-nests-and-releases",
+        "spike-palm-impact",
+        "bounded-rally-turns",
         "live-receive-set-attack-return",
         "point-scored-once"
       ],
@@ -506,6 +659,7 @@
       "passes": [
         "physical-dive-and-pose",
         "live-emergency-dig",
+        "grounded-getup",
         "dig-recovery"
       ],
       "screenshot": "bot-dive.tga",
@@ -517,6 +671,7 @@
       "passes": [
         "physical-dive-and-pose",
         "live-emergency-dig",
+        "grounded-getup",
         "dig-recovery"
       ],
       "screenshot": "bot-dive-fast.tga",
@@ -529,6 +684,7 @@
         "serve-contact",
         "serve-quality",
         "live-jump-topspin",
+        "serving-palm-impact",
         "realistic-jump-height",
         "serve-landed-in"
       ],
@@ -540,7 +696,8 @@
       "name": "receive-float",
       "passes": [
         "manual-physical-contact",
-        "timing-and-control"
+        "timing-and-control",
+        "platform-impact"
       ],
       "screenshot": "receive-float.tga",
       "contact_screenshot": "receive-float-contact.tga",
@@ -550,7 +707,8 @@
       "name": "receive-topspin",
       "passes": [
         "manual-physical-contact",
-        "timing-and-control"
+        "timing-and-control",
+        "platform-impact"
       ],
       "screenshot": "receive-topspin.tga",
       "contact_screenshot": "receive-topspin-contact.tga",
@@ -560,7 +718,8 @@
       "name": "receive-early",
       "passes": [
         "manual-physical-contact",
-        "timing-and-control"
+        "timing-and-control",
+        "platform-impact"
       ],
       "screenshot": "receive-early.tga",
       "contact_screenshot": "receive-early-contact.tga",
@@ -570,7 +729,8 @@
       "name": "receive-late",
       "passes": [
         "manual-physical-contact",
-        "timing-and-control"
+        "timing-and-control",
+        "platform-impact"
       ],
       "screenshot": "receive-late.tga",
       "contact_screenshot": "receive-late-contact.tga",
@@ -578,12 +738,83 @@
     },
     {
       "name": "match-topspin",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": 0.48,
+          "drive_degrees": -21.0
+        }
+      ],
       "passes": [
+        "forward-plant-and-flight",
         "opponent-jump-topspin",
+        "spike-palm-impact",
+        "timed-dip-and-setter-cover",
+        "bounded-rally-turns",
         "live-receive-set-attack-return",
         "point-scored-once"
       ],
       "screenshot": "match-topspin.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "match-fast",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": -0.05,
+          "drive_degrees": -13.0
+        }
+      ],
+      "passes": [
+        "set-nests-and-releases",
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "live-receive-set-attack-return",
+        "point-scored-once"
+      ],
+      "screenshot": "match-fast.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "match-seam",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": -0.01,
+          "drive_degrees": -13.0
+        }
+      ],
+      "passes": [
+        "shared-read-single-platform",
+        "set-nests-and-releases",
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "live-receive-set-attack-return",
+        "point-scored-once"
+      ],
+      "screenshot": "match-seam.tga",
+      "contact_screenshot": null,
+      "custom_font": true
+    },
+    {
+      "name": "match-drive",
+      "strikes": [
+        {
+          "frame": 344,
+          "gap_cm": 0.66,
+          "drive_degrees": 0.0
+        }
+      ],
+      "passes": [
+        "spike-palm-impact",
+        "bounded-rally-turns",
+        "live-first-person-drive",
+        "point-scored-once"
+      ],
+      "screenshot": "match-drive.tga",
       "contact_screenshot": null,
       "custom_font": true
     },
@@ -703,6 +934,9 @@
     "receive-early",
     "receive-late",
     "match-topspin",
+    "match-fast",
+    "match-seam",
+    "match-drive",
     "block",
     "block-roll",
     "block-bot",

@@ -9,6 +9,7 @@ import unittest
 from ball_assets import RADIUS, SHADER, TEXTURE_SIZE, ball_model, ball_skin
 from player_assets import cross, dot, sub
 from iqmharness.format import encode, loads
+from iqmharness.skin import deform, matrices
 from iqmharness.materials import read_rgba
 
 
@@ -18,25 +19,45 @@ class VolleyballAssetTests(unittest.TestCase):
         cls.model = loads(encode(ball_model()))
         cls.mesh = cls.model.meshes[0]
         cls.skin = ball_skin(128)
+        # Exclude only the invisible culling hull added by iqmharness.
+        cull = len(cls.model.joints)-1
+        cls.shell = [i for i, w in enumerate(cls.mesh.weights) if cull not in w]
+        cls.faces = [face for face in cls.mesh.triangles if cull not in cls.mesh.weights[face[0]]]
 
     def test_layout_and_skin(self):
-        self.assertEqual((len(self.model.meshes), len(self.model.frames)), (1, 1))
+        self.assertEqual(self.model.joints[-1].name, "cull_bounds")
+        self.assertEqual((len(self.model.meshes), len(self.model.frames)), (1, 7))
         self.assertEqual(self.mesh.skins, [SHADER])
         self.assertGreaterEqual(self.model.triangles, 20000)
         self.assertLessEqual(self.model.vertices, 65535)
 
+    def test_set_pressure_is_local_and_reversible(self):
+        rest = deform(self.mesh, matrices(self.model, 0))[0]
+        for i in range(6):
+            axis, sign = i//2, 1 if i % 2 == 0 else -1
+            pressed = deform(self.mesh, matrices(self.model, i+1))[0]
+            self.assertAlmostEqual(max(sign*p[axis] for p in pressed), RADIUS-.16, delta=.01)
+            for index in self.shell:
+                p, q = rest[index], pressed[index]
+                if sign*p[axis] <= 0:
+                    self.assertLess(math.dist(p, q), .001)
+                self.assertLessEqual(math.dist(p, q), .161)
+                self.assertGreaterEqual(math.hypot(*q), RADIUS-.18)
+        self.assertEqual(rest, deform(self.mesh, matrices(self.model, 0))[0])
+
     def test_radius_winding_and_normals(self):
-        for vertex, normal in zip(self.mesh.positions, self.mesh.normals):
+        for i in self.shell:
+            vertex, normal = self.mesh.positions[i], self.mesh.normals[i]
             self.assertAlmostEqual(math.hypot(*vertex), RADIUS, delta=.014)
             self.assertGreater(dot(vertex, normal)/math.hypot(*vertex), .999)
-        for face in self.mesh.triangles:
+        for face in self.faces:
             a, b, c = (self.mesh.positions[i] for i in face)
             # Quake's clockwise winding gives a negative outward cross product.
             self.assertLess(dot(cross(sub(b, a), sub(c, a)), a), 0)
 
     def test_uv_wrap_does_not_cross_a_face(self):
         self.assertTrue(all(0 <= c <= 1 for uv in self.mesh.uv for c in uv))
-        for face in self.mesh.triangles:
+        for face in self.faces:
             us = [self.mesh.uv[i][0] for i in face]
             self.assertLessEqual(max(us)-min(us), .5)
 

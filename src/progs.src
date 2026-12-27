@@ -8,6 +8,7 @@ net.qc
 feel.qc
 serve.qc
 receive.qc
+contactball.qc
 block.qc
 player.qc
 match.qc
@@ -25,6 +26,7 @@ modelview.qc
 bottest.qc
 servetest.qc
 paritytest.qc
+rallytest.qc
 receivetest.qc
 playtest.qc
 matchtest.qc

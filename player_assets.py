@@ -226,30 +226,31 @@ SET_GATHER = ready(hip=(0, 0, -3.0), torso=(5, 0, 0), chest=(2, 0, 0), head=(-14
                    lp=(0, .3, -1), rp=(0, -.3, -1), elbows=1,
                    lf=(-8.5, 5.6, -21.4), rf=(5.4, -5.2, -22.5), feet=(18, 0), foot_yaw=(16, -10),
                    hands=(-48, -40, -14), fingers=.36)
-# Both rigs use the same palm turns. Meet the ball high, then let the
-# wrists come down and back even as the hips start to rise. The thumb
-# pads stay under the ball while the outer fingers wrap around its sides.
+# Meet the ball high. As the hips rise, flare the elbows and roll the
+# palms inward. Keep the thumbs underneath as the longer fingers
+# reach above the equator.
 SET_WINDOW_ANGLES = (-103, 18, -19)
-SET_DISH_ANGLES = (-121, 25, -13)
+SET_DISH_ANGLES = (-101, 34, -66.8)
 SET_PUSH_ANGLES = (-83, 14, -12)
 SET_BACK_ANGLES = (-112, 14, -12)
 SET_WAIT = pose(SET_GATHER, hip=(-1.6, 0, -7.6), torso=(-1, 0, 0), chest=(-4, 0, 0), head=(-24, 0, 0),
                 left=(8.8, 5.6, 31.5), right=(8.8, -5.6, 31.5),
                 lp=(.8, .42, -.6), rp=(.8, -.42, -.6),
                 lf=(-5.4, 5.6, -21.8), feet=(8, 0), hands=SET_WINDOW_ANGLES, fingers=.18, spread=4, dish=1)
-SET = pose(SET_WAIT, hip=(-.6, 0, -4.4), torso=(1, 0, 0), chest=(-5, 0, 0), head=(-23, 0, 0),
-           left=(8.4, 5.5, 29.3), right=(8.4, -5.5, 29.3), hands=SET_DISH_ANGLES, fingers=.37, spread=6)
+SET = pose(SET_WAIT, hip=(-.6, 0, -4.4), torso=(1, 0, 0), chest=(-5, 0, 0), head=(-36, 0, 0),
+           left=(9.58, 4.39, 30.61), right=(9.58, -4.39, 30.61), lp=(.8, 1.65, -.6), rp=(.8, -1.65, -.6),
+           hands=SET_DISH_ANGLES, fingers=.361, spread=4.15, thumb_fan=18)
 SET_RELEASE = pose(SET, hip=(1.0, 0, 5.2), torso=(3, 0, 0), chest=(-5, 0, 0), head=(-16, 0, 0),
                    left=(11.6, 5.2, 50.2), right=(11.6, -5.2, 50.2),
                    lf=(-4.0, 5.4, -19.8), rf=(4.0, -5.2, -20.2), feet=(32, 26),
-                   elbows=.1, hands=SET_PUSH_ANGLES, fingers=.06, spread=3, dish=0)
+                   elbows=.1, lp=SET_WAIT["lp"], rp=SET_WAIT["rp"], hands=SET_PUSH_ANGLES, fingers=.06, spread=3, dish=0, thumb_fan=0)
 SET_FOLD = pose(SET_RELEASE, hip=(.4, 0, -.8), torso=(5, 0, 0), chest=(0, 0, 0), head=(-14, 0, 0),
                 left=(10.8, 6.2, 27.0), right=(10.8, -6.2, 28.5), lp=(.1, .3, -1), rp=(.1, -.3, -1), elbows=1,
                 lf=(-3.6, 5.8, -22.5), rf=(3.4, -5.6, -22.5), feet=(0, 0), hands=(-50, -34, -14), fingers=.26, spread=0)
 SET_TUCK = pose(READY, left=(10.0, 7.4, 13.5), right=(10.0, -7.4, 13.5), lp=(-.2, .3, -1), rp=(-.2, -.3, -1), elbows=1,
                 hands=(-12, -34, -10))
 # Arriving late: the lead knee loads over a long trailing leg.
-SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(-3, 0, 0), left=(10.0, 5.5, 26.2), right=(10.0, -5.5, 26.2),
+SET_SPLIT = pose(SET, hip=(-.6, 0, -8.6), torso=(2, 0, 0), left=(11.13, 4.39, 26.71), right=(11.13, -4.39, 26.71),
                  lf=(-20.5, 5.8, -19.2), rf=(8.6, -5.4, -22.5), feet=(32, 0), rknee=(1, -.35, 0))
 SET_SPLIT_RELEASE = pose(SET_RELEASE, hip=(2.0, 0, -1.4), torso=(9, 0, 0), left=(14.4, 5.2, 43.6), right=(14.4, -5.2, 43.6),
                          lf=(-17.5, 5.8, -18.2), rf=(8.0, -5.4, -22.5), feet=(44, 0))
@@ -265,15 +266,17 @@ APPROACH_STEP = ready(hip=(.6, 0, -2.6), torso=(15, 0, -4), chest=(5, 0, -4), he
                       left=(-7.5, 11.0, 4.6), right=(-6.5, -10.5, 4.0), lp=(.2, 1, -.4), rp=(.2, -1, -.4),
                       lf=(-9.0, 5.0, -19.8), rf=(8.5, -4.8, -17.0), feet=(34, 4), foot_yaw=(8, -14),
                       hands=(112, -8, 0), fingers=.22)
-BACKSWING = pose(APPROACH_STEP, hip=(-3.4, 0, -6.6), torso=(27, 0, -10), chest=(8, 0, -10), head=(-34, 0, 18),
-                 left=(-14.0, 11.5, 15.5), right=(-17.6, -10.0, 8.5),
+# The long step sweeps both wrists behind the shoulders. Keep the
+# second arm high through the two-foot plant instead of dropping it early.
+BACKSWING = pose(APPROACH_STEP, hip=(-3.4, 0, -6.6), torso=(18, 0, -10), chest=(6, 0, -10), head=(-28, 0, 18),
+                 left=(-17.6, 10.7, 18.6), right=(-20.4, -10, 15.2),
                  lf=(-12.0, 5.2, -19.0), rf=(10.5, -5.2, -21.6), feet=(38, -12), foot_yaw=(6, -24),
-                 lh=(174, 0, 0), rh=(154, 0, 0), fingers=.18)
+                 lh=(183, 0, 0), rh=(171, 0, 0), fingers=.18)
 # Both feet down, the left just ahead: the deepest point, with the arms still behind.
-LOADED = pose(BACKSWING, hip=(-2.6, 0, -8.8), torso=(25, 0, -10), head=(-32, 0, 18),
-              left=(-13.6, 11.2, 10.0), right=(-16.6, -10.4, 3.0),
+LOADED = pose(BACKSWING, hip=(-2.6, 0, -8.8), torso=(16, 0, -10), head=(-28, 0, 18),
+              left=(-17.5, 10.6, 15.4), right=(-20.2, -10, 12.1),
               lf=(6.0, 6.2, -22.5), rf=(.5, -5.4, -22.5), feet=(0, 0), foot_yaw=(-14, -26),
-              lh=(154, 0, 0), rh=(138, 0, 0))
+              lh=(175, 0, 0), rh=(164, 0, 0))
 DRIVE = pose(LOADED, hip=(-.8, 0, -5.4), torso=(15, 0, -8), chest=(3, 0, -6), head=(-24, 0, 12),
              left=(10.0, 7.6, 3.6), right=(9.0, -8.2, 2.0), lp=(0, 1, -.6), rp=(0, -1, -.6),
              feet=(10, 12), hands=(52, -10, 0), fingers=.2)
@@ -287,14 +290,14 @@ TAKEOFF = pose(LIFT, hip=(0, 0, 4.4), torso=(-4, 0, -10), chest=(-7, 0, -10), he
 # Bow and arrow: the left arm aims at the ball while the right elbow draws back at
 # shoulder height, the chest opens and arches, and both heels tuck up behind.
 BOW = pose(TAKEOFF, hip=(1.2, 0, 4.0), torso=(-9, 0, -16), chest=(-15, -2, -26), head=(4, 2, 38),
-           left=(14.4, 3.4, 44.0), right=(-3.6, -11.0, 35.0), lp=(.2, 1, -.2), rp=(-1, -.35, -.1), elbows=1,
+           left=(14.4, 3.4, 44.0), right=(-9.1, -10.6, 38.0), lp=(.2, 1, -.2), rp=(-1, -.35, -.1), elbows=1,
            lf=(-14.0, 4.4, -11.5), rf=(-16.4, -4.8, -8.0), feet=(48, 52),
            lh=(-52, -20, 6), rh=(-78, 20, 12), lfingers=.14, rfingers=.13, spread=3)
 # Hips and chest turn first: the elbow leads up past the ear with the hand still behind.
 WHIP = pose(BOW, torso=(-3, -3, -4), chest=(-6, -6, -4), head=(-4, 3, 8),
-            left=(11.5, 6.4, 24.0), right=(-9.5, -10.4, 39.5), lp=(0, 1, -1), rp=(1, -.5, 1), elbows=.4,
+            left=(11.5, 6.4, 24.0), right=(-15.5, -9.8, 40.5), lp=(0, 1, -1), rp=(1, -.5, 1), elbows=.4,
             lf=(-7.6, 4.4, -17.5), rf=(-10.0, -4.6, -15.5), feet=(42, 44),
-            lh=(-20, -30, 10), rh=(-137, 10, 0), lfingers=.34, rfingers=.06, spread=4)
+            lh=(-20, -30, 10), rh=(-151, 10, 0), lfingers=.34, rfingers=.06, spread=4)
 STRIKE = pose(WHIP, hip=(.4, 0, 4.0), torso=(4, -6, 8), chest=(8, -8, 12), head=(-12, 6, -16),
               left=(7.6, 6.6, 17.5), right=(12.8, -3.6, 53.0), lp=(-.6, 1, -.4), rp=(.2, -1, 0), elbows=0,
               lf=(-.5, 4.4, -20.8), rf=(-4.2, -4.4, -20.0), feet=(36, 38),
@@ -329,9 +332,9 @@ LAND = ready(hip=(0, 0, -6.0), torso=(16, 0, 0), chest=(6, 0, 0), head=(-18, 0, 
              hands=(22, -28, -6), fingers=.30)
 # The blocker waits low, then leads with the palms. Keep the hands up
 # through the press and draw them back on our own side before landing.
-BLOCK_SIT = pose(LAND, hip=(-2, 0, -8.2), torso=(21, 0, 0), head=(-28, 0, 0),
+BLOCK_SIT = pose(LAND, hip=(-3, 0, -15), torso=(30, 0, 0), head=(-38, 0, 0),
                  lf=(1, 6.4, -22.5), rf=(1, -6.4, -22.5),
-                 left=(11, 8, 7), right=(11, -8, 7), hands=(-14, -30, 0))
+                 left=(11, 4, -10), right=(11, -4, -10), hands=(32, -30, 0))
 BLOCK_GUARD = pose(BLOCK_SIT, hip=(-1, 0, -6), torso=(11, 0, 0), head=(-21, 0, 0),
                    left=(11, 7.6, 25), right=(11, -7.6, 25), lp=(0, 1, -1), rp=(0, -1, -1),
                    elbows=.8, hands=(-83, 6, -6), fingers=.12, spread=4)
@@ -502,6 +505,28 @@ def fold(lane, side):
     return pose(press, fingers=.12, spread=10, **changes)
 
 
+def slide_clips(side):
+    """Keep the chest open while the leading hip and hand arrest the slide."""
+    label = "l" if side > 0 else "r"
+    lead, trail = ("left", "right") if side > 0 else ("right", "left")
+    def feet(plant, trailing):
+        return dict(zip(("lf", "rf") if side > 0 else ("rf", "lf"), (plant, trailing)))
+
+    reach = platform(ready(hip=(0, side*2, -14), torso=(32, -side*21, side*20),
+                           chest=(8, 0, side*16), head=(-21, side*15, -side*12),
+                           **feet((12, side*12, -22), (-10, -side*15, -20))), 30, side*48)
+    brace = ready(hip=(0, side*3, -25.35), torso=(21, -side*32, side*10),
+                  chest=(4, 0, -side*8), head=(-14, side*20, -side*8),
+                  **feet((18, side*12, -22.5), (-9, -side*16, -22)),
+                  **{lead: (6, side*19, -22.05), trail: (8, -side*15, 1)},
+                  hands=(0, 0, 0), fingers=.1, spread=6)
+    push = pose(brace, hip=(-1, side*2, -18), torso=(37, -side*18, 0),
+                **feet((10, side*10, -22.5), (-10, -side*9, -21)),
+                **{lead: (10, side*16, -22), trail: (15, -side*10, 3)})
+    return (Clip("slide_"+label, .48, [(0, PASS), (.42, reach), (.64, reach), (1, brace)]),
+            Clip("rise_"+label, .67, [(0, brace), (.28, push), (.68, LAND), (1, READY)]))
+
+
 def clips():
     result = [Clip("ready", 1.2, [(0, READY),
                                  (.5, pose(READY, hip=(0, 0, -.7), chest=(3, 0, 0),
@@ -543,7 +568,7 @@ def clips():
         Clip("takeoff", TAKEOFF_SECONDS, [(0, pose(DRIVE, hip=(.2, 0, 3.6), torso=(8, 0, -8), left=(12.5, 7.0, 11.0), right=(11.5, -7.6, 9.5), lf=LIFT["lf"], rf=LIFT["rf"], feet=LIFT["feet"])),
                                           (.3, TAKEOFF), (1, BOW)],
              note="Both arms finish the lift, then the hitting elbow draws back."),
-        Clip("attack_load", .25, [(0, BOW), (1, pose(BOW, chest=(-17, -2, -29), right=(-4.6, -9.8, 32.0), lf=(-13.5, 4.4, -13.5), rf=(-16.0, -4.6, -11.0)))],
+        Clip("attack_load", .25, [(0, BOW), (1, pose(BOW, chest=(-17, -2, -29), right=(-10.7, -10.3, 38.7), lf=(-13.5, 4.4, -13.5), rf=(-16.0, -4.6, -11.0)))],
              note="Bow and arrow: guide arm on the ball, hitting elbow high and back, chest open, heels tucked."),
         Clip("attack_swing", .17, [(0, BOW), (.5, WHIP), (1, STRIKE)], contact=1,
              note="Trunk turns first, the elbow leads past the ear, and the arm arrives with the ball."),
@@ -585,7 +610,14 @@ def clips():
         Clip("pancake", .48, [(0, PASS), (.45, PRONE),
                               (.7, pose(PRONE, left=(32, 6, -21), right=(27, -8, -16), lh=(4, 0, 0), rh=(18, 25, 0), lfingers=0, rfingers=.3)),
                               (1, PRONE)], contact=.7),
-        Clip("getup", .67, [(0, PRONE), (.32, pose(PRONE, torso=(46, 0, 0), chest=(-10, 0, 0), left=(12, 8, -15), right=(12, -8, -15))), (.68, LAND), (1, READY)]),
+        Clip("getup", .67, [(0, PRONE),
+            (.31, pose(PRONE, hip=(-1, 0, -17), torso=(58, 0, 0), chest=(-10, 0, 0),
+                       left=(16, 9, -22.1), right=(16, -9, -22.1), hands=(0, 0, 0),
+                       lf=(5, 7, -22.5), rf=(-14, -5, -18), feet=(0, 28), fingers=.09)),
+            (.52, pose(LAND, hip=(-1, 0, -14), torso=(36, 0, 0), head=(-31, 0, 0),
+                       left=(14, 8, -10), right=(14, -8, -10),
+                       lf=(9, 7, -22.5), rf=(-9, -6, -20), feet=(0, 22))),
+            (.74, LAND), (1, READY)]),
         Clip("land", .3, [(0, TAKEOFF), (.45, LAND), (1, READY)]),
         Clip("carry", .1, [(0, CARRY), (1, CARRY)]),
         Clip("receive_read", .55, [(0, READ), (.45, READ), (1, OPEN)]),
@@ -599,6 +631,7 @@ def clips():
         *(Clip("slap_"+label, .55, [(0, ACK), (.45, touch), (.58, touch), (1, ACK)])
           for label, touch in (("up", pose(ACK, right=(16, -2, 10), rh=(0, 176, 20), rfingers=.08)),
                                ("down", pose(ACK, left=(16, 2, 12), lh=(0, 0, -20), lfingers=.08)))),
+        *slide_clips(1), *slide_clips(-1),
     ]
     start = 0
     for clip in result:

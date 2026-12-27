@@ -4,7 +4,7 @@
  * through an actual toss, release, hand contact, flight, and landing.
  */
 .float bv_play_stage, bv_play_started, bv_play_finished, bv_play_capture;
-.float bv_play_contact_capture;
+.float bv_play_contact_capture, bv_play_impact;
 .float bv_play_jump_peak;
 
 void() BV_PlayTestInput =
@@ -32,6 +32,9 @@ void() BV_PlayTestInput =
     if (cvar("bv_playtest") == 4) release_at = 0.85;
     if (cvar("bv_playtest") == 5)
     {
+        // Supply the level, straight-ahead aim along with the scripted
+        // buttons. A live mouse delta can otherwise put this serve in the net.
+        self.v_angle = '0 0 0';
         release_at = 0.1 + BV_TossSpeed(self) / BV_Clamp(autocvar_bv_gravity, 100, 800);
         jump_at = release_at - BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800);
         if (time - self.bv_play_started >= jump_at && time - self.bv_play_started < jump_at + 0.02)
@@ -86,6 +89,15 @@ void() BV_PlayTestObserve =
                 dprint("BEACH PLAY PASS live-jump-topspin\n");
             else dprint("BEACH PLAY FAIL live-jump-topspin\n");
         }
+    }
+    if (!self.bv_play_impact && bv_display_actor == self && bv_display_kind == BV_SERVE &&
+        time - self.bv_last_contact >= 0.089 && time - self.bv_last_contact <= 0.101 &&
+        self.bv_anim_clip == bv_display_frame && bv_display_view.modelindex &&
+        vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 0.02 &&
+        bv_display_view.viewmodelforclient == self && !bv_ball.modelindex)
+    {
+        self.bv_play_impact = TRUE;
+        dprint("BEACH PLAY PASS serving-palm-impact\n");
     }
     if (self.bv_play_stage == 2 && bv_ball_state == BV_DEAD)
     {

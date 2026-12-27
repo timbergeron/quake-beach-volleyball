@@ -42,57 +42,63 @@ float(float angle, float previous) BV_AngleDelta =
     return delta - floor((delta + 180) / 360) * 360;
 };
 
+// Express the same spinning cover in either world or first-person space.
+vector(vector axis, vector up, vector previous) BV_BallAngles =
+{
+    local vector left, direction, heading, angles, alternate, delta, other;
+    local float horizontal;
+    left = BV_Cross(up, axis);
+    horizontal = sqrt(axis_x * axis_x + axis_y * axis_y);
+    angles_x = atan2(axis_z, horizontal) * 180 / BV_PI;
+    if (horizontal > 0.0001)
+    {
+        angles_y = atan2(axis_y, axis_x) * 180 / BV_PI;
+        direction_x = up_z;
+        direction_y = left_z;
+    }
+    else
+    {
+        // At a vertical forward axis, retain yaw and solve roll horizontally.
+        heading = BV_Heading(previous_y);
+        angles_y = previous_y;
+        direction_x = left * BV_Cross('0 0 1', heading);
+        direction_y = -(left * heading) * axis_z;
+    }
+    angles_z = atan2(direction_y, direction_x) * 180 / BV_PI;
+    // Equivalent Euler branches avoid a yaw/roll half-turn at vertical pitch.
+    alternate_x = 180 - angles_x;
+    alternate_y = angles_y + 180;
+    alternate_z = angles_z + 180;
+    delta_x = BV_AngleDelta(angles_x, previous_x);
+    delta_y = BV_AngleDelta(angles_y, previous_y);
+    delta_z = BV_AngleDelta(angles_z, previous_z);
+    other_x = BV_AngleDelta(alternate_x, previous_x);
+    other_y = BV_AngleDelta(alternate_y, previous_y);
+    other_z = BV_AngleDelta(alternate_z, previous_z);
+    if (other * other < delta * delta) angles = alternate;
+    angles_x = angles_x - floor(angles_x / 360) * 360;
+    angles_y = angles_y - floor(angles_y / 360) * 360;
+    angles_z = angles_z - floor(angles_z / 360) * 360;
+    return angles;
+};
+
 /* Spin is a world-axis angular velocity. Entity angles are pitch/yaw/roll,
  * not XYZ rotations. Keep an orthonormal model basis, rotate it about the
  * actual spin axis, then convert to Quake's model (upward pitch) convention.
  */
 void(vector spin, float dt) BV_AdvanceBallRotation =
 {
-    local vector axis, left, direction, heading, previous, alternate, delta, other;
-    local float speed, horizontal;
+    local vector axis, left;
+    local float speed;
     if (vlen(bv_visual_forward) < 0.5) BV_ResetBallRotation();
     speed = vlen(spin);
     if (speed < 0.0001) return;
-    previous = bv_draw_angles;
     axis = spin * (1 / speed);
     bv_visual_forward = normalize(BV_RotateAxis(bv_visual_forward, axis, speed * dt));
     bv_visual_up = BV_RotateAxis(bv_visual_up, axis, speed * dt);
     left = normalize(BV_Cross(bv_visual_up, bv_visual_forward));
     bv_visual_up = normalize(BV_Cross(bv_visual_forward, left));
-    horizontal = sqrt(bv_visual_forward_x * bv_visual_forward_x +
-        bv_visual_forward_y * bv_visual_forward_y);
-    direction = '0 0 0';
-    direction_x = horizontal;
-    direction_y = bv_visual_forward_z;
-    bv_draw_angles_x = atan2(direction_y, direction_x) * 180 / BV_PI;
-    if (horizontal > 0.0001)
-    {
-        bv_draw_angles_y = atan2(bv_visual_forward_y, bv_visual_forward_x) * 180 / BV_PI;
-        direction_x = bv_visual_up_z;
-        direction_y = left_z;
-    }
-    else
-    {
-        // At a vertical forward axis, retain yaw and solve roll horizontally.
-        heading = BV_Heading(bv_draw_angles_y);
-        direction_x = left * BV_Cross('0 0 1', heading);
-        direction_y = -(left * heading) * bv_visual_forward_z;
-    }
-    bv_draw_angles_z = atan2(direction_y, direction_x) * 180 / BV_PI;
-    // Equivalent Euler branches avoid a yaw/roll half-turn at vertical pitch.
-    alternate_x = 180 - bv_draw_angles_x;
-    alternate_y = bv_draw_angles_y + 180;
-    alternate_z = bv_draw_angles_z + 180;
-    delta_x = BV_AngleDelta(bv_draw_angles_x, previous_x);
-    delta_y = BV_AngleDelta(bv_draw_angles_y, previous_y);
-    delta_z = BV_AngleDelta(bv_draw_angles_z, previous_z);
-    other_x = BV_AngleDelta(alternate_x, previous_x);
-    other_y = BV_AngleDelta(alternate_y, previous_y);
-    other_z = BV_AngleDelta(alternate_z, previous_z);
-    if (other * other < delta * delta) bv_draw_angles = alternate;
-    bv_draw_angles_x = bv_draw_angles_x - floor(bv_draw_angles_x / 360) * 360;
-    bv_draw_angles_y = bv_draw_angles_y - floor(bv_draw_angles_y / 360) * 360;
-    bv_draw_angles_z = bv_draw_angles_z - floor(bv_draw_angles_z / 360) * 360;
+    bv_draw_angles = BV_BallAngles(bv_visual_forward, bv_visual_up, bv_draw_angles);
 };
 
 /* A bounded wake approximation, rather than random kicks: every flight owns

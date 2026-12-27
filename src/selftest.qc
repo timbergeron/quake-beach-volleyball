@@ -9,6 +9,7 @@ void(entity player) BV_RunMatchRules;
 void(entity player) BV_RunBotTests;
 void(entity player) BV_RunServeTests;
 void(entity player) BV_RunParityTests;
+void(entity player) BV_RunRallyTests;
 void(entity player) BV_RunBlockTests;
 
 void(string name, float condition) BV_Assert =
@@ -336,6 +337,7 @@ void() BV_RunSelfTests =
     BV_RunBlockTests(player);
     BV_RunServeTests(player);
     BV_RunParityTests(player);
+    BV_RunRallyTests(player);
     self = player;
     ClientDisconnect();
     remove(player);

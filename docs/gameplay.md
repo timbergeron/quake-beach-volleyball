@@ -189,8 +189,11 @@ for their set. The compact scoreboard shows both teams and a serving-side dot.
 Optional coaching tips call out receive, set, attack, block or cover.
 
 Both receivers start deep, open their arms on the toss and split step near
-serve contact. When one takes the pass, the free bot moves toward the setting
-lane. Watch for a high pass close to the net. The second player can jump with
+serve contact. Opponents vary their serves between either receiver and the
+seam. On a close call, both bots step inward, then one yields and heads for
+the setting lane. You keep control of your own movement.
+
+Watch for a high pass close to the net. The second player can jump with
 both hands up and either set a covered lane or attack an opening on two.
 The defense can react as soon as that player leaves the sand. Bots still
 have to reach the ball and time the contact.
@@ -206,8 +209,9 @@ A bot can turn and run beyond the sideline to rescue a playable team
 deflection. The route stays on its own side and leaves room for the post.
 Receivers can make an emergency dive when ordinary movement would arrive late
 and a low dig is physically reachable. A dive commits to its original direction,
-lowers control and costs recovery time even when it misses. A recovering teammate
-also affects which player takes the next incoming ball. Repeated contacts require
+lowers control and costs recovery time even when it misses. Dive while
+moving sideways to slide onto one hip and brace with the leading hand.
+A recovering teammate also affects which player takes the next incoming ball. Repeated contacts require
 the ball to leave the original hand volume as well as the recovery timer to expire.
 
 Aim receives toward your teammate and use F to cushion incoming pace. Ordinary
@@ -217,7 +221,15 @@ Jump + LMB attacks high balls; jump + RMB gives a slower looping roll shot.
 Shot-specific follow-through briefly limits movement and prevents instant
 recontacts. A small ball shadow helps read height even with J overlays off.
 
+A jump spike meets a descending set at the hitting hand. Aim to keep the
+ball just right of center. After a ball lands, its first sand contact decides
+the point. A bounce or roll across a line leaves the call unchanged.
+
 ### Blocking and coverage
+
+The blocker times the dip and arm lift to the set. If a defender closes the
+hitting lane, the bot setter moves low behind and inside the hitter to cover
+a short rebound. A successful dig starts the attacking team's new count.
 
 When the opponents prepare an attack, take the net or cover behind your partner.
 Face the net within roughly a metre, **hold RMB**, and **jump with Space** as the
@@ -247,7 +259,10 @@ a two-second pause. Bots finish landing before turning toward a teammate.
 Nearby winners can exchange a low hand slap. You keep control of your view.
 You serve home points and the far back bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
 inactive during doubles. `bv_match_points` sets the next match's target (3–21),
-and `bv_bot_speed` adjusts bot movement (80–220 units/second, default 155).
+and `bv_bot_speed` sets the bots' top running speed (80–220 units/second, default 155).
+Bots accelerate into a chase and shorten their steps to plant. A setter
+covering a hitter waits for the landing before returning to defense, unless
+a deflection brings the ball back into play first.
 This mode is for one local human player; it does not provide network 2v2 slots.
 
 ## Physics and tuning
@@ -270,6 +285,8 @@ Human and bot jumps lift the feet 65 cm, with takeoff speed scaled to gravity.
 At the apex the eyes stay below the tape and overhead hands reach about 3.06 m.
 For a jump topspin serve, toss first and jump shortly afterward; at default
 gravity the toss peaks around 0.48 seconds and the jump around 0.36 seconds.
+Moving forward as you toss carries the topspin serve ahead. A bot steps
+into the jump behind the baseline and continues forward in flight.
 Shot velocity recipes are in `src/player.qc`, `src/serve.qc` and `src/receive.qc`; aerodynamic forces are in
 `src/physics.qc`. The preview includes floor, net, post and antenna interactions
 using the same equipment response as live play; other surroundings are traced

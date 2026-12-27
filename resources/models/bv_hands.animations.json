@@ -1,7 +1,7 @@
 {
   "schema": "beachvolley.animations.v1",
   "fps": 24,
-  "frames": 698,
+  "frames": 758,
   "axes": "X forward, Y athlete left, Z up; soles -24; entity motion owns translation",
   "reference": "Anders Mol / Christian S\u00f8rum: Norway kit, athletic silhouette, full mirrored sun shield",
   "clips": [
@@ -510,8 +510,44 @@
       "note": ""
     },
     {
-      "name": "cut_away",
+      "name": "slide_l",
       "start": 685,
+      "count": 13,
+      "seconds": 0.48,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "rise_l",
+      "start": 698,
+      "count": 17,
+      "seconds": 0.67,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "slide_r",
+      "start": 715,
+      "count": 13,
+      "seconds": 0.48,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "rise_r",
+      "start": 728,
+      "count": 17,
+      "seconds": 0.67,
+      "loop": false,
+      "contact": null,
+      "note": ""
+    },
+    {
+      "name": "cut_away",
+      "start": 745,
       "count": 13,
       "seconds": 0.5,
       "loop": false,

@@ -1,12 +1,12 @@
 {
   "schema": "iqmharness.report.v1",
   "passed": true,
-  "bytes": 2330512,
+  "bytes": 2366296,
   "vertices": 30286,
   "triangles": 48235,
-  "frames": 685,
+  "frames": 745,
   "joints": 64,
-  "poses_checked": 685,
+  "poses_checked": 745,
   "dimensions": [
     17.7517,
     43.0278,
@@ -45,30 +45,30 @@
     "progs/bv_kit_home1": {
       "width": 1024,
       "height": 1024,
-      "sha256": "7e6b35aed1e5f23c72d16455af8bdbf6fb5d6ea2b84192192a87b948b851e546"
+      "sha256": "59778198566a84bfaf64efdada7cd8282d182e1ed953e6ed15d141e05b001b85"
     },
     "progs/bv_kit_home2": {
       "width": 1024,
       "height": 1024,
-      "sha256": "c770e7eaccaf0d87be540c9276f03d61a66f665eba4942a2f9129531d6357a92"
+      "sha256": "235a88b6a4dfa1e575076457feff0a7faccf91722c12ce0754667fd3fe9dce5a"
     },
     "progs/bv_kit_away1": {
       "width": 1024,
       "height": 1024,
-      "sha256": "162a0080706746ae0a6328c38a1a2aa9f883cdef78215cf5cdf286c9a919929f"
+      "sha256": "3e0f44be056ae153b23cf05effba384389bf4b250ea5dac98a0b87db3a4d96a0"
     },
     "progs/bv_kit_away2": {
       "width": 1024,
       "height": 1024,
-      "sha256": "a68306bb1c22641e5ce093fb503948062f73a068208be8721c4c270b81e1c7d1"
+      "sha256": "6d14c3b01249a464dd9697c2654db2dfce53503fdd24b1829a0ca448279975d3"
     }
   },
   "issues": [],
   "motion_checks": {
-    "rules": 214,
-    "measurements": 924,
-    "transitions": 22
+    "rules": 247,
+    "measurements": 967,
+    "transitions": 25
   },
   "model": "bv_athlete.iqm",
-  "sha256": "7d2824ec1c42befe546b37755e72067163eb7dc0604a45188d2185f3c62d1c15"
+  "sha256": "bf10ead25fc87e3577924773e18e0f907da4469467f4032cb8de7308361a58d5"
 }

@@ -69,9 +69,22 @@ def stroke_contract(clips, bones, *, view):
                     measure(clip, "extended elbow "+side, ["upperarm"+side, "lowerarm"+side, "hand"+side],
                             0, last, min=145)
 
-    # Measure the dish relative to the brow on the body. A rising torso
-    # can hide the depth of the wrist drop in absolute coordinates.
     up, forward = (0, 0, 1), (1, 0, 0)
+    join("dive", "getup")
+    for lane, lead, other, sign in (("l", ".L", ".R", 1), ("r", ".R", ".L", -1)):
+        slide = "slide_"+lane
+        join(slide, "rise_"+lane)
+        reach, balance = "hand"+lead, "hand"+other
+        measure(slide, "lateral reach", [reach], 6, 6, axis=(0, sign, 0), min=7 if view else 20)
+        measure(slide, "joined platform", [reach, balance], 6, 6, max=2.6)
+        measure(slide, "low brace", [reach], 12, 12, axis=up, max=-14 if view else -21)
+        measure(slide, "free arm up", [reach, balance], 12, 12, axis=up, min=3 if view else 18)
+        measure("block_load", "dip before takeoff "+lead, [reach], 3, 3, axis=up, max=-16 if view else -8)
+        if not view:
+            measure(slide, "hip settles", ["torso"], 12, 12, axis=up, max=-17)
+            measure("getup", "push from sand "+lead, [reach], 5, 5, axis=up, max=-20)
+    if not view:
+        measure("getup", "step under hips", ["foot.R", "foot.L"], 5, 5, axis=forward, min=15)
     for toss in ("float_load", "jump_serve"):
         join("carry", toss)
     for lane in "clr":
@@ -92,6 +105,8 @@ def stroke_contract(clips, bones, *, view):
             measure(gesture, "reach teammate", [tip(side, 3)], 6, 7, axis=forward, min=20)
         measure("pump", "raise fist", ["hand.R"], 5, 5, axis=up, min=19)
 
+    # Measure the dish relative to the brow on the body. A rising torso
+    # can hide the depth of the wrist drop in absolute coordinates.
     for touch in ("set_touch", "set_touch_split"):
         join("set_load", touch)
         end = counts[touch]-1
@@ -106,8 +121,14 @@ def stroke_contract(clips, bones, *, view):
                     axis=up, min=2.2)
             measure(touch, "open thumb "+side, ["finger1-1"+side, tip(side)], 0, end,
                     axis=inward, min=2.9)
-            measure(touch, "index around ball "+side, ["hand"+side, tip(side, 2)], 0, end,
-                    axis=inward, min=2.7, max=3.7)
+            # The body rolls farther around the sides than the camera rig.
+            # As the index turns forward, its lateral projection shortens.
+            measure(touch, "index around ball "+side, [hand, tip(side, 2)], 0, end,
+                    axis=inward, min=2.7 if view else 2, max=3.7)
+            measure(touch, "middle above thumb "+side, [tip(side), tip(side, 3)],
+                    end, end, axis=up, min=3.9)
+            measure(touch, "high fingertips "+side, [hand, tip(side, 3)],
+                    end, end, axis=up, min=4.1)
             measure(touch, "high window "+side, height, 0, 0, axis=up, min=-1.25 if view else 9)
             measure(touch, "deep dish "+side, height, end, end, axis=up,
                     min=-5.5 if view else 4, max=-4 if view else 7)
@@ -115,9 +136,11 @@ def stroke_contract(clips, bones, *, view):
                     0, end, min=3 if view else 3.3)
             measure(touch, "cup index "+side, [f"finger2-{i}"+side for i in (1, 2, 3)],
                     end, end, min=130, max=149)
-            palm(touch, end, side, up, .45)
-            palm(touch, end, side, inward, .35)
+            palm(touch, end, side, up, .27 if view else .13)
+            palm(touch, end, side, inward, .68 if view else .88)
             if not view:
+                measure(touch, "elbows outside wrists "+side, ["lowerarm"+side, hand],
+                        end, end, axis=inward, min=6.4)
                 measure(touch, "soft elbows "+side, ["upperarm"+side, "lowerarm"+side, hand],
                         end, end, min=55, max=90)
 
@@ -176,6 +199,24 @@ def stroke_contract(clips, bones, *, view):
     palm("float_serve", 3, ".R", (1, 0, 0), .94)
     palm("spike", 0, ".R", (1, 0, 0), .94)
     palm("spike", 2, ".R", (0, 0, -1), .9)
+    # Both arms stay behind the torso through the plant. The hitting
+    # elbow draws back again after takeoff, ahead of the snapping wrist.
+    for side in (".L", ".R"):
+        hand = "hand"+side
+        if view:
+            measure("approach", "sweep behind camera "+side, [hand], 5, 8, axis=forward, max=0)
+        else:
+            shoulder = "upperarm"+side
+            measure("approach", "long backswing "+side, [hand, shoulder], 6, 7, axis=forward, min=19)
+            measure("approach", "high backswing "+side, [shoulder, hand], 6, 7, axis=up, min=-3.2, max=3)
+    if view:
+        measure("attack_load", "draw past ear", ["hand.R"], 0, counts["attack_load"]-1, axis=forward, max=3)
+        measure("attack_swing", "late striking arm", ["hand.R"], 2, 2, axis=forward, max=7)
+    else:
+        measure("attack_load", "elbow behind shoulder", ["lowerarm.R", "upperarm.R"],
+                0, counts["attack_load"]-1, axis=forward, min=7)
+        measure("attack_swing", "wrist behind shoulder", ["hand.R", "upperarm.R"], 2, 2,
+                axis=forward, min=12)
     measure("attack_swing", "guide hand drops", ["hand.L", "hand.R"], 2, 2, axis=(0, 0, 1), min=6)
     if not view:
         measure("attack_swing", "elbow leads", ["hand.R", "lowerarm.R"], 2, 2, axis=(1, 0, 0), min=3)

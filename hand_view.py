@@ -76,14 +76,24 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("receive-read", clips["receive_read"].start),
             ("split-step", clips["split_step"].start+4),
             ("fold-left", clips["fold_c_l"].start+2),
-            ("fold-right", clips["fold_c_r"].start+2)]
+            ("fold-right", clips["fold_c_r"].start+2),
+            ("slide-left", clips["slide_l"].start+6),
+            ("slide-right", clips["slide_r"].start+6),
+            ("slide-brace", clips["slide_l"].start+12),
+            ("set-pocket", clips["set"].start),
+            ("split-pocket", clips["set_split"].start),
+            ("pass-impact", clips["pass"].start),
+            ("serve-impact", clips["float_serve"].start),
+            ("spike-impact", clips["spike"].start),
+            ("roll-impact", clips["roll"].start)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+        ball_sha256=hashlib.sha256((game/"progs/bv_ball.iqm").read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
         skin_sha256=hashlib.sha256((game/"progs/bv_hands.tga").read_bytes()).hexdigest(), captures=[])
     metadata = output/"review.json"
     if selected and metadata.is_file():
         previous = json.loads(metadata.read_text())
-        if all(previous.get(k) == review[k] for k in ("engine_sha256", "model_sha256", "skin_sha256")):
+        if all(previous.get(k) == review[k] for k in ("engine_sha256", "model_sha256", "skin_sha256", "ball_sha256")):
             review["captures"] = previous["captures"]
     with tempfile.TemporaryDirectory(prefix="beach-hand-view-", dir=HERE/"build") as directory:
         for index, (name, frame) in enumerate(keys, 1):
@@ -133,7 +143,9 @@ if __name__ == "__main__":
         "attack-contact", "attack-follow", "attack-snap", "block-guard", "block-press",
         "block-left", "block-right", "jump-toss", "set-window", "set-back", "set-split", "set-jump",
         "run", "set-wait", "set-lift", "set-recover", "pass-wait",
-        "carry", "receive-read", "split-step", "fold-left", "fold-right"), help="capture selected views; repeat to select several")
+        "carry", "receive-read", "split-step", "fold-left", "fold-right",
+        "slide-left", "slide-right", "slide-brace", "set-pocket", "split-pocket",
+        "pass-impact", "serve-impact", "spike-impact", "roll-impact"), help="capture selected views; repeat to select several")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")

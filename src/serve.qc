@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
+const float BV_SERVE_RUN = 72;
 float(entity player) BV_TossSpeed =
 {
     /* Keep the jump toss within overhead reach at the 65 cm jump apex. */

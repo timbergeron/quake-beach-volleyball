@@ -9,16 +9,16 @@ list what this project works within.
 
 | Model | Triangles | Vertices | Joints | Poses | File |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `bv_athlete.iqm`, four kits | 48,235 | 30,286 | 64 | 685 | 2.3 MB |
-| `bv_hands.iqm` | 28,601 | 15,372 | 59 | 698 | 1.4 MB |
-| `bv_ball.iqm` | 20,544 | 10,381 | 1 | 1 | 0.7 MB |
+| `bv_athlete.iqm`, four kits | 48,235 | 30,286 | 64 | 745 | 2.4 MB |
+| `bv_hands.iqm` | 28,601 | 15,372 | 59 | 758 | 1.4 MB |
+| `bv_ball.iqm` | 20,547 | 10,389 | 8 | 7 | 0.7 MB |
 | `bv_net.iqm` | 56,467 | 32,988 | 5 | 37 | 2.0 MB |
 | `bv_plants.iqm` | 44,589 | 62,102 | 11 | 80 | 3.3 MB |
 | `bv_props.iqm` | 15,068 | 30,441 | 37 | 80 | 1.5 MB |
 
 The five earlier MD3 files held one full copy of the mesh per pose and took
 191 MB, with a separate 66 MB file for each athlete kit. All six IQMs together
-take 11.1 MB. The ball and marker shadow, which need no detail, are MDL.
+take 11.3 MB. The ball and marker shadow, which need no detail, are MDL.
 
 ## What sets the budget
 

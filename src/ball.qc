@@ -7,6 +7,7 @@
 .float bv_arc, bv_sidespin, bv_topspin, bv_charge, bv_kind;
 .float bv_preparing, bv_prepare_started, bv_armed_until, bv_last_contact;
 .float bv_action, bv_serve_contact, bv_previous_primary, bv_previous_secondary;
+.float bv_getup_at, bv_slide_side, bv_body_yaw, bv_covering;
 .float bv_previous_jump, bv_previous_dive, bv_dive_until, bv_dive_ready;
 .float bv_mode, bv_targets, bv_attempts, bv_quality, bv_state;
 .float bv_last_speed, bv_aim_locked, bv_last_result, bv_last_pitch;
@@ -22,7 +23,7 @@
 .float button3, button4, button5, button6, button7, button8;
 .float gravity;
 .float bv_isbot, bv_assisted, bv_overlays, bv_recover_until, bv_recovery;
-.float bv_plan_kind, bv_plan_next, bv_jump_ready;
+.float bv_plan_kind, bv_plan_next, bv_arrival_at, bv_jump_ready;
 .vector bv_goal, bv_shot_target;
 .float bv_shot_apex;
 .float bv_match_hint;
@@ -37,13 +38,16 @@
 // The approach had already swung the arms up when the feet left the sand.
 .float bv_anim_swept;
 // How the ball is met, and when the pass or set being finished was struck.
-.float bv_pass_lane, bv_finish_started;
+.float bv_pass_lane, bv_finish_started, bv_folding;
 .vector bv_swing_aim;
 .float bv_fold_clip, bv_split_until, bv_on_two;
+.float bv_block_jump_at;
 .float bv_blocking, bv_block_started, bv_block_contacted, bv_takeoff_at;
 .vector bv_block_normal;
 .float bv_block_lane, bv_defense_role;
 
+entity bv_seam_owner, bv_home_receiver, bv_away_receiver;
+float bv_seam_until;
 entity bv_match_owner, bv_partner, bv_opponent1, bv_opponent2, bv_server;
 float bv_match, bv_home_score, bv_away_score, bv_match_phase;
 float bv_serving_team, bv_touch_team, bv_touches, bv_serve_pending;
@@ -90,6 +94,9 @@ vector(entity player) BV_CarryPoint =
 };
 float bv_ball_float, bv_ball_phase;
 vector bv_ball_position;
+// Only a floor impact starts this cosmetic motion. The live ball velocity,
+// result and landing marker stay frozen after the whistle.
+vector bv_sand_velocity, bv_sand_impact;
 
 void(entity player, vector contact) BV_Contact;
 void(entity player, float automatic) BV_Feed;
@@ -152,8 +159,10 @@ void(vector position, float amount) BV_SandPuff =
     particle(position, '0 0 14', 120, amount);
 };
 
+void() BV_EndContactDisplay;
 void(vector position) BV_FinishRally =
 {
+    BV_EndContactDisplay();
     if (position_z <= BV_RADIUS + 0.1 && vlen(bv_ball.velocity) > 60)
     {
         BV_SandPuff(position, 26);
@@ -242,6 +251,8 @@ void(entity player, vector ball) BV_ContactZone =
     }
     bv_hand_position = player.origin + BV_Heading(player.v_angle_y) * 17 +
                        '0 0 1' * height;
+    if (player.bv_slide_side && player.bv_dive_until > time)
+        bv_hand_position = player.origin + player.bv_dive_direction * 17 + '0 0 2';
 };
 
 /* A slow ball can remain in the hands after a recovery timer expires.
@@ -281,6 +292,61 @@ float(entity player, vector point) BV_Reachable =
     return !BV_EquipmentSweepRadius(bv_hand_position, point, 0);
 };
 
+// A broad preparation/grade zone is useful for timing, but must not hit
+// a falling set before it reaches the right palm. The exported strike
+// spans roughly (12,-3.4,51) to (13,-3.5,57) in player coordinates.
+const float BV_PALM_HEIGHT = 54;
+const float BV_TIP_HEIGHT = 2.8;
+const float BV_TIP_RADIUS = 0.65;
+vector(entity player) BV_StrikePalm =
+{
+    local float yaw;
+    yaw = player.v_angle_y;
+    if (player.bv_isbot) yaw = player.angles_y;
+    return player.origin + BV_Heading(yaw) * 13.5 +
+        BV_Heading(yaw - 90) * 2.9 + '0 0 1' * BV_PALM_HEIGHT;
+};
+
+float(entity player) BV_IsJumpAttack =
+{
+    if (player.bv_serve_contact || player.bv_action != 1 || player.bv_dive_until > time ||
+        BV_IsReceiving(player)) return FALSE;
+    if (player.bv_isbot) return player.bv_plan_kind == BV_SPIKE;
+    return !(player.flags & FL_ONGROUND) && bv_ball.origin_z > player.origin_z + 36;
+};
+
+// Solve the first surface crossing along the unobstructed part of the step.
+// Relative motion accounts for the player's rise. A miss returns -1.
+float(vector offset, vector travel, float radius) BV_HandEntry =
+{
+    local float speed2, approach, separation, disc, entry;
+    separation = offset * offset - radius * radius;
+    if (separation <= 0) return 0;
+    speed2 = travel * travel;
+    approach = -(offset * travel);
+    disc = approach * approach - speed2 * separation;
+    if (speed2 < 0.000001 || approach <= 0 || disc < 0) return -1;
+    entry = (approach - sqrt(disc)) / speed2;
+    if (entry > 1) return -1;
+    return entry;
+};
+
+float(entity player, vector start, vector finish) BV_PalmSweep =
+{
+    local vector offset, travel;
+    local float palm, tips, allowance;
+    offset = start - BV_StrikePalm(player);
+    travel = finish - start;
+    travel = travel - player.velocity * BV_Clamp(vlen(travel) / BV_Clamp(vlen(bv_ball.velocity), 1, 2000), 0, BV_STEP);
+    // Slightly wider lateral tolerance on a manually released swing.
+    allowance = 0;
+    if (!player.bv_preparing) allowance = 1;
+    palm = BV_HandEntry(offset, travel, BV_RADIUS + 1.45 + allowance);
+    tips = BV_HandEntry(offset - '0 0 1' * BV_TIP_HEIGHT, travel, BV_RADIUS + BV_TIP_RADIUS);
+    if (tips >= 0 && (palm < 0 || tips < palm)) return tips;
+    return palm;
+};
+
 /* Release arms a short contact window. A fast ball crossing the hands
  * between frames can still be hit, but cannot be hit across the court.
  */
@@ -288,7 +354,7 @@ float(vector start, vector finish) BV_TryContacts =
 {
     local entity player;
     local vector closest;
-    local float ready, radius;
+    local float ready, radius, entry;
     player = find(world, classname, "player");
     while (player != world)
     {
@@ -306,10 +372,16 @@ float(vector start, vector finish) BV_TryContacts =
             time - player.bv_last_contact > 0.22)
         {
             BV_ContactZone(player, start);
-            closest = BV_ClosestPoint(start, finish, bv_hand_position);
+            entry = 0;
+            if (BV_IsJumpAttack(player))
+            {
+                entry = BV_PalmSweep(player, start, finish);
+                closest = start + (finish - start) * entry;
+            }
+            else closest = BV_ClosestPoint(start, finish, bv_hand_position);
             radius = bv_hand_radius;
             if (player.bv_preparing) bv_hand_radius = radius * 0.45;
-            if (BV_Reachable(player, closest) && BV_MatchEligible(player, closest))
+            if (entry >= 0 && BV_Reachable(player, closest) && BV_MatchEligible(player, closest))
             {
                 if (player.bv_preparing) player.bv_charge = BV_Charge(player);
                 BV_Contact(player, closest);
@@ -414,6 +486,7 @@ void(float dt) BV_BallStep =
         }
     }
     position = impact;
+    if (event) BV_EndContactDisplay();
     if (event == 5)
     {
         bv_antenna_touched = TRUE;
@@ -423,6 +496,11 @@ void(float dt) BV_BallStep =
     }
     if (event == 1)
     {
+        bv_sand_impact = position;
+        bv_sand_velocity = launch_velocity * 0.2;
+        bv_sand_velocity_z = 0;
+        if (vlen(bv_sand_velocity) > 100) bv_sand_velocity = normalize(bv_sand_velocity) * 100;
+        bv_sand_velocity_z = BV_Clamp(-launch_velocity_z * 0.18, 0, 48);
         BV_FinishRally(position);
         return;
     }
@@ -452,6 +530,33 @@ void(float dt) BV_BallStep =
         BV_FinishRally(position);
 };
 
+void(float dt) BV_SandStep =
+{
+    local vector position, horizontal;
+    local float speed;
+    if (bv_sand_velocity == '0 0 0') return;
+    horizontal = bv_sand_velocity;
+    horizontal_z = 0;
+    position = bv_ball.origin + bv_sand_velocity * dt;
+    bv_sand_velocity_z = bv_sand_velocity_z - BV_Clamp(autocvar_bv_gravity, 100, 800) * dt;
+    if (position_z <= BV_RADIUS)
+    {
+        position_z = BV_RADIUS;
+        speed = vlen(horizontal);
+        bv_sand_velocity = normalize(horizontal) * BV_Clamp(speed - 140 * dt, 0, 100);
+    }
+    traceline(bv_ball.origin, position, TRUE, bv_ball);
+    if (trace_startsolid || trace_fraction < 1 || BV_EquipmentSweep(bv_ball.origin, position))
+    {
+        bv_sand_velocity = '0 0 0';
+        return;
+    }
+    setorigin(bv_ball, position);
+    BV_AdvanceBallRotation(BV_Cross('0 0 1', horizontal) * (1 / BV_RADIUS), dt);
+    bv_ball.angles = bv_draw_angles;
+};
+
+void() BV_DrawContact;
 void() BV_UpdateBall =
 {
     if (bv_ball_state == BV_HELD && bv_holder != world)
@@ -462,7 +567,8 @@ void() BV_UpdateBall =
     bv_accumulator = bv_accumulator + BV_Clamp(frametime, 0, 0.25);
     while (bv_accumulator >= BV_STEP)
     {
-        BV_BallStep(BV_STEP);
+        if (bv_ball_state == BV_DEAD) BV_SandStep(BV_STEP);
+        else BV_BallStep(BV_STEP);
         bv_accumulator = bv_accumulator - BV_STEP;
     }
     if (bv_next_feed > 0 && time >= bv_next_feed && bv_feeder != world)
@@ -471,13 +577,15 @@ void() BV_UpdateBall =
         BV_Feed(bv_feeder, TRUE);
     }
     bv_ball_position = bv_ball.origin;
+    BV_DrawContact();
+    if (bv_ball_state == BV_DEAD && bv_sand_impact_z > 0) bv_ball_position = bv_sand_impact;
     if (bv_shadow != world)
     {
-        if (bv_ball.origin_z > BV_RADIUS && BV_InCourt(bv_ball.origin))
+        if (bv_ball_position_z > BV_RADIUS && BV_InCourt(bv_ball_position))
         {
             setmodel(bv_shadow, "progs/bv_shadow.mdl");
             setorigin(bv_shadow, '0 0 0.5' +
-                '1 0 0' * bv_ball.origin_x + '0 1 0' * bv_ball.origin_y);
+                '1 0 0' * bv_ball_position_x + '0 1 0' * bv_ball_position_y);
         }
         else bv_shadow.modelindex = 0;
     }
