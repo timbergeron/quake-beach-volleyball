@@ -197,7 +197,7 @@ game physics supplies jump height and court movement.
 ### Stroke checks
 
 Use a current checkout of [iqmharness](https://github.com/timbergeron/iqmharness)
-with `pose_checks` and `transitions`. The athlete and hand exporters build
+with `plant_checks` and clip-relative `from_frame` transitions. The athlete and hand exporters build
 [contracts](../motion_contract.py) from fitted bind bones, clip ranges and
 model-specific tolerances. Export checks every selected movement frame on
 the decoded IQM. The rules cover elbow extension through wide passes, wrist
@@ -206,8 +206,17 @@ hand, elbow lead and wrist snap. For hand sets they check the drop from the
 open window to the deep dish, finger flexion and the direction and height of
 the held release. Slide checks measure lateral reach, the brace hand and
 opposite arm, hip height, and the transition to standing. Mesh tests check
-the palms against the sand during a push-up. Twenty-nine joins in the body and thirty in the hands also check every joint for changes
-in translation or rotation at shared poses.
+the palms against the sand during a push-up. The body checks 38 joins and
+the hands check 39 for changes in joint translation or rotation. Nine of
+these joins branch from sample 8 of a block. Each lane can lead into a
+left wrist fold, a right wrist fold or a two-palm finish.
+
+Each athlete contract checks 10 foot plants across 104 samples. It adds the
+signed stride per sample to a point on each foot, including the trailing
+foot across the left shuffle loop. The offset turns with the toes. Drift
+from touchdown may reach 0.35 units in forward or backward travel and 0.6
+in a shuffle. The separate gait test uses the authored heel roll without
+toe-out and keeps its tighter 0.02-unit tolerance.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
 root with the package installed or the sibling checkout on `PYTHONPATH`.

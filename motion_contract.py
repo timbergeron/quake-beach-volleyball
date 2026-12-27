@@ -1,14 +1,34 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Volleyball technique checks on the decoded IQM, in model or camera space."""
-from player_assets import FIRST_STEP, LONG_STEP, CLOSE_STEP, PALM_RELEASE, cross, mul, rotate, sub, unit
+import math
+
+from player_assets import (BALL_OF_FOOT, CLOSE_STEP, FIRST_STEP, LONG_STEP, PALM_RELEASE,
+                           STRIDE, cross, mul, rotate, sand_times, sub, unit)
+
+
+def foot_plants(counts):
+    """Track the ball of each foot through its stance, including the shuffle wrap."""
+    directions = {"run": (1, 0, 0), "jog": (1, 0, 0), "backpedal": (-1, 0, 0),
+                  "shuffle_l": (0, 1, 0), "shuffle_r": (0, -1, 0)}
+    for clip, stride in STRIDE.items():
+        count = counts[clip]
+        step = mul(directions[clip], stride/count)
+        # The exported foot turns outward as it rolls. The lateral shuffle
+        # uses up to 20 degrees of toe-out, versus 5 on a forward run.
+        drift = .6 if clip.startswith("shuffle") else .35
+        for side, (land, share) in zip((".L", ".R"), sand_times(clip)):
+            yield dict(name="foot plant "+side, clip=clip, point=dict(joint="foot"+side, offset=BALL_OF_FOOT),
+                       first=math.ceil(land*count) % count, last=math.floor((land+share)*count) % count,
+                       step=step, max_drift=drift)
 
 
 def stroke_contract(clips, bones, *, view):
     """Build a JSON-compatible iqmharness contract from the fitted bind bones."""
     # Earlier releases silently ignore unknown contract fields.
-    from iqmharness import quality
-    if not hasattr(quality, "check_poses"):
-        raise RuntimeError("Update iqmharness to a version with pose_checks and transitions")
+    try:
+        from iqmharness.motion import check_plants
+    except ImportError as error:
+        raise RuntimeError("Update iqmharness for plant_checks and clip-relative transitions") from error
     rules, joins = [], []
     counts = {c["name"]: c["count"] for c in clips}
     seconds = {c["name"]: c["seconds"] for c in clips}
@@ -20,8 +40,8 @@ def stroke_contract(clips, bones, *, view):
     def measure(clip, name, points, first, last, **limits):
         rules.append(dict(name=name, clip=clip, points=points, first=first, last=last, **limits))
 
-    def join(before, after):
-        joins.append({"from": before, "to": after, "max_dist": .02, "max_deg": .1})
+    def join(before, after, **frames):
+        joins.append({"from": before, "to": after, "max_dist": .02, "max_deg": .1, **frames})
 
     def tip(side, finger=1):
         joint = f"finger{finger}-3"
@@ -202,6 +222,12 @@ def stroke_contract(clips, bones, *, view):
 
     for clip, lane in (("block_pike", 0), ("block_l", 1), ("block_r", -1)):
         join("block_load", clip)
+        # Branch at the first fully pressed sample, before wrist retraction.
+        contact = next(c["contact"] for c in clips if c["name"] == clip)
+        press = math.ceil(contact*(counts[clip]-1))
+        label = {0: "c", 1: "l", -1: "r"}[lane]
+        for finish in (f"roof_{label}", f"fold_{label}_l", f"fold_{label}_r"):
+            join(clip, finish, from_frame=press)
         for side, sign in ((".L", 1), (".R", -1)):
             hand = "hand"+side
             measure(clip, "overhead reach "+side, [hand], 4, 11, axis=(0, 0, 1), min=1 if view else 41)
@@ -284,8 +310,8 @@ def stroke_contract(clips, bones, *, view):
         measure("spike", "drive through one o'clock", ["upperarm.R", "hand.R"],
                 at("spike", .1), at("spike", .1), axis=forward, min=8)
         measure("spike", "high contact", ["upperarm.R", "hand.R"], 0, 0, axis=(0, 0, 1), min=15)
-    return dict(clips=[{k: c[k] for k in ("name", "start", "count")} for c in clips],
-                transitions=joins, pose_checks=rules)
+    return dict(clips=[{k: c[k] for k in ("name", "start", "count", "loop")} for c in clips],
+                transitions=joins, pose_checks=rules, plant_checks=[] if view else list(foot_plants(counts)))
 
 
 # Reflect the absolute joint transforms, keeping the mesh, kit lettering and

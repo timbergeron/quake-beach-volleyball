@@ -257,8 +257,11 @@ class StrokeContract(unittest.TestCase):
             # Skip the expensive mesh pass here. All landmark checks still run.
             report = check(model, contract=contract, poses=0)
             self.assertEqual([i for i in report["issues"] if i["severity"] == "error"], [], name)
-            self.assertEqual(report["motion_checks"]["transitions"], 30 if view else 29)
+            self.assertEqual(report["motion_checks"]["transitions"], 39 if view else 38)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
+            if not view:
+                self.assertEqual(report["motion_checks"]["plants"], 10)
+                self.assertEqual(report["motion_checks"]["plant_samples"], 104)
 
             # Run the mirrored constraints on the shipped left-handed bytes.
             _, mirrored = left_variant(model, contract)
@@ -275,6 +278,9 @@ class StrokeContract(unittest.TestCase):
             # A vertical reach alone cannot seal the net.
             press = starts["block_r"]+8
             model.frames[press].pose = model.frames[starts["block_r"]+3].pose
+            if not view:
+                # The trailing right foot stays down across the shuffle loop.
+                model.frames[starts["shuffle_l"]].pose = model.frames[starts["ready"]].pose
             # A shallow set and a back set that follows the forward path
             # still look like valid meshes. Both should fail technique checks.
             dish = starts["set_touch_split"] + next(c["count"] for c in clips if c["name"] == "set_touch_split") - 1
@@ -286,6 +292,12 @@ class StrokeContract(unittest.TestCase):
             model.frames[starts["save_l"]].pose = model.frames[starts["save_r"]].pose
             model.frames[starts["dig"]+1].pose = model.frames[starts["dig"]].pose
             issues = check(model, contract=contract, poses=0)["issues"]
+            branches = {i["clip"] for i in issues if i["code"] == "motion.transition"
+                        and i["previous_frame"] == press}
+            self.assertEqual(branches, {"roof_r", "fold_r_l", "fold_r_r"})
+            if not view:
+                self.assertTrue(any(i["code"] == "motion.plant" and i["rule"] == "foot plant .R"
+                                    and i["frame"] == starts["shuffle_l"] for i in issues))
             for rule in ("leading arm", "early hand separation"):
                 self.assertTrue(any(i.get("rule") == rule for i in issues), rule)
             backswing = "sweep behind camera .R" if view else "long backswing .R"

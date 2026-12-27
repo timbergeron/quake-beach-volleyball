@@ -67,7 +67,9 @@
   "motion_checks": {
     "rules": 295,
     "measurements": 1091,
-    "transitions": 29
+    "transitions": 38,
+    "plants": 10,
+    "plant_samples": 104
   },
   "model": "bv_athlete_left.iqm",
   "sha256": "74ed2fe9f7c82812e508420df916b20c1a5d7c6a9a6698d66286a11f22357f15"

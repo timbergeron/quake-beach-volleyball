@@ -33,7 +33,7 @@
   "motion_checks": {
     "rules": 246,
     "measurements": 1582,
-    "transitions": 30
+    "transitions": 39
   },
   "model": "bv_hands.iqm",
   "sha256": "25ec3c4c9227edcfc25bc5fd2d9b07e83517c822d01583b93f79baa281993ab5"
