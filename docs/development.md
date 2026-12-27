@@ -126,9 +126,10 @@ python3 texture_kit.py --output build/new-texture-kit
 ```
 
 The kit prepares existing skins for editing; review replacements before
-integrating them. The kit attached to the
-[v0.7.0 release](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.7.0)
-matches that version's MD3 models, not the current ones.
+integrating them. Each release attaches
+the kit that matches its models; the one in the
+[v0.8.0 release](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.8.0)
+covers the current skeletal models.
 
 ## Athletes and volleyball animations
 

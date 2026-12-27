@@ -11,21 +11,20 @@ Learn a stroke in practice, then play doubles with a blue teammate against two
 red opponents. Move your feet, shape the shot, and release when the ball reaches
 your hands.
 
-**[Download v0.7.0](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.7.0)** ·
+**[Download v0.8.0](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.8.0)** ·
 [Build the latest](#build-the-latest) · [How to play](docs/gameplay.md)
 
 ![First-person doubles: a blue teammate receiving the ball and a clear view of the court](docs/screenshots/doubles.png)
 
-*Native QSS-M capture of the latest source: skeletal athletes and hands, movement
-built from motion capture, a full beach, and the compact HUD. The v0.7.0 download
-predates these changes.*
+*Native QSS-M capture: skeletal athletes and hands, movement built from motion
+capture, a full beach, and the compact HUD.*
 
 ## Start playing
 
-1. Install [QSS-M](https://github.com/timbergeron/QSS-M) and have your Quake
+1. Install [QSS-M](https://github.com/timbergeron/QSS-M) 1.7.0 or later and have your Quake
    `id1/pak0.pak` available.
 2. Download `beachvolley.zip` from the
-   [v0.7.0 release](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.7.0)
+   [v0.8.0 release](https://github.com/timbergeron/quake-beach-volleyball/releases/tag/v0.8.0)
    and unpack it into your Quake directory.
 3. Launch from that directory:
 
@@ -38,9 +37,9 @@ and release near the top. Watch the contact feedback and try again. **H** shows
 the full controls on court.
 
 The download includes compiled game code and mod assets. Quake game data is
-required separately. [Release contents and notes →](docs/releases/v0.7.0.md)
+required separately. [Release contents and notes →](docs/releases/v0.8.0.md)
 
-**In the latest source build**, the game menu opens when you arrive:
+The game menu opens when you arrive:
 
 - **Learn → Try a serve** takes you from a three-step guide straight to practice.
 - **Play** offers one match card: you and three bots, first to **7, 11, or 21**,
@@ -82,7 +81,7 @@ ball. **C** toggles assisted contact within physical hand reach. **J** toggles
 the optional landing guide. [Full controls, serve timing, and shot shaping →](docs/gameplay.md#controls)
 
 Doubles is one local player plus three bots: receive, set, attack, cover. Games
-default to seven points, win by two; the latest menu also offers 11 or 21.
+default to seven points, win by two; the menu also offers 11 or 21.
 The winning team serves next. Three-touch limits
 and double-contact faults are in place. A block counts as the first touch;
 the blocker can play the next ball. Full beach rules, service rotation,
