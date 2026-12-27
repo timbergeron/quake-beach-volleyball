@@ -140,8 +140,9 @@ sponsor logos. One 64-joint IQM serves all four players through `self.skin`.
 
 ![The home-kit athlete on court in QSS-M](player.png)
 
-`player_assets.py` authors 60 clips and 745 poses at 24 samples per second. The
-first-person hands share those frame ranges and add 13 wrist-away poses.
+`player_assets.py` authors 61 clips and 981 poses, at 24 samples per second or at
+60 to 80 for fast arm swings and serves. The
+first-person hands share those frame ranges and add 31 wrist-away poses.
 
 ```sh
 python3 player_assets.py --write-qc
@@ -158,10 +159,11 @@ backpedaling, forearm passing in front, to either side and from one knee, deep h
 two-arm backswing, takeoff, bow-and-arrow preparation, spike/roll follow-through,
 standing float and jump topspin serving, short angled cut shots, block preparation
 and center and lateral presses, diving, getting up and landing. The
-game sends poses at Quake's 0.1-second blending pace, selecting
-from the more densely sampled clips. Stride phase follows distance traveled.
-The generated stride distances are 60 units per run cycle and 48 for a shuffle
-or backpedal. Contact physics and collision still determine when a shot happens.
+game sends most poses at Quake's 0.1-second blending pace. The approach, arm
+swings, serves and strides above 70 units/s get a new pose every server step.
+Stride phase follows distance traveled.
+The generated stride distances are 98 units per run cycle, 68 for a jog, 62
+for a backpedal and 60 for a shuffle. Contact physics and collision still determine when a shot happens.
 
 A direction change finishes the current 100 ms stride blend. A new ball
 action can interrupt it immediately. The current gait gets a 20% bias near
@@ -198,7 +200,7 @@ hand, elbow lead and wrist snap. For hand sets they check the drop from the
 open window to the deep dish, finger flexion and the direction and height of
 the held release. Slide checks measure lateral reach, the brace hand and
 opposite arm, hip height, and the transition to standing. Mesh tests check
-the palms against the sand during a push-up. Twenty-five joins per model also check every joint for changes
+the palms against the sand during a push-up. Twenty-nine joins in the body and thirty in the hands also check every joint for changes
 in translation or rotation at shared poses.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
@@ -236,7 +238,7 @@ For example, the following console commands show the front set at contact.
 ```text
 fov 52
 set bv_modelview 4
-set bv_modelframe 223
+set bv_modelframe 321
 set bv_modelshots 1
 set bv_modelyaw 151
 set bv_modelside 3.4
@@ -250,7 +252,7 @@ Run this in a test session. The model viewer takes a screenshot and quits.
 
 ## Anatomical first-person hands
 
-The hand model has 28,601 triangles and 758 poses across 61 clips, with opposed
+The hand model has 28,601 triangles and 1012 poses across 62 clips, with opposed
 thumbs, individual finger joints and a separate 512×2048 skin atlas. Stroke
 extensions retract 26% toward the low resting wrists. The harness checks
 fingertip clearance below the camera during footwork and early preparation.
@@ -270,7 +272,7 @@ These are native QSS-M captures of the stroke fixtures. The doubles and
 serve feedback images come from live gameplay fixtures; setting, float
 pose and cut images use fixed poses to show the anatomy clearly.
 [Capture metadata](screenshots/review.json) records image, model, skin and
-engine hashes. The first 745 hand frames retain the body ranges; 13 appended
+engine hashes. The first 981 hand frames retain the body ranges; 31 appended
 frames provide the wrist-away cut.
 
 [The hand notes](hands.md) cover rebuilding, review, motion details, source

@@ -36,7 +36,8 @@
 .float bv_anim_air, bv_anim_air_started;
 .float bv_anim_cut;
 // The approach had already swung the arms up when the feet left the sand.
-.float bv_anim_swept;
+.float bv_anim_swept;                     // Share of takeoff already spent on the sand.
+.float bv_swing_phase, bv_swing_lag, bv_swing_hit;
 // How the ball is met, and when the pass or set being finished was struck.
 .float bv_pass_lane, bv_finish_started, bv_folding;
 .vector bv_swing_aim;
@@ -85,7 +86,8 @@ vector bv_ball_spin;
 float bv_ball_state, bv_accumulator, bv_next_feed, bv_net_touched, bv_under_net;
 float bv_antenna_touched;
 float bv_live_time;
-vector bv_toss_lift;
+vector bv_toss_lift, bv_toss_drift;
+float bv_toss_drift_end;
 entity bv_toss_actor;
 float(float value) BV_Smooth;
 vector(entity player) BV_CarryPoint =
@@ -223,10 +225,14 @@ void(vector position) BV_FinishRally =
 vector bv_hand_position;
 float bv_hand_radius;
 
+// The middle of the airborne hitting zone: the ball in front of a hand that is
+// itself over the shoulder. Other strokes reach 17 units ahead.
+const float BV_STRIKE_REACH = 6;
 void(entity player, vector ball) BV_ContactZone =
 {
-    local float height;
+    local float height, forward;
     height = 20;
+    forward = 17;
     bv_hand_radius = 25 + BV_RADIUS;
     if (player.bv_action == 2) height = 45;
     if (player.bv_action == 1 && !BV_IsReceiving(player) && ball_z > player.origin_z + 36 &&
@@ -234,14 +240,22 @@ void(entity player, vector ball) BV_ContactZone =
         (!player.bv_isbot || player.bv_plan_kind != BV_PASS))
     {
         height = 53;
+        if (!(player.flags & FL_ONGROUND)) forward = BV_STRIKE_REACH;
         bv_hand_radius = 30 + BV_RADIUS;
     }
     if (player.bv_serve_contact)
     {
         /* The extended serving hand meets the ball near the toss apex. */
         height = 71;
-        if (player.bv_serve_style == BV_TOPSPIN_SERVE && !(player.flags & FL_ONGROUND))
-            height = 53;
+        if (player.bv_serve_style == BV_TOPSPIN_SERVE)
+        {
+            forward = 10;
+            if (!(player.flags & FL_ONGROUND))
+            {
+                height = 53;
+                forward = BV_STRIKE_REACH;
+            }
+        }
         bv_hand_radius = 23 + BV_RADIUS;
     }
     if (player.bv_dive_until > time)
@@ -249,7 +263,7 @@ void(entity player, vector ball) BV_ContactZone =
         height = 2;
         bv_hand_radius = 32 + BV_RADIUS;
     }
-    bv_hand_position = player.origin + BV_Heading(player.v_angle_y) * 17 +
+    bv_hand_position = player.origin + BV_Heading(player.v_angle_y) * forward +
                        '0 0 1' * height;
     if (player.bv_slide_side && player.bv_dive_until > time)
         bv_hand_position = player.origin + player.bv_dive_direction * 17 + '0 0 2';
@@ -293,18 +307,23 @@ float(entity player, vector point) BV_Reachable =
 };
 
 // A broad preparation/grade zone is useful for timing, but must not hit
-// a falling set before it reaches the right palm. The exported strike
-// spans roughly (12,-3.4,51) to (13,-3.5,57) in player coordinates.
-const float BV_PALM_HEIGHT = 54;
-const float BV_TIP_HEIGHT = 2.8;
-const float BV_TIP_RADIUS = 0.65;
+// a falling set before it reaches the right palm. The arm meets the ball at
+// eleven o'clock seen from the side, so the hand is above the shoulder rather
+// than out in front. These two spheres were fitted to the exported strike.
+const float BV_PALM_FORWARD = 2.1;
+const float BV_PALM_RIGHT = 4.7;
+const float BV_PALM_HEIGHT = 54.75;
+const float BV_PALM_RADIUS = 1.6;
+const float BV_TIP_HEIGHT = 3.5;
+const float BV_TIP_BACK = 0.9;
+const float BV_TIP_RADIUS = 0.75;
 vector(entity player) BV_StrikePalm =
 {
     local float yaw;
     yaw = player.v_angle_y;
     if (player.bv_isbot) yaw = player.angles_y;
-    return player.origin + BV_Heading(yaw) * 13.5 +
-        BV_Heading(yaw - 90) * 2.9 + '0 0 1' * BV_PALM_HEIGHT;
+    return player.origin + BV_Heading(yaw) * BV_PALM_FORWARD +
+        BV_Heading(yaw - 90) * BV_PALM_RIGHT + '0 0 1' * BV_PALM_HEIGHT;
 };
 
 float(entity player) BV_IsJumpAttack =
@@ -334,15 +353,17 @@ float(vector offset, vector travel, float radius) BV_HandEntry =
 float(entity player, vector start, vector finish) BV_PalmSweep =
 {
     local vector offset, travel;
-    local float palm, tips, allowance;
+    local float palm, tips, allowance, yaw;
+    yaw = player.v_angle_y;
+    if (player.bv_isbot) yaw = player.angles_y;
     offset = start - BV_StrikePalm(player);
     travel = finish - start;
     travel = travel - player.velocity * BV_Clamp(vlen(travel) / BV_Clamp(vlen(bv_ball.velocity), 1, 2000), 0, BV_STEP);
     // Slightly wider lateral tolerance on a manually released swing.
     allowance = 0;
     if (!player.bv_preparing) allowance = 1;
-    palm = BV_HandEntry(offset, travel, BV_RADIUS + 1.45 + allowance);
-    tips = BV_HandEntry(offset - '0 0 1' * BV_TIP_HEIGHT, travel, BV_RADIUS + BV_TIP_RADIUS);
+    palm = BV_HandEntry(offset, travel, BV_RADIUS + BV_PALM_RADIUS + allowance);
+    tips = BV_HandEntry(offset - '0 0 1' * BV_TIP_HEIGHT + BV_Heading(yaw) * BV_TIP_BACK, travel, BV_RADIUS + BV_TIP_RADIUS);
     if (tips >= 0 && (palm < 0 || tips < palm)) return tips;
     return palm;
 };
@@ -405,6 +426,13 @@ float(float age) BV_TossLiftFraction =
     return 0.17 + 0.83 * BV_Smooth(t) + 1.7 * (end - 0.1) * t * (1 - t) * (1 - t);
 };
 
+// A jump toss goes up in front of the server, who runs in under it. Once the
+// palm lets go, the ball works back to the hitting shoulder by the swing.
+float(float age) BV_TossDriftFraction =
+{
+    return BV_Smooth((age - 0.1) / (bv_toss_drift_end - 0.1));
+};
+
 void(float dt) BV_BallStep =
 {
     local vector old, position, launch_velocity, spin, impact, normal;
@@ -428,7 +456,10 @@ void(float dt) BV_BallStep =
     {
         position = position + bv_toss_lift * (BV_TossLiftFraction(bv_live_time) -
             BV_TossLiftFraction(bv_live_time - dt));
-        if (bv_live_time >= 0.26) bv_toss_actor = world;
+        fraction = BV_TossDriftFraction(bv_live_time);
+        position = position + bv_toss_drift * (fraction -
+            BV_TossDriftFraction(bv_live_time - dt));
+        if (bv_live_time >= bv_toss_drift_end) bv_toss_actor = world;
     }
     launch_velocity = bv_step_velocity;
     spin = bv_step_spin;

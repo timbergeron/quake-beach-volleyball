@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Volleyball technique checks on the decoded IQM, in model or camera space."""
-from player_assets import cross, mul, rotate, sub, unit
+from player_assets import PALM_RELEASE, cross, mul, rotate, sub, unit
 
 
 def stroke_contract(clips, bones, *, view):
@@ -11,6 +11,11 @@ def stroke_contract(clips, bones, *, view):
         raise RuntimeError("Update iqmharness to a version with pose_checks and transitions")
     rules, joins = [], []
     counts = {c["name"]: c["count"] for c in clips}
+    seconds = {c["name"]: c["seconds"] for c in clips}
+
+    def at(clip, phase):
+        """The exported pose nearest a phase, whatever rate the clip is sampled at."""
+        return round(phase*(counts[clip]-1))
 
     def measure(clip, name, points, first, last, **limits):
         rules.append(dict(name=name, clip=clip, points=points, first=first, last=last, **limits))
@@ -41,7 +46,7 @@ def stroke_contract(clips, bones, *, view):
     if view:
         # X points forward. The lower edge at the widest menu FOV (120°
         # horizontal at 4:3) is Z = -X * 0.75 * tan(60°).
-        for clip in ("ready", "run", "shuffle_l", "shuffle_r", "backpedal", "split_step", "receive_read", "land",
+        for clip in ("ready", "run", "jog", "shuffle_l", "shuffle_r", "backpedal", "split_step", "receive_read", "land",
                      "pass_load", "set_load"):
             last = {"pass_load": 3, "set_load": 4}.get(clip, counts[clip]-1)
             for side in (".L", ".R"):
@@ -190,36 +195,51 @@ def stroke_contract(clips, bones, *, view):
                 measure(clip, "long legs "+side, [hip, "lowerleg"+side, ankle], 7, 10, min=165)
                 measure(clip, "feet forward "+side, [hip, ankle], 7, 10, axis=forward, min=7)
 
-    for load in ("attack_swing", "jump_serve"):
-        join(load, "spike")
+    # Every jumping hit is one swing cut into clips that share their end poses.
+    join("takeoff", "attack_load")
+    join("attack_load", "attack_swing")
+    join("jump_serve", "spike")
+    for hit in ("spike", "roll", "cut") + (("cut_away",) if view else ()):
+        join("attack_swing", hit)
     join("float_load", "float_serve")
-    palm("float_load", 3, ".L", (0, 0, 1), .94)
-    palm("jump_serve", 2, ".R", (0, 0, 1), .65)
+    palm("float_load", at("float_load", PALM_RELEASE/seconds["float_load"]), ".L", (0, 0, 1), .94)
+    palm("jump_serve", at("jump_serve", PALM_RELEASE/seconds["jump_serve"]), ".R", (0, 0, 1), .65)
     palm("float_serve", 0, ".R", (1, 0, 0), .98)
-    palm("float_serve", 3, ".R", (1, 0, 0), .94)
+    palm("float_serve", at("float_serve", .27), ".R", (1, 0, 0), .94)
     palm("spike", 0, ".R", (1, 0, 0), .94)
-    palm("spike", 2, ".R", (0, 0, -1), .9)
+    palm("spike", at("spike", 1/6), ".R", (0, 0, -1), .9)
     # Both arms stay behind the torso through the plant. The hitting
     # elbow draws back again after takeoff, ahead of the snapping wrist.
+    planted, laid = (at("approach", .4), at("approach", .55)), at("attack_swing", .575)
     for side in (".L", ".R"):
         hand = "hand"+side
         if view:
-            measure("approach", "sweep behind camera "+side, [hand], 5, 8, axis=forward, max=0)
+            measure("approach", "sweep behind camera "+side, [hand], *planted, axis=forward, max=0)
         else:
             shoulder = "upperarm"+side
-            measure("approach", "long backswing "+side, [hand, shoulder], 6, 7, axis=forward, min=19)
-            measure("approach", "high backswing "+side, [shoulder, hand], 6, 7, axis=up, min=-3.2, max=3)
+            measure("approach", "long backswing "+side, [hand, shoulder], *planted, axis=forward, min=19)
+            measure("approach", "high backswing "+side, [shoulder, hand], *planted, axis=up, min=-3.5, max=3)
     if view:
         measure("attack_load", "draw past ear", ["hand.R"], 0, counts["attack_load"]-1, axis=forward, max=3)
-        measure("attack_swing", "late striking arm", ["hand.R"], 2, 2, axis=forward, max=7)
+        measure("attack_swing", "late striking arm", ["hand.R"], laid, laid, axis=forward, max=7)
     else:
         measure("attack_load", "elbow behind shoulder", ["lowerarm.R", "upperarm.R"],
                 0, counts["attack_load"]-1, axis=forward, min=7)
-        measure("attack_swing", "wrist behind shoulder", ["hand.R", "upperarm.R"], 2, 2,
+        # In the footage the elbow waits just below the shoulder, not above it.
+        measure("attack_load", "elbow below shoulder", ["lowerarm.R", "upperarm.R"],
+                0, counts["attack_load"]-1, axis=up, min=2, max=8)
+        measure("attack_swing", "wrist behind shoulder", ["hand.R", "upperarm.R"], laid, laid,
                 axis=forward, min=12)
-    measure("attack_swing", "guide hand drops", ["hand.L", "hand.R"], 2, 2, axis=(0, 0, 1), min=6)
+    measure("attack_swing", "guide hand drops", ["hand.L", "hand.R"], laid, laid, axis=(0, 0, 1), min=6)
     if not view:
-        measure("attack_swing", "elbow leads", ["hand.R", "lowerarm.R"], 2, 2, axis=(1, 0, 0), min=3)
+        measure("attack_swing", "elbow leads", ["hand.R", "lowerarm.R"], laid, at("attack_swing", .95), axis=(1, 0, 0), min=3)
+        # Eleven o'clock from the side: a long arm over the shoulder with the hand
+        # still a little behind the elbow, then through one o'clock on the snap.
+        measure("spike", "eleven o'clock contact", ["upperarm.R", "hand.R"], 0, 0, axis=forward, min=-4, max=.5)
+        measure("spike", "hand behind elbow at contact", ["hand.R", "lowerarm.R"], 0, 0, axis=forward, min=1.5, max=4)
+        measure("spike", "long arm at contact", ["upperarm.R", "lowerarm.R", "hand.R"], 0, 0, min=150)
+        measure("spike", "drive through one o'clock", ["upperarm.R", "hand.R"],
+                at("spike", .1), at("spike", .1), axis=forward, min=8)
         measure("spike", "high contact", ["upperarm.R", "hand.R"], 0, 0, axis=(0, 0, 1), min=15)
     return dict(clips=[{k: c[k] for k in ("name", "start", "count")} for c in clips],
                 transitions=joins, pose_checks=rules)

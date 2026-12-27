@@ -14,9 +14,11 @@ void(entity player, float style) BV_CheckCarry =
     BV_BeginPreparation(player, 1);
     BV_Animate(player);
     BV_Assert("serve-starts-at-held-ball-without-teleport", bv_ball.origin == held &&
-        ((style == BV_FLOAT_SERVE && player.frame == BV_ANIM_FLOAT_LOAD + 3) ||
-         (style == BV_TOPSPIN_SERVE && player.frame == BV_ANIM_JUMP_SERVE + 2)));
+        ((style == BV_FLOAT_SERVE && player.frame == BV_ANIM_FLOAT_LOAD + BV_FLOAT_LOAD_RELEASE) ||
+         (style == BV_TOPSPIN_SERVE && player.frame == BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE)));
+    // The jump toss ends up over the hitting shoulder.
     reference = player.origin + '22 0 43';
+    if (style == BV_TOPSPIN_SERVE) reference = player.origin + '9 -4 43';
     launch = bv_ball.velocity;
     i = 0;
     worst = 0;
@@ -129,8 +131,12 @@ void(entity player, float covered) BV_CheckOnTwo =
     BV_PlanDefense(-1);
     BV_Assert("defense-reads-jump-before-touch-two", bv_partner.bv_defense_role == 1 &&
         player.bv_defense_role == 2 && bv_touches == 1);
+    // Only once the feet are up does the hitter close on the ball.
+    BV_PlanBot(actor, 1, TRUE);
+    if (covered) BV_Assert("covered-lane-stays-under-the-set", fabs(actor.bv_goal_x - 58) < 1);
+    else BV_Assert("open-lane-drifts-under-the-ball", actor.bv_goal_x > 43 && actor.bv_goal_x < 48);
     time = time + 0.24;
-    setorigin(actor, '58 0 44');
+    setorigin(actor, actor.bv_goal + '0 0 20');
     setorigin(bv_ball, '41 0 98');
     bv_ball.velocity = '0 0 -115';
     BV_Animate(actor);
@@ -236,9 +242,10 @@ void(entity player) BV_RunParityTests =
     BV_TestReset(player);
     frametime = 0.02;
     BV_AnimateFootwork(player, '0 120 0');
-    BV_Assert("shuffle-uses-exported-stride", fabs(player.bv_anim_phase - 0.05) < 0.001);
+    BV_Assert("shuffle-uses-exported-stride", fabs(player.bv_anim_phase - 120 * 0.02 / BV_STRIDE_SHUFFLE_L) < 0.001);
     BV_AnimateFootwork(player, '120 0 0');
-    BV_Assert("run-keeps-phase-at-direction-change", fabs(player.bv_anim_phase - 0.09) < 0.001);
+    BV_Assert("run-keeps-phase-at-direction-change", fabs(player.bv_anim_phase - 120 * 0.02 / BV_STRIDE_SHUFFLE_L -
+        120 * 0.02 / BV_STRIDE_RUN) < 0.001);
     frametime = step;
     BV_CheckCarry(player, BV_FLOAT_SERVE);
     BV_CheckCarry(player, BV_TOPSPIN_SERVE);

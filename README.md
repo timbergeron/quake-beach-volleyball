@@ -16,8 +16,9 @@ your hands.
 
 ![First-person doubles: a blue teammate receiving the ball and a clear view of the court](docs/screenshots/doubles.png)
 
-*Native QSS-M capture of the latest source: new skeletal athletes and hands, a full
-beach, and the compact HUD. The v0.7.0 download predates these changes.*
+*Native QSS-M capture of the latest source: skeletal athletes and hands, movement
+built from motion capture, a full beach, and the compact HUD. The v0.7.0 download
+predates these changes.*
 
 ## Start playing
 
@@ -115,11 +116,23 @@ The court map, coaching tips, and shot statistics start off; enable each in
 
 | Read the receive | Time the jump serve |
 | --- | --- |
-| ![Tracking the serve before the forearms rise](docs/screenshots/receive.png) | ![Lifting both hands on a jump topspin serve](docs/screenshots/jump-serve.png) |
+| ![Tracking the serve before the forearms rise](docs/screenshots/receive.png) | ![The front arm reaching up as a jump topspin serve is timed for release](docs/screenshots/jump-serve.png) |
 
 | Time your block | Read their coverage |
 | --- | --- |
 | ![Preparing a live first-person jump block as the ball approaches the tape](docs/screenshots/block.png) | ![An opponent commits to a physical block while their partner covers the court](docs/screenshots/block-coverage.png) |
+
+**Athletes that move.** Runs, side steps and backpedals follow captured human
+motion, and every planted foot holds the sand. A run lifts clear of the beach
+between strides. A side step pushes wide, gathers in the air, and lands ready to
+go again.
+
+![Top row: pushing off in a run, the flight between strides, and a backpedal. Bottom row: a side step pushing wide, gathering in the air, and reaching out](docs/screenshots/movement.png)
+
+**One swing, start to finish.** Both arms sweep back through the last step, the
+body bows, and the hip and shoulder lead the elbow into a high contact.
+
+![Top row: the approach, the bow, and the swing. Bottom row: forearm pass, float serve, and spike contact](docs/screenshots/strokes.png)
 
 **Help when you need it.** Controls are grouped by movement and shot shaping.
 The compact layout keeps them readable on a smaller viewport.
@@ -158,13 +171,14 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **60 clips / 745 poses**. First-person hands have **61 clips / 758
+The body has **61 clips / 981 poses**. First-person hands have **62 clips / 1012
 poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 
 </details>
 
-All screenshots above were captured in QSS-M with 4× anti-aliasing. Live scenes,
+All screenshots above were captured in QSS-M with 4× anti-aliasing. The two
+movement sheets place unretouched captures side by side. Live scenes,
 fixed poses, and build hashes are recorded in the
 [gameplay capture manifest](docs/screenshots/review.json) and
 [menu capture manifest](docs/screenshots/menu-review.json).
@@ -200,7 +214,8 @@ runtime and configs in the mod checkout and reads your Quake PAKs through links.
 | [Physics and tuning](docs/gameplay.md#physics-and-tuning) | [Texture painting kit](docs/texture-authoring.md) · [Model budgets](docs/model-detail.md) |
 
 Preparation and positioning take inspiration from *Virtua Tennis*. Contact,
-flight, and volleyball motions are authored here. Physics and assistance values
+flight, and volleyball motions are authored here; the footwork is measured from the
+[CMU motion capture database](https://mocap.cs.cmu.edu). Physics and assistance values
 are tuned for play rather than calibrated as a sports simulation.
 [Design and upstream credits →](THIRD_PARTY.md)
 

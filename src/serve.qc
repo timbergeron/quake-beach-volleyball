@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
 const float BV_SERVE_RUN = 72;
+// Seconds before the toss apex at which the hitting hand is ready for the ball.
+// An assisted serve goes as soon as the timing is good, a manual one at the apex.
+const float BV_SERVE_EARLY = 0.08;
+const float BV_SERVE_EARLY_MANUAL = 0.02;
 float(entity player) BV_TossSpeed =
 {
     /* Keep the jump toss within overhead reach at the 65 cm jump apex. */

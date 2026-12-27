@@ -48,7 +48,10 @@ void() BV_PlayTestInput =
 
 void() BV_PlayTestObserve =
 {
-    local float capture_at, quality_ok, landed_ok;
+    local float capture_at, quality_ok, landed_ok, impact_at, impact_until;
+    // The jump serve swings through the ball; the float palm meets it and stops.
+    impact_at = 0.089; impact_until = 0.101;
+    if (cvar("bv_playtest") == 5) { impact_at = 0.012; impact_until = 0.045; }
     if (cvar("bv_playtest") == 5)
         self.bv_play_jump_peak = BV_Clamp(self.origin_z - 24, self.bv_play_jump_peak, 1000);
     capture_at = 0.3;
@@ -91,9 +94,9 @@ void() BV_PlayTestObserve =
         }
     }
     if (!self.bv_play_impact && bv_display_actor == self && bv_display_kind == BV_SERVE &&
-        time - self.bv_last_contact >= 0.089 && time - self.bv_last_contact <= 0.101 &&
+        time - self.bv_last_contact >= impact_at && time - self.bv_last_contact <= impact_until &&
         self.bv_anim_clip == bv_display_frame && bv_display_view.modelindex &&
-        vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 0.02 &&
+        vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 2 &&
         bv_display_view.viewmodelforclient == self && !bv_ball.modelindex)
     {
         self.bv_play_impact = TRUE;

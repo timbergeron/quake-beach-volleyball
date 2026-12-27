@@ -1,7 +1,7 @@
 {
   "schema": "beachvolley.animations.v1",
   "fps": 24,
-  "frames": 745,
+  "frames": 981,
   "axes": "X forward, Y athlete left, Z up; soles -24; entity motion owns translation",
   "reference": "Anders Mol / Christian S\u00f8rum: Norway kit, athletic silhouette, full mirrored sun shield",
   "clips": [
@@ -17,7 +17,16 @@
     {
       "name": "run",
       "start": 29,
-      "count": 15,
+      "count": 36,
+      "seconds": 0.64,
+      "loop": true,
+      "contact": null,
+      "note": "Pace follows distance travelled."
+    },
+    {
+      "name": "jog",
+      "start": 65,
+      "count": 32,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
@@ -25,8 +34,8 @@
     },
     {
       "name": "backpedal",
-      "start": 44,
-      "count": 15,
+      "start": 97,
+      "count": 30,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
@@ -34,8 +43,8 @@
     },
     {
       "name": "shuffle_l",
-      "start": 59,
-      "count": 15,
+      "start": 127,
+      "count": 30,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
@@ -43,8 +52,8 @@
     },
     {
       "name": "shuffle_r",
-      "start": 74,
-      "count": 15,
+      "start": 157,
+      "count": 30,
       "seconds": 0.64,
       "loop": true,
       "contact": null,
@@ -52,7 +61,7 @@
     },
     {
       "name": "split_step",
-      "start": 89,
+      "start": 187,
       "count": 10,
       "seconds": 0.36,
       "loop": false,
@@ -61,7 +70,7 @@
     },
     {
       "name": "pass_load",
-      "start": 99,
+      "start": 197,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -70,7 +79,7 @@
     },
     {
       "name": "pass_swing",
-      "start": 106,
+      "start": 204,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -79,7 +88,7 @@
     },
     {
       "name": "pass_swing_l",
-      "start": 111,
+      "start": 209,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -88,7 +97,7 @@
     },
     {
       "name": "pass_swing_r",
-      "start": 116,
+      "start": 214,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -97,7 +106,7 @@
     },
     {
       "name": "pass_swing_low",
-      "start": 121,
+      "start": 219,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -106,7 +115,7 @@
     },
     {
       "name": "pass",
-      "start": 126,
+      "start": 224,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -115,7 +124,7 @@
     },
     {
       "name": "pass_l",
-      "start": 145,
+      "start": 243,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -124,7 +133,7 @@
     },
     {
       "name": "pass_r",
-      "start": 164,
+      "start": 262,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -133,7 +142,7 @@
     },
     {
       "name": "pass_low",
-      "start": 183,
+      "start": 281,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -142,7 +151,7 @@
     },
     {
       "name": "set_load",
-      "start": 202,
+      "start": 300,
       "count": 11,
       "seconds": 0.42,
       "loop": false,
@@ -151,7 +160,7 @@
     },
     {
       "name": "set_touch",
-      "start": 213,
+      "start": 311,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -160,7 +169,7 @@
     },
     {
       "name": "set_touch_split",
-      "start": 218,
+      "start": 316,
       "count": 5,
       "seconds": 0.17,
       "loop": false,
@@ -169,7 +178,7 @@
     },
     {
       "name": "set",
-      "start": 223,
+      "start": 321,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -178,7 +187,7 @@
     },
     {
       "name": "set_split",
-      "start": 242,
+      "start": 340,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -187,7 +196,7 @@
     },
     {
       "name": "bump_set",
-      "start": 261,
+      "start": 359,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -196,7 +205,7 @@
     },
     {
       "name": "back_set",
-      "start": 280,
+      "start": 378,
       "count": 19,
       "seconds": 0.75,
       "loop": false,
@@ -205,7 +214,7 @@
     },
     {
       "name": "jump_set",
-      "start": 299,
+      "start": 397,
       "count": 12,
       "seconds": 0.46,
       "loop": false,
@@ -214,8 +223,8 @@
     },
     {
       "name": "approach",
-      "start": 311,
-      "count": 15,
+      "start": 409,
+      "count": 37,
       "seconds": 0.6,
       "loop": false,
       "contact": null,
@@ -223,70 +232,97 @@
     },
     {
       "name": "takeoff",
-      "start": 326,
-      "count": 7,
-      "seconds": 0.24,
+      "start": 446,
+      "count": 18,
+      "seconds": 0.28,
       "loop": false,
       "contact": null,
-      "note": "Both arms finish the lift, then the hitting elbow draws back."
+      "note": "Both arms sweep through and finish the lift, then the hitting elbow draws back."
     },
     {
       "name": "attack_load",
-      "start": 333,
+      "start": 464,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
       "contact": null,
-      "note": "Bow and arrow: guide arm on the ball, hitting elbow high and back, chest open, heels tucked."
+      "note": "Bow and arrow: guide arm on the ball, elbow back below the shoulder, hand by the ear, legs trailing."
     },
     {
       "name": "attack_swing",
-      "start": 340,
-      "count": 5,
-      "seconds": 0.17,
+      "start": 471,
+      "count": 17,
+      "seconds": 0.2,
       "loop": false,
       "contact": 1,
-      "note": "Trunk turns first, the elbow leads past the ear, and the arm arrives with the ball."
+      "note": "Hips and trunk turn first, the elbow leads past the ear, and the long arm meets the ball at eleven o'clock."
     },
     {
       "name": "spike",
-      "start": 345,
-      "count": 13,
+      "start": 488,
+      "count": 31,
       "seconds": 0.5,
       "loop": false,
       "contact": 0,
-      "note": "Wrist snap and trunk fold; the arm crosses to the left hip as the right leg swings through."
-    },
-    {
-      "name": "attack_land",
-      "start": 358,
-      "count": 13,
-      "seconds": 0.5,
-      "loop": false,
-      "contact": null,
-      "note": "Land on the left foot with the right leg still in front, then step down."
+      "note": "Drive through the ball and snap the wrist; the arm crosses to the left hip while both legs hang long."
     },
     {
       "name": "roll",
-      "start": 371,
-      "count": 10,
+      "start": 519,
+      "count": 23,
       "seconds": 0.36,
       "loop": false,
       "contact": 0,
-      "note": "A softer, taller swing that lands on both feet."
+      "note": "The same reach with a softer push over the ball; lands on both feet."
     },
     {
       "name": "cut",
-      "start": 381,
-      "count": 13,
+      "start": 542,
+      "count": 31,
       "seconds": 0.5,
       "loop": false,
       "contact": 0,
       "note": ""
     },
     {
+      "name": "jump_serve",
+      "start": 573,
+      "count": 30,
+      "seconds": 0.478,
+      "loop": false,
+      "contact": 1,
+      "note": "Right-hand toss off loaded legs, then the attack's own lift, bow and swing."
+    },
+    {
+      "name": "float_load",
+      "start": 603,
+      "count": 28,
+      "seconds": 0.446,
+      "loop": false,
+      "contact": null,
+      "note": "Left-hand toss, elbow leads up, firm right palm meets the ball."
+    },
+    {
+      "name": "float_serve",
+      "start": 631,
+      "count": 28,
+      "seconds": 0.45,
+      "loop": false,
+      "contact": 0,
+      "note": "Stop the palm behind the ball before lowering the arm."
+    },
+    {
+      "name": "attack_land",
+      "start": 659,
+      "count": 13,
+      "seconds": 0.5,
+      "loop": false,
+      "contact": null,
+      "note": "Land almost together, left foot first, and sink through both knees."
+    },
+    {
       "name": "poke",
-      "start": 394,
+      "start": 672,
       "count": 9,
       "seconds": 0.34,
       "loop": false,
@@ -294,35 +330,8 @@
       "note": "Closed knuckles for a beach pokey; no open-finger tip."
     },
     {
-      "name": "float_load",
-      "start": 403,
-      "count": 11,
-      "seconds": 0.4,
-      "loop": false,
-      "contact": null,
-      "note": "Left-hand toss, elbow leads up, firm right palm meets the ball."
-    },
-    {
-      "name": "float_serve",
-      "start": 414,
-      "count": 12,
-      "seconds": 0.45,
-      "loop": false,
-      "contact": 0,
-      "note": "Stop the palm behind the ball before lowering the arm."
-    },
-    {
-      "name": "jump_serve",
-      "start": 426,
-      "count": 19,
-      "seconds": 0.75,
-      "loop": false,
-      "contact": 1,
-      "note": "Right-hand toss ahead of the step-close, two-arm lift and topspin swing."
-    },
-    {
       "name": "block_load",
-      "start": 445,
+      "start": 681,
       "count": 8,
       "seconds": 0.28,
       "loop": false,
@@ -331,7 +340,7 @@
     },
     {
       "name": "block_pike",
-      "start": 453,
+      "start": 689,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -340,7 +349,7 @@
     },
     {
       "name": "block_l",
-      "start": 469,
+      "start": 705,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -349,7 +358,7 @@
     },
     {
       "name": "block_r",
-      "start": 485,
+      "start": 721,
       "count": 16,
       "seconds": 0.62,
       "loop": false,
@@ -358,7 +367,7 @@
     },
     {
       "name": "peel",
-      "start": 501,
+      "start": 737,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -367,7 +376,7 @@
     },
     {
       "name": "dive",
-      "start": 515,
+      "start": 751,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -376,7 +385,7 @@
     },
     {
       "name": "pancake",
-      "start": 528,
+      "start": 764,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -385,7 +394,7 @@
     },
     {
       "name": "getup",
-      "start": 541,
+      "start": 777,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -394,7 +403,7 @@
     },
     {
       "name": "land",
-      "start": 558,
+      "start": 794,
       "count": 8,
       "seconds": 0.3,
       "loop": false,
@@ -403,7 +412,7 @@
     },
     {
       "name": "carry",
-      "start": 566,
+      "start": 802,
       "count": 3,
       "seconds": 0.1,
       "loop": false,
@@ -412,7 +421,7 @@
     },
     {
       "name": "receive_read",
-      "start": 569,
+      "start": 805,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -421,7 +430,7 @@
     },
     {
       "name": "fold_c_l",
-      "start": 583,
+      "start": 819,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -430,7 +439,7 @@
     },
     {
       "name": "fold_c_r",
-      "start": 590,
+      "start": 826,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -439,7 +448,7 @@
     },
     {
       "name": "fold_l_l",
-      "start": 597,
+      "start": 833,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -448,7 +457,7 @@
     },
     {
       "name": "fold_l_r",
-      "start": 604,
+      "start": 840,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -457,7 +466,7 @@
     },
     {
       "name": "fold_r_l",
-      "start": 611,
+      "start": 847,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -466,7 +475,7 @@
     },
     {
       "name": "fold_r_r",
-      "start": 618,
+      "start": 854,
       "count": 7,
       "seconds": 0.25,
       "loop": false,
@@ -475,7 +484,7 @@
     },
     {
       "name": "ack",
-      "start": 625,
+      "start": 861,
       "count": 15,
       "seconds": 0.6,
       "loop": false,
@@ -484,7 +493,7 @@
     },
     {
       "name": "pump",
-      "start": 640,
+      "start": 876,
       "count": 17,
       "seconds": 0.65,
       "loop": false,
@@ -493,7 +502,7 @@
     },
     {
       "name": "slap_up",
-      "start": 657,
+      "start": 893,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -502,7 +511,7 @@
     },
     {
       "name": "slap_down",
-      "start": 671,
+      "start": 907,
       "count": 14,
       "seconds": 0.55,
       "loop": false,
@@ -511,7 +520,7 @@
     },
     {
       "name": "slide_l",
-      "start": 685,
+      "start": 921,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -520,7 +529,7 @@
     },
     {
       "name": "rise_l",
-      "start": 698,
+      "start": 934,
       "count": 17,
       "seconds": 0.67,
       "loop": false,
@@ -529,7 +538,7 @@
     },
     {
       "name": "slide_r",
-      "start": 715,
+      "start": 951,
       "count": 13,
       "seconds": 0.48,
       "loop": false,
@@ -538,7 +547,7 @@
     },
     {
       "name": "rise_r",
-      "start": 728,
+      "start": 964,
       "count": 17,
       "seconds": 0.67,
       "loop": false,

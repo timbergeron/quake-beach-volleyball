@@ -1,131 +1,131 @@
 {
   "schema": "beachvolley.screenshots.v4",
-  "captured_on": "2026-12-25",
-  "source_base_commit": "8db7f0f97bf6513d8d0a1b23aeca7fb68018569b",
+  "captured_on": "2026-12-26",
+  "source_base_commit": "07d013cf30402f18836811b2e908710c72b0c513",
   "render_source_matches_commit": false,
-  "engine_sha256": "efabce8de5646e4a244cb6dce477a168057fa490c7e788d682a440c49df51b66",
+  "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
   "renderer": "QSS-M native OpenGL on macOS, 4x anti-aliasing",
-  "image_processing": "Lossless TGA to PNG conversion; no retouching, compositing, or generated imagery.",
-  "progs_sha256": "757944ed71f09bfceaed2f0eb4c6245b2cf3bdbe072381d44ec62fd4d2778506",
-  "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
+  "image_processing": "Lossless TGA to PNG conversion; no retouching or generated imagery. The movement and stroke sheets scale six captures and place them side by side.",
+  "progs_sha256": "ae16d4dbcec35ed57ca4030cbe3a4b9c21c00bd701df021b84aaa62ba5b823b2",
+  "csprogs_sha256": "c1451e381e0422b2428efe58e30eaa491e90049f8ff63d046218fbaaa2842447",
   "map_sha256": "98a47db8c1e9a73f3c118c55ddcf620baad2814ab6e77a616cb72794a3c03cb4",
   "lighting_sha256": "28bf0f3e346a4f34587aec97c640ebbee38e3d14f979684bebd736beff1faa30",
-  "source_note": "Captures of the skeletal models and new beach. Source changes beyond the base commit are identified by hashes. The v0.7.0 release predates them.",
+  "source_note": "Captures of the motion-captured footwork, reworked hitting and serving, and current court art. Source changes beyond the base commit are identified by hashes. The v0.7.0 release predates them.",
   "capture_scope": "Single scenes from the native fixtures. They do not assert a completed rally; see ../model-quality/game-summary.json for the test run.",
   "models": {
-    "progs/bv_athlete.iqm": "21793170a803a797465a8368604340654ccc17298c9aac82771fc266c409f567",
-    "progs/bv_ball.iqm": "59b1920556a924f0a78edc320a5e7d782685bbc5f67ab805e90eadcc774b1067",
-    "progs/bv_hands.iqm": "51a2f40f886b4ba88d8e4673beecb5f3cf474b71af9382304344482cfa935f94",
+    "progs/bv_athlete.iqm": "c79f0ff466fb3312b3a6ee4d903eca909f2c728f59b87db08bb9fb98066ab8e5",
+    "progs/bv_ball.iqm": "7cbaafb33091b29ee0fc3f622b83516a2600594875e8ecc5bfd8924ac07dcaa6",
+    "progs/bv_hands.iqm": "6a6e8e80eaad57b225d89d890f38b263ef6e76eac907690b6bf6fb41cfdb6b4a",
     "progs/bv_net.iqm": "a9bf6b716c4b7c7e06c160dd38260ef5986370332ec47ee1a6451f6780239060",
     "progs/bv_plants.iqm": "6f1fd3070024b68185ac0577311868a048a403abb0bfc8359b49e1ac5951b8d0",
     "progs/bv_props.iqm": "965a66cef3646ebe42fe6115d53ca01669b100cb5d4309efb9e8bf5795996a13"
   },
   "skins": {
-    "progs/bv_athlete.tga": "b5fde3d57216c07997ba5320bc6bac9dcc60f307368d44aff2b56221fc6d644c",
-    "progs/bv_ball.tga": "82428a906aa5a32ed641ab67776c7a896862019ce9e3f95b9df198d213bdec6e",
-    "progs/bv_hands.tga": "3ba426ff46c417501877ab7802599f89d6cda53f57bb399508ac7af7e762f56a",
-    "progs/bv_kit_away1.tga": "c32801a496ac6a422c047c054108a86afc15fd9eb8ea00adcc4dbd2295f9ce32",
-    "progs/bv_kit_away2.tga": "d8ea2d0db95246cf77bc57fb7e0e10eda162b3e42d7c56f2ef732f2350418786",
-    "progs/bv_kit_home1.tga": "57859d6b064e37a91e57d5930721c42f1006435f462f3ac9887cfeea18330fbf",
-    "progs/bv_kit_home2.tga": "a08168247981c5a559631bd542ace1a7729f4bf0ef22b29e2903c2cb5e458553",
-    "progs/bv_net.tga": "9a175de70e9e54ea2c814c984367a311caf7c1f1a04d982b12fd5538d0478858",
-    "progs/bv_scenery.tga": "29d7bfe9f754dbefab1a5bafb119a4f65011c18df1db31db23e8f3040c33719a"
+    "progs/bv_athlete.tga": "1066fcb3c449319aeb226609e2f3ea76417e73fe3ebba1241e1f404f42a9b765",
+    "progs/bv_ball.tga": "b9f119d317f29eca3e5ea3a100ee65b927885acb2d1f6ff21ada5bdd49424f47",
+    "progs/bv_hands.tga": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358",
+    "progs/bv_kit_away1.tga": "3e0f44be056ae153b23cf05effba384389bf4b250ea5dac98a0b87db3a4d96a0",
+    "progs/bv_kit_away2.tga": "6d14c3b01249a464dd9697c2654db2dfce53503fdd24b1829a0ca448279975d3",
+    "progs/bv_kit_home1.tga": "59778198566a84bfaf64efdada7cd8282d182e1ed953e6ed15d141e05b001b85",
+    "progs/bv_kit_home2.tga": "235a88b6a4dfa1e575076457feff0a7faccf91722c12ce0754667fd3fe9dce5a",
+    "progs/bv_net.tga": "910d61d5a6e27fdc7fde23bd7a5f5b7b64f11f97cc37a926fc70ae49a77facc2",
+    "progs/bv_scenery.tga": "1f0fde1c9c8f9c5b86a03a22de570690e704f43ce742ad4c6745748610e6b6cf"
   },
   "court_textures": {
-    "textures/beach/#bv_sea.tga": "98b491695cfc49c6bdf0293664ac69be45412cc860b8db4194ff2fb67816ed54",
-    "textures/beach/bv_deep.tga": "9fd5025841883a45a7733df993b68bc82df04f95e24850532bcaf482e2a397a9",
+    "textures/beach/#bv_sea.tga": "fdbe9dafb604bc6a72ec5913b680232239278993cc03d53a6ce6c5773172f4cf",
+    "textures/beach/bv_deep.tga": "146cfeeaac245af8f689a3f599bb2969a086c2ad9b886ac2c8c0e77c1db02baf",
     "textures/beach/bv_line.tga": "62547d34db0855990135547e0a4c3e7c81fed115a395ba5cd69b5901c102f9c3",
-    "textures/beach/bv_sand.tga": "bb24097ab6bd0e133a0d7e45a487c9f3f230cc90491f4f1ebcb9f918944b773c",
-    "textures/beach/bv_shelf.tga": "cf0696b56ded08609b5139701f0baf800c00a5b4c6268eeff5f9559af6acd924",
-    "textures/beach/bv_shoal.tga": "c09a3560fe736c6b8d6ef2646c81d7c2a5fdf67b68aa6f0b1ed1b957d3b35ade",
-    "textures/beach/bv_wet.tga": "96166fd89737e97bbbbab7c2a12c617a0b6c097a9147264934f7edecd98dd4b0",
+    "textures/beach/bv_sand.tga": "240b2cbb361632eda12c8921ba124f6e8f870e1cc9e28f0721921240632137a7",
+    "textures/beach/bv_shelf.tga": "0be5eb65747a2c657b9297c11bc8724f92934fe459f759ed796ab65520cfaee5",
+    "textures/beach/bv_shoal.tga": "d91f8b13496792fa59290d3217576113366364b9548ac993fe3e5646485cbac9",
+    "textures/beach/bv_wet.tga": "3a7e6597402baa7d02216429c1c00c498d32a24f9c04d0bab8fd5d4de6657462",
     "textures/beach/bv_wood.tga": "305f32e9be735736512271a93cc68464a4149246b2c88344f8b302c65195a084",
     "textures/beach/sky_beach_back.tga": "957fbfe115b486ad147c887f95b86febe208c4b6df4a1bad3fe23fbde83c5e28",
     "textures/beach/sky_beach_front.tga": "b5e5d7cdb57737faac3d7f7c3f9ac1f9395d739495ae5e0a4a7e131ff848b5c6"
   },
   "sky": {
-    "gfx/env/bv_beachbk.tga": "09d5aea5c7c15eddb65b2056d427619fa30c6e0faee0fffb1470d3e547907643",
-    "gfx/env/bv_beachdn.tga": "e2c02466924b9c6ca5bba491365160ab0a825572aa3b074c7d69d2a2c7276214",
-    "gfx/env/bv_beachft.tga": "73848a0021e1be1cab906bb42601f6d4c9fcabd0955b0ce0e0ee065cce184be3",
-    "gfx/env/bv_beachlf.tga": "da449199007a22c10f0f96a0acfa7848e6982f93fe2a6ded4708ea06c18de42a",
-    "gfx/env/bv_beachrt.tga": "ecf6c2bae815ba3a8383aa576bc45bc3517eaee2646a46d61faa86e76f003ceb",
-    "gfx/env/bv_beachup.tga": "33535ac2665fb9ee9af9454d53bfe462d802ce86878167c719d86b32e3fbe5cb"
+    "gfx/env/bv_beachbk.tga": "9bb3f418ff966a5cdc5ca8d8dd773a4e6102c1ad460526804248950d0cc3d599",
+    "gfx/env/bv_beachdn.tga": "b7c75b72c1ef24bf4572e065b48429790508873f7e8a4850f7e5186c8dfeaa5c",
+    "gfx/env/bv_beachft.tga": "85f1ec0c0829c1f199a0f98c600d87131112f30b20577185c549cc012956f221",
+    "gfx/env/bv_beachlf.tga": "d0af41a1d4ff646c86cd76b7ddbfa008dd2f2478b91eec264448aadeda941285",
+    "gfx/env/bv_beachrt.tga": "828b503ca64be5fbc25d9e1813037432ec56a45f90cdf3a1d1ae8f145ecebb9c",
+    "gfx/env/bv_beachup.tga": "ac30d26d724e496b9ad6cd260c90a6bbcb24b7ab4bf268e87bdedc92e52a0107"
   },
   "ui": {
     "gfx/bv_hud.tga": "f00163c03dbc6d2b722a1dacf0ce120be636a3cdacf34c53efa5da0f4b9765ce",
-    "gfx/bv_logo.tga": "0b7def4836d34cbcd41be35fdbc77f64cd6d49d9d16e868213484ec4de1cb19f",
-    "gfx/bv_menu_card.tga": "1ea20e043f7941495b7bcc44fb4bbc76f068f30e7a7b5f1756af10d3ee0c53b0",
-    "gfx/bv_menu_court.tga": "5fddbb34abc3f82fd15b3c9ad99dc592eb3f15ecad109bd90549cc3b9c10db23",
-    "gfx/bv_menu_icons.tga": "11bd6e2fa0ed44f1dd39267c85919671f4805653b94748b0d3324f057d27e04a",
+    "gfx/bv_logo.tga": "267578ce7a9219caa5eced44e00358059c2aa5742a90a222a6b93ddf74c7e770",
+    "gfx/bv_menu_card.tga": "910393c5dadc360e1e2064a9df8d5fbcd339447b9ec92cfdd6d7ffd4e095d3e0",
+    "gfx/bv_menu_court.tga": "964040b3d98a44e2eae3990c65ac7fe284c1998e8021e15238b94cfd0c9f2d53",
+    "gfx/bv_menu_icons.tga": "477d0ec7218b038e5dcf1e7bd69eceb7b8b2b446507f4eaa3342eca9f2df35d7",
     "gfx/bv_ui.tga": "562829d8a4cf1b9f9f639bf4b9e5798860bf7e4e11795444f3aeaff7fa941e1a",
     "gfx/bv_ui_bold.tga": "1ecfc42196b00cf7f9c27142f09ab84543150463a2ee713406710abc7a8a2733"
   },
   "source_files_sha256": {
     "anatomy_mesh.py": "b71f1ba4582f3c1abdc3aa8e37c19dfdc5750945e9bdf6d85844082176cec001",
-    "assets.py": "06bdc908bf20fdc071857cfc103096746713a3174b4699735ab6c95122afeca6",
-    "athlete_model.py": "a9cf25c2ee6023da325e1601836d87bf7db37c37482ae79cca433bc77d8e6b23",
-    "athlete_rig.py": "79b327b3eb2abcdd55e5292f37c67c0d2357595ea7db0e888f226c96c71c6ee4",
-    "ball_assets.py": "80c3f0b389eb9517367bdc6b5ba484ac878cbdd0d9738146bec8910b35a6d220",
+    "assets.py": "2d4e31390365f37a74b8e1f50c4008c05364561f13f427f3a154a167306884fe",
+    "athlete_model.py": "039fdda2e6a69fdc5b5d04c94fb8d459ff97d153658cf4a51ae09aa042a63d1c",
+    "athlete_rig.py": "15e78c29294ccd63cfffbb9f9085052a0110408857c18ba3b513dc71f96465c8",
+    "ball_assets.py": "8b36c85f038c01e3ee4e0396558f712d9bde9bad9f5d1b465100f4c1cd2686b6",
     "beach.cfg": "a7fec426344893192100c14d7fb80324145603cabb902d73d15b0993f1df41c5",
     "build.py": "49bc29b861667ce2c078d70b66e9ab1fb8aae619fe9d7ef6dbc860883c970632",
-    "hand_assets.py": "f9c5acad28e1665127b0d079fc2628dc4efc9bcc9482c008eb708b5816999b2e",
-    "hand_view.py": "2c91da704580ffd85f5a20afe4403ccbdc2997554bac75bccfd52d629938aaf4",
-    "hud_assets.py": "599b6ee5d095501491e9efcd98ee6144b1c96cae1118988f352335d70918e076",
+    "hand_assets.py": "2d7b93221b0fc759762bfc42890e0239ce941238fa26af1b9a56f13f06119f23",
+    "hand_view.py": "d9b07b91090abb4b3a77f8d8ff63748ee2865718749d4c8a33e6f46c452c3982",
+    "hud_assets.py": "92a8a93bf80bb16d6fe18935b202ee590eaa52dd45933a8c557260871039aa4c",
     "hud_font.py": "7f412421b14aa48d97dea315bfea6f97fb558ff77eef8f585b799f6433e259ff",
-    "kit_texture.py": "b6529f6abe4302e5d82afbc39f95b209567bda79150a72ad88c71c4b71e5fc83",
-    "model_review.py": "0df4c63bb83e9c924a762ddbad21c3ccb79297224993b99656cdc47ac7d24ae6",
-    "net_assets.py": "1258a4d6ea097ebc7cfc4b1c9806633b61182e479937746016eea5378576090e",
-    "player_assets.py": "a984ee138a6a2da45d7cd48b0a9103af0d3f7deffd73eac466de80a55a307094",
+    "kit_texture.py": "76d379f6991209c5b34628f21e2a5dc909405924209c671388a1c0fbd6ee96d7",
+    "model_review.py": "b1eea8bd7c5e5587ee56d244481f53c98474aeaa64b7aba98a5427868df90f3f",
+    "net_assets.py": "a57058bb34f9ddb1578fbffc6b72aace94da1c6cd6bdec56aaf9f8b9c2826165",
+    "player_assets.py": "a5e23bafeee263af63ca5404d1fa790826dfd2b426c155846c1920308927cbad",
     "prepare_body_source.py": "1804729583b8956ce363117aad106620f64aa412e9809412bd53922d3d2b5f7a",
     "prepare_hand_source.py": "955b059c264950f56589675720212c121fe62614f99d8f9d8dd8c90f93ebb156",
     "run.py": "cccf96cf190c6a5fe2ea3c19b05aeaa1cf7a6c3d1b74a932aec36ee662f7f6b8",
-    "scenery.py": "5ad6b2e070f075227891d209018413e4fdd80ce7e97756a90879e44db212aa8c",
+    "scenery.py": "c6164748ab79900aba0ecaeb8c8c96059a8d9e36f121705430ddda380ca36843",
     "server.cfg": "70af8dc1889b0f452f554e612ff2cc8fadaf00e9a3b7dee45003972533d78ece",
-    "src/animation_frames.qc": "8119a4f4005b92786caaf7280ec1ac212154c80cdc91fa0e41dfca07cb38671f",
-    "src/animations.qc": "0c9e5150d4a036dcd60879189d943173724a30a9397fedfb328f1df8d7aa0415",
-    "src/animationtest.qc": "eed31a7297e7ab1a786ff092bd3f476ddb21a1d1b59100cd18b4c4b766406a1e",
-    "src/ball.qc": "c4010bc38118c8dab3e37071563c6d475f5c13eb5d3bd8c571467bd88f9997cc",
-    "src/block.qc": "6fb5a4b865b7f3dc2c02a60f0299264bea887f19143275f934ce8ee12944ff6d",
-    "src/blocktest.qc": "bb2c83569404938c1be75066fdb4fd6570acdd1770e507b5cc96433ce5b5fbf5",
-    "src/bots.qc": "c58b97cb8debbc77e8dcfd947662c9388552f26904c4d0c14f1fc8c815d491fb",
-    "src/bottest.qc": "63937698d89250badf11381f261dc11f53de5ab2ffb691564fdbcbd1d53743fb",
+    "src/animation_frames.qc": "6de8a129df2fd38bd7761e392dc5533bddd26beadd23757dc68cdf522ff07ce8",
+    "src/animations.qc": "f9d596e74b125c409c6bd766cfce7ef5fc9a3545e892ec9fdebad9971add0ef6",
+    "src/animationtest.qc": "ed45e550cc740023f6061a1c262d5c456fda56642620c4273b55f78f606e425f",
+    "src/ball.qc": "3702d71c8f0d9aa96c628d05d29c9652192aef0bca511dbab821b4359197fd52",
+    "src/block.qc": "b942864d6f02330a8af82d41f9806d5f09978244cdba014794a64db3053fc061",
+    "src/blocktest.qc": "546c1755d6d8b06a0224ea8d186bd40d4f683e70e2167bf124a58bb3f76182f1",
+    "src/bots.qc": "79f4aa8a1ed6280a48a2cfc6fbfbabfac452e40ae1536093554c39f8bb28c14f",
+    "src/bottest.qc": "345322a9fe07002b143ff7509610b0daa466d914d97dd203bb21d06b57055a36",
     "src/csprogs.src": "7fcea395050a68b7fb9afe9f526c2689d9a128d703727c93970cecc90509ef76",
     "src/defs.qc": "fee49f50db0e33d19a8c9aad8ba54789821a68954f77c224a7eec4bc8c077a2f",
     "src/feel.qc": "f7bdaf339dd5fb6555d613b6414c980a8f828ee27aa419b7e8b4be8244cc33e0",
     "src/feeltest.qc": "3fc93c5b9ea6b5ac9782b89f41ca655b414df1d4a237b6106a32f3490d6f6343",
-    "src/handview.qc": "1b5b853c8e4bd356416b4d4a61e1825155f1910d9ae1531c34ff9cb4dfe8ad50",
+    "src/handview.qc": "a43db476afaffbcf7c48ce0c57925b58c40e7cd6c7a1ffbd26e84a1c5c2be0d5",
     "src/hud.qc": "59b4eb8d1b68f692ed0bc1f9c0cf65d033de00d028962d4668df4b601dcac614",
     "src/hud_metrics.qc": "242acfcc9c3cc0d86702231897660b73d142d62bf76c44d09d7af78ce37ff7f1",
     "src/hud_metrics_bold.qc": "c82b6dcc56509ecbe5b98e9ab4c1daaad52bbf4125ed4ceecd91c6e45dc91183",
-    "src/match.qc": "2f898524f2659c87b6700cd80998bca026bed3f4c13823b8d7dfb370521d2cd4",
+    "src/match.qc": "f6ab96bda05e697f4a89f7486f0945e4628ea5cb4a8759be0ab71e3c8a49a4a3",
     "src/matchrules.qc": "dbbae4e610b20bbbcb57a0037e4f5a3c401adc2fe2c73d6a4d0ff41611fa38d0",
-    "src/matchtest.qc": "b7a1cfe9bb5c5701a14eb65e1237888134adc4132f542d7f714b7216fa30c2db",
+    "src/matchtest.qc": "490c0a988cb2261e6f7ca96a69e54e4ad90a88aca6d1dd118a006b38ffcba9aa",
     "src/menu.qc": "bea13a58cb235619594354dc6320baf3ee59c3bfea3475e603b7c74806826ca9",
     "src/menutest.qc": "39e0feb05a0c06f811bd8b0fac576d9b01427bd090bd7c9d4fb351ad504d2bfc",
-    "src/modelview.qc": "4fb4fda3966354affe20de5c83de1c4afa87211d8356eb652e8a486b26542631",
+    "src/modelview.qc": "6122b79c7fe85744995ed7bf8cfbd78c08878ae2679d73d7da902912212938ea",
     "src/net.qc": "fc761e3b71720ffa27f9f2ddea73d455315d3b0cc97a2a87cae45e7b4c6543a0",
     "src/nettest.qc": "a0a5d92e0cd0ddbdabff570d7abaf86a22d5cd2dfa2856929d8253e8037a0434",
-    "src/physics.qc": "4ce6a8e84a02140f76f85dab84505127764d00a8ee861c6b9c746d6185e41e80",
-    "src/player.qc": "eb28a636dad30b328b150fd6996b36393c28238a2c80fdc8255f483399668cf0",
-    "src/playtest.qc": "b2ada00f875ca59df03991947e9a7e9e28741e548a95ea50eb15577b2063f16a",
-    "src/progs.src": "cbed53f4f7bde1243badfd6c0e2372c1d50accdfc974db1c3fd465749ec8e87b",
-    "src/receive.qc": "e80c8b5bc460631bb1b4aea23b18d2ff872a930ead0922f89b24aeae591dafd7",
-    "src/receivetest.qc": "37a279f65a6acc85b066b2514671f7e6ec17c76211ac9ca120ff7f51af46b8b5",
+    "src/physics.qc": "9abd5622aeee2938c047b2e8ebc33dcb27bd53444444b8a5a01fee18863c23c6",
+    "src/player.qc": "79280c8e9a97df212015743cce58393d0427f0879ac909d4df92aca63c81e811",
+    "src/playtest.qc": "f89f842c59d5bf72e13448b9ba00b417710c12d7b822373a506438348f316890",
+    "src/progs.src": "6f6c00124e930dcdab96bdc467ce6c00df9f09aca92101674b169bf508780fa8",
+    "src/receive.qc": "bf9a474de5ac9af0c7cf3c5ba4787d9172eefe12de7d654894756f23c02777a0",
+    "src/receivetest.qc": "ac7e873492cd0cbec22d55cd347279e1569094e8b22121f6cb67f6ce1fd31a64",
     "src/regressions.qc": "cd5ff1e758409a7fc221629fb11f8e79f981090e784983a10928b0fdd56f3858",
-    "src/selftest.qc": "22c71989505b5fcaf01ae12d09b0911d2891af75f340b6c7b97d558e182b4f74",
-    "src/serve.qc": "ddeb9481a046cb44babc461f586af46349830fab351505be82cf94b4af2a40c4",
+    "src/selftest.qc": "9d80ba4aec587f85306785001202c139023ba1e75632b448811b9938be44775b",
+    "src/serve.qc": "159c8aefb06ed2ad2adaeafcb2e83f973dff787442a0c62b238b7493a0db07bb",
     "src/servetest.qc": "9c4f5782686415ea81fe3d97679beb522eb15150b5a5e7446023f8b66be33c79",
     "src/shared.qc": "a051861d401cbca81e960986f1679287c008c5fa7c49eefcacbd69b81cc30712",
     "src/world.qc": "536d0ea2f493e071255cf65c0a66078104e48444a6ad5637044860984afe9b80",
     "surface_kit.py": "4bb44230f4b5d1e635b2b5e68057dc4035b5b36493b853b34777a2d1db1ecfde",
     "test_anatomy_mesh.py": "a70c4b4f443e1a93b272150b1f0e21fd0ec0a72f856c9fd1bc354f2ec720fb6d",
-    "test_ball_assets.py": "19898c9b41c5d0220b726d10a308ee60154c69ef354dec247aa4677d23b571c9",
-    "test_hand_assets.py": "669ea8e0e9fa813523f4810fb16065c2535e93482dae4b79d0acd4bd47fb3568",
+    "test_ball_assets.py": "9197eb117d0880ce202def15df3e5179a93e7dc088711587c9c1434f63e7590c",
+    "test_hand_assets.py": "28a8f98a44c2aaa87210578b1d30c262e803327da8cd5a8a2c985b49004df054",
     "test_launcher.py": "5a25c5c6277d459dd7da49a55b1aed625e08ede64c2f8eb521d6663372fe8d2e",
     "test_menu.py": "7eecbdc4f62dc0c68788d6f163fed043a00c8f330aeeb595db43af126152a049",
-    "test_mod.py": "7d6a10531dd93186d3ecd6bebb437d526451be7d0ea8b9ba98d3f0dec53f5394",
+    "test_mod.py": "7a2d82703c0f8c087be6a02244de5500352119cae4d426e3f3cb369974eee870",
     "test_net_assets.py": "f8f7752aad88cfc1cdff7127cb8227af6089ab4758bcdce128b5280510bb3056",
-    "test_player_assets.py": "3152c26e1cdbe3cf98346fd9ba1196b7efeaac29cf4bc2b3547db2fd94500811",
+    "test_player_assets.py": "ad1eb1bdb0b7c011eb1384607e299c7828bd7c4a1f49bb7e9d0ef1247aad9f81",
     "test_scenery.py": "8c91ea448fb75021c22830872e27505bbf855395fd65122d7dfbb48238e2bfaa",
     "texture_kit.py": "2aeb3f585b0cf2ff334e0f4c3f50cd0f76587733d8cb4c7baca08d986f5e92b8"
   },
@@ -135,10 +135,10 @@
       "image": "../court.png",
       "width": 1280,
       "height": 720,
-      "sha256": "95c5ff2be7f58ead70d24cc96c0eb0da9970434de23daa1d3e01d0b4d1231cfb",
+      "sha256": "4b4a62dd1d64f03cff637fb6ec53537053cb2c1d979898f445d9d28174040832",
       "settings": {
-        "bv_visualtest": 1,
-        "host_framerate": 0.05
+        "host_framerate": 0.05,
+        "bv_visualtest": 1
       }
     },
     {
@@ -146,71 +146,55 @@
       "image": "doubles.png",
       "width": 1280,
       "height": 720,
-      "sha256": "e7ce31a58f732b1fe1e3226d5e99b29819f982a90f9fab790d14bec6fc5c86ee",
+      "sha256": "cd51bd6e95e3e3aaf9c12f840d48f1a63aa301b728ac383c3deb2c1926afba23",
       "settings": {
-        "bv_matchtest": 2,
-        "host_framerate": 0.02
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        "host_framerate": 0.02,
+        "bv_matchtest": 2
+      }
     },
     {
       "name": "receive",
       "image": "receive.png",
       "width": 1280,
       "height": 720,
-      "sha256": "8ffc63a6c6e60324599caf90f32a9b6dd8de26a3f5050b55b41a4639c1d309ab",
+      "sha256": "8d129b4f434ccb5abe22c0ad47f45b35099e265d99c8642c008c768565a4f7c3",
       "settings": {
-        "bv_receivetest": 1,
-        "host_framerate": 0.01
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        "host_framerate": 0.01,
+        "bv_receivetest": 1
+      }
     },
     {
       "name": "jump-serve",
       "image": "jump-serve.png",
       "width": 1280,
       "height": 720,
-      "sha256": "e0f893365392c8fab65e7490d32b3b790fc0180ed16b96954e99b0710c0dff7d",
+      "sha256": "ebf3af839f9aceb154baa611fcafa47d09ae4322ea5a338076552d9279499d56",
       "settings": {
-        "bv_playtest": 5,
-        "host_framerate": 0.01
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        "host_framerate": 0.01,
+        "bv_playtest": 5
+      }
     },
     {
       "name": "serve-contact",
       "image": "serve-contact.png",
       "width": 1280,
       "height": 720,
-      "sha256": "3439cf87feadbd3132528751ef6b32894a23b19a08e53f8d5998518d0b1b7c82",
+      "sha256": "9a9f89102c1e7a76af0d60dd18431848cba631df72a0888cc74b8bcaa1316ef8",
       "settings": {
-        "bv_playtest": 1,
-        "host_framerate": 0.01
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        "host_framerate": 0.01,
+        "bv_playtest": 1
+      }
     },
     {
       "name": "net",
       "image": "../net.png",
       "width": 1280,
       "height": 720,
-      "sha256": "bb9882a91ff3bc2611944e1f83c72749be050e67f7b57ed53489be3d43aaaea2",
+      "sha256": "d06a6965ec538d50ca0f2607d96101ee34c09643383853ffad8d220e4615a98b",
       "settings": {
+        "host_framerate": 0.05,
         "bv_visualtest": 1,
-        "bv_netview": 1,
-        "host_framerate": 0.05
+        "bv_netview": 1
       }
     },
     {
@@ -218,11 +202,11 @@
       "image": "net-detail.png",
       "width": 1280,
       "height": 720,
-      "sha256": "0bca42fe59eda81d15d85e8a13a9a9819fdba520b93466acc9a8f1e792397e49",
+      "sha256": "4841c571a84f75364ebd59f31fd469d9dce069073af05046ffc04e71112cc84c",
       "settings": {
+        "host_framerate": 0.05,
         "bv_visualtest": 1,
-        "bv_netview": 7,
-        "host_framerate": 0.05
+        "bv_netview": 7
       }
     },
     {
@@ -230,11 +214,11 @@
       "image": "help.png",
       "width": 1280,
       "height": 720,
-      "sha256": "6e1391201b214469e17503f36be088be2bf26767ba69dd73d89a117f5006177d",
+      "sha256": "05d8da72543c761a8c94ede853f86c01975766462849ca4c1e4e7906e29b3daf",
       "settings": {
+        "host_framerate": 0.05,
         "bv_visualtest": 1,
-        "bv_help": 1,
-        "host_framerate": 0.05
+        "bv_help": 1
       }
     },
     {
@@ -242,11 +226,12 @@
       "image": "compact-help.png",
       "width": 640,
       "height": 480,
-      "sha256": "f4ed5564cf8d04ae631d6c96d84cd99ee68453a95754ef057a707407a6fc22d1",
+      "sha256": "dd15f4198c7f8cc16b81f3901cfaffb518c5173cd3bebb434ac9bb6c9305b89b",
       "settings": {
+        "host_framerate": 0.05,
         "bv_visualtest": 2,
         "bv_help": 1,
-        "host_framerate": 0.05
+        "scr_sbarscale": 2
       }
     },
     {
@@ -254,38 +239,31 @@
       "image": "block.png",
       "width": 1280,
       "height": 720,
-      "sha256": "234821015a9f8be4390562f84b965460be9e231e829c0c2e626acf2e1fd70215",
+      "sha256": "6a8ac2486f959fa84fe7569a619c14223f3bcbb6212c14077b0388c019af8acb",
       "settings": {
-        "bv_blocktest": 1,
-        "host_framerate": 0.02
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "2e00722b7685b90ff42829c9a1f3703de881e3337bb4927d369abf5566abfb1c",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+        "host_framerate": 0.02,
+        "bv_blocktest": 1
+      }
     },
     {
       "name": "block-coverage",
       "image": "block-coverage.png",
       "width": 1280,
       "height": 720,
-      "sha256": "224cd5a09e28b8c19453045ae608abe08991272702aec189ccb46d6c7491fc7b",
+      "sha256": "292df141436b0d2ca9dc4740a2ef45a1004aab6ed00039e76bd36d57cf2ceb42",
       "settings": {
-        "bv_blocktest": 3,
-        "host_framerate": 0.02
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "8c7ebb48dc1bee289b84f6ed738f269723e460ec791b0bd082078abbc937dc58",
-      "skin_sha256": "1066fcb3c449319aeb226609e2f3ea76417e73fe3ebba1241e1f404f42a9b765"
+        "host_framerate": 0.02,
+        "bv_blocktest": 3
+      }
     },
     {
       "name": "player",
       "image": "../player.png",
       "width": 1280,
       "height": 720,
-      "sha256": "315148f6442d22e661b3d57a1ff88165c23a8d97657e85164d69ee50cc45f114",
+      "sha256": "469620041f1cd05ee9f4748ed0ee1edac13196eb91f96858afb8b0d126b6bbf1",
       "settings": {
+        "host_framerate": 0.02,
         "bv_modelview": 1,
         "bv_modelshots": 1,
         "bv_modelyaw": 205,
@@ -299,8 +277,9 @@
       "image": "../ball.png",
       "width": 1280,
       "height": 720,
-      "sha256": "69a0a9e2f99fc3d22f16099148375c5e9392b4113ae16dc514bc957c1b375dd6",
+      "sha256": "94bad10da5579bc0229df9ace4574455e6b2af6b4761ff36d7b48a331f36616b",
       "settings": {
+        "host_framerate": 0.02,
         "bv_modelview": 2,
         "bv_modelshots": 1,
         "bv_modelyaw": -18,
@@ -308,75 +287,215 @@
         "bv_modelheight": 3.1,
         "bv_modelpitch": 10,
         "fov": 40
-      },
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "59b1920556a924f0a78edc320a5e7d782685bbc5f67ab805e90eadcc774b1067",
-      "skin_sha256": "b9f119d317f29eca3e5ea3a100ee65b927885acb2d1f6ff21ada5bdd49424f47"
+      }
     },
     {
       "name": "hands",
       "image": "../hands.png",
       "width": 1280,
       "height": 720,
-      "sha256": "52204405c1f8747d7437f6426bb436f90530a57b12ed753c4ae2d6e1d429693d",
+      "sha256": "10e209f4b531a498b37f42300cd89c351c17d103cb841c140dd7307b624b48a4",
       "settings": {
-        "bv_handview": 2,
+        "bv_handview": 40,
         "host_framerate": 0.05
       },
-      "frame": 217,
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "model_sha256": "f14aa4c6da3001acb4f0143c029e9defe3adf37a0b67e4c012932c2d7d95b10f",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      "frame": 321
     },
     {
       "name": "float-contact",
       "image": "float-contact.png",
       "width": 1280,
       "height": 720,
-      "sha256": "53e87b49f9ba966f70815b6b35f7fd19da895297b6c733a14dcc28a938751110",
+      "sha256": "0d203e315ca5592b588c7663611112bc0674bddd5b4e37c47ebc1e49f778820f",
       "settings": {
         "bv_handview": 5,
         "host_framerate": 0.05
       },
-      "frame": 416,
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      "frame": 636
     },
     {
       "name": "cut-inward",
       "image": "cut-inward.png",
       "width": 1280,
       "height": 720,
-      "sha256": "f264c2ba8a691d431df8233f9ae87d7d8bc8916182b6988053859012a04a6690",
+      "sha256": "0ce999bd14b4293bb22d03c83a485cfaf2bf1e4ca94ded9a9edec4883be333ee",
       "settings": {
         "bv_handview": 6,
         "host_framerate": 0.05
       },
-      "frame": 384,
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      "frame": 549
     },
     {
       "name": "cut-away",
       "image": "cut-away.png",
       "width": 1280,
       "height": 720,
-      "sha256": "c1fef66986ced2c2db77e0c91eec3cdfbe4db6b30464193d56d35816ad49e203",
+      "sha256": "8e1c96ea63448358dd711fbafe10fa07c31e0d62c280c5ed469ce7a56d712156",
       "settings": {
         "bv_handview": 7,
         "host_framerate": 0.05
       },
-      "frame": 569,
-      "progs_sha256": "dd07984377b186a6b4eedf7a6f40c9dbbcd8147c85874d3fc750a97bc92bb0a5",
-      "engine_sha256": "1382d6de10f574bd8fec74a38553bdc72d372148fae4e3669f2c21f37680e99a",
-      "model_sha256": "07bb4ba4d0041796f69b53df33e9225586809081655e8668f7ba26e3e1ba01f6",
-      "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      "frame": 988
+    },
+    {
+      "name": "movement",
+      "image": "movement.png",
+      "width": 1920,
+      "height": 1088,
+      "sha256": "437c99362c8f756a9768a277a2446f85742951608f2790d5aa78c1c614c9de23",
+      "panel_width": 840,
+      "panel_height": 714,
+      "panels": [
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 39,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 118,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 41,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 118,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 123,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 118,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 129,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 165,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 143,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 165,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 155,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 165,
+          "bv_modeldist": 118,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -2,
+          "fov": 50
+        }
+      ]
+    },
+    {
+      "name": "strokes",
+      "image": "strokes.png",
+      "width": 1920,
+      "height": 1088,
+      "sha256": "e8a69f87e91c9747759ff0e78968680d2fb6ce222aef580686e2d4648cc4e5da",
+      "panel_width": 840,
+      "panel_height": 714,
+      "panels": [
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 428,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 105,
+          "bv_modeldist": 100,
+          "bv_modelheight": 2,
+          "bv_modelpitch": -1,
+          "fov": 52
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 467,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 112,
+          "bv_modeldist": 92,
+          "bv_modelheight": 17,
+          "bv_modelpitch": -6,
+          "fov": 52
+        },
+        {
+          "bv_modelview": 1,
+          "bv_modelframe": 482,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 112,
+          "bv_modeldist": 92,
+          "bv_modelheight": 17,
+          "bv_modelpitch": -6,
+          "fov": 52
+        },
+        {
+          "bv_modelview": 4,
+          "bv_modelframe": 224,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 125,
+          "bv_modeldist": 88,
+          "bv_modelheight": 8,
+          "bv_modelpitch": -2,
+          "fov": 52
+        },
+        {
+          "bv_modelview": 4,
+          "bv_modelframe": 631,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 125,
+          "bv_modeldist": 92,
+          "bv_modelheight": 20,
+          "bv_modelpitch": -10,
+          "fov": 52
+        },
+        {
+          "bv_modelview": 4,
+          "bv_modelframe": 488,
+          "bv_modelshots": 1,
+          "bv_modelyaw": 125,
+          "bv_modeldist": 92,
+          "bv_modelheight": 20,
+          "bv_modelpitch": -10,
+          "fov": 52
+        }
+      ]
+    },
+    {
+      "name": "set-contact",
+      "image": "set-contact.png",
+      "width": 960,
+      "height": 816,
+      "sha256": "e8c4ae349164c4ed1f7256cdbd46147d1849fb85bf80a4b5c83dfb4b64334073",
+      "settings": {
+        "bv_modelview": 4,
+        "bv_modelframe": 321,
+        "bv_modelshots": 1,
+        "bv_modelyaw": 151,
+        "bv_modelside": 3.4,
+        "bv_modelpitch": -9,
+        "bv_modeldist": 46,
+        "bv_modelheight": 20,
+        "fov": 52
+      }
     }
   ]
 }

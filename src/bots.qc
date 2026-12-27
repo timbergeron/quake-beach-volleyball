@@ -519,15 +519,20 @@ float(entity actor, float side) BV_TryBotDive =
 vector(entity actor, float side) BV_ApproachOffset =
 {
     local vector offset, delta;
-    local float wait, speed;
+    local float wait, speed, room;
     speed = BV_Clamp(autocvar_bv_bot_speed, 80, 220);
     wait = bv_intercept_time - BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.08;
     // Brake through the closing step, from a near-full run before it.
     offset = '0 0 0';
     offset_x = side * (50 * BV_Clamp(wait, 0, 0.3) + speed * 0.9 * BV_Clamp(wait - 0.3, 0, 0.5));
-    delta = actor.bv_goal + offset - actor.origin;
+    delta = actor.bv_goal - actor.origin;
     delta_z = 0;
-    if (vlen(delta) + vlen(offset) > wait * speed) return '0 0 0';
+    room = wait * speed;
+    if (vlen(delta) > room) return '0 0 0';
+    // Back off only as far as leaves time to stop and run in again. Easing
+    // the start point in, rather than dropping it, keeps the feet going one way.
+    offset_x = side * BV_Clamp(fabs(offset_x), 0, (room * 0.8 + vlen(delta)) * 0.5);
+    delta = delta + offset;
     // If the hitter is already closer, shorten the run-in instead of
     // stepping backwards to recreate a step that was skipped.
     if (wait < 0.8 && delta_x * side > 0)
@@ -669,6 +674,14 @@ void(entity actor, float side, float forecast) BV_PlanBot =
                 actor.bv_goal_x = side * (fabs(point_x) + 51);
                 actor.bv_goal_y = point_y + 38;
                 if (point_y > 0) actor.bv_goal_y = point_y - 38;
+                // Let the hitter leave the sand before crossing behind.
+                if (receiver != world && (receiver.flags & FL_ONGROUND) &&
+                    fabs(receiver.origin_x - actor.origin_x) < 45 &&
+                    (actor.origin_y - receiver.origin_y) * (actor.bv_goal_y - receiver.origin_y) < 0)
+                {
+                    actor.bv_goal_y = point_y + 38;
+                    if (actor.origin_y < receiver.origin_y) actor.bv_goal_y = point_y - 38;
+                }
             }
             else
             {
@@ -732,11 +745,13 @@ void(entity actor, float side, float forecast) BV_PlanBot =
     actor.v_angle_y = vectoyaw(heading);
     actor.angles_y = actor.v_angle_y;
     actor.bv_goal = point - BV_Heading(actor.v_angle_y) * 17;
-    if (kind == BV_SPIKE && !actor.bv_on_two)
+    // An attack on two leaves the sand from the setting spot, so the block
+    // cannot read it. The hitter drifts under the ball in the air.
+    if (kind == BV_SPIKE && (!actor.bv_on_two || !(actor.flags & FL_ONGROUND)))
     {
-        // Arrive behind the set, with the ball just right of the midline.
-        actor.bv_goal = point - heading * 15.5 - BV_Heading(actor.v_angle_y - 90) * 3;
-        actor.bv_goal = actor.bv_goal + BV_ApproachOffset(actor, side);
+        // Arrive under the set, with the ball in front of the hitting shoulder.
+        actor.bv_goal = point - heading * (BV_PALM_FORWARD + 2) - BV_Heading(actor.v_angle_y - 90) * BV_PALM_RIGHT;
+        if (!actor.bv_on_two) actor.bv_goal = actor.bv_goal + BV_ApproachOffset(actor, side);
     }
     actor.bv_goal_x = side * BV_Clamp(fabs(actor.bv_goal_x), 28, 248);
     actor.bv_goal_y = BV_Clamp(actor.bv_goal_y, -width, width);
@@ -863,7 +878,13 @@ void(entity actor) BV_MoveBot =
         {
             saved = self;
             self = actor;
-            walkmove(vectoyaw(delta), step);
+            // Brush past a teammate instead of sticking to them.
+            if (!walkmove(vectoyaw(delta), step) && vlen(delta) > 0)
+            {
+                step = step / vlen(delta);
+                if (!walkmove(vectoyaw('1 0 0' * delta_x), fabs(delta_x) * step))
+                    walkmove(vectoyaw('0 1 0' * delta_y), fabs(delta_y) * step);
+            }
             self = saved;
         }
         actor.velocity = (actor.origin - before) * (1 / BV_Clamp(frametime, 0.001, 0.25));
@@ -871,7 +892,12 @@ void(entity actor) BV_MoveBot =
     else
     {
         if (actor.bv_dive_until <= time)
-            delta = normalize(delta) * BV_Clamp(distance * 4, 0, speed);
+        {
+            step = distance * 4;
+            if (actor.bv_on_two == BV_SPIKE && actor.bv_preparing)
+                step = distance / BV_Clamp(actor.bv_arrival_at - time, 0.1, 1);
+            delta = normalize(delta) * BV_Clamp(step, 0, speed);
+        }
         actor.velocity_x = delta_x;
         actor.velocity_y = delta_y;
     }

@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import zlib
 
-from player_assets import HERE, CLIPS, FRAME_COUNT
+from player_assets import HERE, CLIPS, FRAME_COUNT, release_pose
 from run import stage_runtime
 from test_mod import UNATTENDED, render_environment
 
@@ -41,33 +41,34 @@ def png_from_tga(path):
 def capture(binary, basedir, game, output, selected=None, timeout=120):
     output.mkdir(parents=True, exist_ok=True)
     clips = {c.name: c for c in CLIPS}
+    at = lambda name, phase: clips[name].start+int(phase*(clips[name].count-1))
     keys = [("ready", clips["ready"].start),
             ("deep-dish", clips["set_touch"].start+clips["set_touch"].count-1),
             ("set-release", clips["set"].start+3),
-            ("float-toss", clips["float_load"].start+5),
-            ("float-contact", clips["float_serve"].start+2),
-            ("cut-inward", clips["cut"].start+3),
-            ("cut-away", FRAME_COUNT+3),
+            ("float-toss", at("float_load", .5)),
+            ("float-contact", at("float_serve", .2)),
+            ("cut-inward", at("cut", .25)),
+            ("cut-away", FRAME_COUNT+at("cut", .25)-clips["cut"].start),
             ("pass-joined", clips["pass_load"].start+clips["pass_load"].count-1),
             ("pass-contact", clips["pass"].start),
             ("pass-left", clips["pass_l"].start+5),
             ("pass-right", clips["pass_r"].start+5),
             ("attack-lift", clips["approach"].start+clips["approach"].count-1),
             ("attack-bow", clips["attack_load"].start),
-            ("attack-swing", clips["attack_swing"].start+2),
+            ("attack-swing", at("attack_swing", .9)),
             ("attack-contact", clips["spike"].start),
-            ("attack-follow", clips["spike"].start+4),
-            ("attack-snap", clips["spike"].start+2),
+            ("attack-follow", at("spike", .34)),
+            ("attack-snap", at("spike", .17)),
             ("block-guard", clips["block_load"].start+clips["block_load"].count-1),
             ("block-press", clips["block_pike"].start+7),
             ("block-left", clips["block_l"].start+7),
             ("block-right", clips["block_r"].start+7),
-            ("jump-toss", clips["jump_serve"].start+2),
+            ("jump-toss", clips["jump_serve"].start+release_pose(clips["jump_serve"])),
             ("set-window", clips["set_touch"].start),
             ("set-back", clips["back_set"].start+3),
             ("set-split", clips["set_split"].start+3),
             ("set-jump", clips["jump_set"].start+3),
-            ("run", clips["run"].start+4),
+            ("run", clips["run"].start+int(.27*clips["run"].count)),
             ("set-wait", clips["set_load"].start+4),
             ("set-lift", clips["set_load"].start+7),
             ("set-recover", clips["set"].start+16),

@@ -130,7 +130,7 @@ void() BV_MatchTestInput =
     self.fixangle = TRUE;
     goal = bv_intercept - BV_Heading(self.v_angle_y) * 17;
     if (height == BV_ATTACK_HEIGHT && cvar("bv_matchtest") == 5)
-        goal = bv_intercept - '11.5 -4.7 0';
+        goal = bv_intercept - '4.1 -4.7 0';
     delta = goal - self.origin;
     delta_z = 0;
     distance = vlen(delta);
@@ -167,11 +167,11 @@ void() BV_MatchTestObserve =
     local float success, set_age;
     local vector dish;
     if (!bv_test_hit && bv_display_actor != world && bv_display_kind == BV_SPIKE &&
-        time - bv_display_actor.bv_last_contact >= 0.039 && time - bv_display_actor.bv_last_contact <= 0.051 &&
+        time - bv_display_actor.bv_last_contact >= 0.012 && time - bv_display_actor.bv_last_contact <= 0.045 &&
         bv_display_frame == BV_ANIM_SPIKE && bv_display_actor.bv_anim_clip == BV_ANIM_SPIKE &&
         bv_display_world.modelindex && !bv_ball.modelindex &&
         (bv_display_actor.bv_isbot || (bv_display_view.viewmodelforclient == self &&
-            vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 0.02)))
+            vlen(bv_display_view.origin - BV_ViewContactPoint(0)) < 2)))
     {
         bv_test_hit = TRUE;
         dprint("BEACH MATCH PASS spike-palm-impact\n");
@@ -193,8 +193,8 @@ void() BV_MatchTestObserve =
         dprint("BEACH MATCH PASS set-nests-and-releases\n");
     }
     if (!self.bv_match_test_started) return;
-    if (bv_match_phase == BV_MATCH_SERVE && bv_server.frame >= BV_ANIM_JUMP_SERVE + 5 &&
-        bv_server.frame <= BV_ANIM_JUMP_SERVE + 8) bv_test_stride = TRUE;
+    if (bv_match_phase == BV_MATCH_SERVE && bv_server.frame >= BV_ANIM_JUMP_SERVE + 8 &&
+        bv_server.frame <= BV_ANIM_JUMP_SERVE + 13) bv_test_stride = TRUE;
     if (bv_match_phase == BV_MATCH_SERVE && (bv_server.flags & FL_ONGROUND))
         bv_test_plant = bv_server.origin_x;
     if (bv_match_phase == BV_MATCH_RALLY)

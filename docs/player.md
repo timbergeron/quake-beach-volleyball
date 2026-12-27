@@ -16,7 +16,7 @@ entity.
 
 | File | Role |
 | --- | --- |
-| `player_assets.py` | Key poses, 60 clips, timing, and the generated QC constants |
+| `player_assets.py` | Key poses, 61 clips, timing, and the generated QC constants |
 | `athlete_rig.py` | Turns a key pose into a skeleton: limbs, shoulders, elbows, wrists, fingers |
 | `athlete_model.py` | Body, clothing, cap, hair and shield geometry, then export |
 | `kit_texture.py` | Paints the four 1024×1024 kits |
@@ -43,13 +43,45 @@ manifests under `dist/beachvolley/progs`, and reports under
 `build/model-quality`. It needs only Python and `iqmharness`. `--output` takes a
 game root. The second writes `build/model-review/bv_athlete.html`, an offline
 page that plays, scrubs and orbits the exact exported file. The first 24
-choices join preparation, contact and recovery at the authored frame rate.
+choices join preparation, contact and recovery, each clip at its own pose rate.
 Individual clips follow them. Jump height and ball flight come from the game.
 
 `--write-qc` refreshes `src/animation_frames.qc`. Run it when clip lengths or
-order change. The renderer blends poses over 0.1 seconds, so live play sends
-frames at that pace from the 24 Hz library. Preparation holds the last loaded
-pose, and recovery clips start at contact.
+order change. The renderer blends poses over 0.1 seconds in a straight line.
+Most clips have 24 poses a second and live play sends one per blend. The arm
+swings, serves, approach and sprinting strides turn too far for that: a limb
+blended across the arc would shrink and stop at each key. Those clips have 60
+poses a second (80 in the swing itself) and the server sends one every step.
+Speed carries through every key and from one clip into the next, so the arm
+does not pause at the layback or at contact.
+
+## Running
+
+![Run push-off and flight, a backpedal, and a side step pushing, gathering and reaching in QSS-M](screenshots/movement.png)
+
+The run and jog follow joint paths averaged from CMU motion capture takes, checked
+against sideline chases in the Beach Pro Tour footage. A jog covers 68 units per
+stride and a run 98, so the feet turn over about 1.7 times a second at full speed.
+It opens into a run above 116 units/s and settles back below 104. Both land the
+same foot at the same phase, so the change keeps step.
+
+Each foot lands under a bent knee, rolls onto the ball and pushes off behind the
+hips. The ball of the foot stays fixed on the sand until then. Between steps both
+feet are off the ground, the heel folds up and the knee drives through. The arms
+swing against the legs with bent elbows, and `carry` keeps the hands in line with
+the forearms. `RUNNING` in `player_assets.py` holds the sand adjustments: lean,
+knee drive, bounce and arm pump.
+
+The backpedal uses the same code with its own captured cycle and a 62 unit stride.
+Each foot lands on the toes behind the hips, settles flat and leaves in front. The
+chest stays forward and the hands stay ready in front.
+
+The side step follows captured defensive slides, at 60 units per stride. The leading
+foot lands wide and pulls while the trailing foot pushes off. Both feet then leave
+the sand and gather under the hips, and the trailing foot lands first. The hips sink
+into the push and rise with the gather. The feet never cross. `sand_times` gives each
+foot's landing and its share of the stride; `SLIDE_LEAD` and `SLIDE_TRAIL` hold the
+captured swings.
 
 To capture the model in the engine, start the game with `bv_modelview 1`. The
 other studio settings are listed at the top of `src/modelview.qc`.
@@ -58,7 +90,7 @@ other studio settings are listed at the top of `src/modelview.qc`.
 
 | Clips | Movement |
 | --- | --- |
-| ready, run, shuffle_l, shuffle_r, backpedal | Ready breathing and distance-driven steps |
+| ready, run, jog, shuffle_l, shuffle_r, backpedal | Ready breathing and distance-driven steps |
 | receive_read, split_step | Hands near the knees, arms opening on the toss and a split step before contact |
 | carry | Both hands cradle the ball before the toss |
 | fold_c_l, fold_c_r, fold_l_l, fold_l_r, fold_r_l, fold_r_r | Center, left and right presses with a separate finish for each wrist |
@@ -69,7 +101,7 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | set_touch_split, set_split | The same set off a long split step |
 | bump_set | Forearm second ball, swung overhead with the arms opening |
 | approach, takeoff, attack_load | Long right step with both arms back, left close, two-arm lift, bow and arrow |
-| attack_swing, spike, attack_land | Elbow-led swing, high contact, arm across to the left hip, left-foot landing |
+| attack_swing, spike, attack_land | Elbow-led swing, high contact, arm across to the left hip, long legs, landing almost together |
 | roll, cut, poke | Soft roll, cut and closed knuckles |
 | float_load, float_serve, jump_serve | Toss, firm float contact, approach and bow for topspin |
 | block_load, block_pike, block_l, block_r, peel | Timed knee bend, raised palms, hip pike, lateral press, retreat to defense |
@@ -148,26 +180,40 @@ as the legs straighten. A player who has not jumped yet stays loaded, because on
 the player decides when to jump.
 
 In the air the left arm aims at the ball while the right elbow draws back at
-shoulder height, with the chest open and both heels tucked behind. `BV_SwingTime`
+shoulder height, with the chest open and both legs trailing long behind. `BV_SwingTime`
 leads the swing on an armed attack. A manual attacker holding the button keeps
 the bow until the last 80 ms of a reachable jump attack. The striking hand
 trails the elbow before accelerating to the ball. Releasing the button still
 controls whether the ball is hit. After contact the trunk folds,
-the arm crosses to the left hip, and the right leg swings through. The athlete
-lands on the left foot and then steps down. New input ends the landing at once,
+the arm crosses to the left hip while both legs hang long. Neither knee kicks up.
+The athlete lands on the left foot, the right a moment later, and sinks through
+both knees. New input ends the landing at once,
 and running off ends it after 0.2 seconds. A hit without a jump uses the standing
 overhead swing.
 
 Bots wait behind the hitting point when there is time and run in through these
 steps (`BV_ApproachOffset` in `src/bots.qc`). They jump at the same moment as
-before. The contact zone, 0.5-second recovery and ball flight are unchanged.
+before. They stand about 11 units closer under the set than they used to, because
+the hand is now over the shoulder. An attack on two leaves from the setting spot
+and drifts under the ball in the air. The 0.5-second recovery and ball flight
+are unchanged.
 
 The poses and timing follow seven attacks and a slow-motion replay in the same
 Mol/Sørum and Åhman/Hellvig footage.
 
-The guide arm pulls down as the hitting elbow leads. Two frames after contact,
-the wrist has folded over the ball while the elbow is still high. The arm then
-decelerates across the body.
+The hitting arm follows angles measured frame by frame from the slow-motion
+replay (`ARM_SWING` in `player_assets.py`). The elbow waits behind and just
+below the shoulder. It then leads while the forearm lays back almost level, and
+the long arm meets the ball at eleven o'clock seen from the side, over the
+shoulder instead of out in front. The swing takes 0.2 seconds and the hand is
+fastest at contact. `test_player_assets.py` keeps the solved elbow and wrist
+within 9° of the footage. When there is less notice, the arm runs along the
+same path faster.
+
+The guide arm pulls down as the hitting elbow leads. Its hand hangs loose off
+the wrist with the fingers half curled. Within 0.08 seconds of
+contact the wrist has folded over the ball while the elbow is still high. The
+arm then decelerates across the body.
 
 ## Blocking and serving
 
@@ -188,9 +234,11 @@ the original press. The hand box and rebound normal still come from `src/block.q
 Both serves begin with the ball cradled 17 units forward and 20 units above
 the player origin. The palm and ball rise together through the first 100 ms.
 On a float serve the left hand lifts the toss and the right palm stops behind
-the ball. A jump topspin serve starts with a right-hand toss ahead of the
-approach, then uses the two-arm backswing and the same high contact and wrist
-snap as a spike. The serve animation follows the toss apex at the selected
+the ball. A jump topspin serve starts with a right-hand toss off loaded
+legs while the left arm sweeps back. The server stays loaded until the jump.
+Then the legs drive, both arms finish the lift, and the serve becomes the spike:
+the same bow, elbow-led swing, loose guide hand, long legs and landing. That toss drifts back over the hitting shoulder once it leaves
+the palm. The serve animation follows the toss apex at the selected
 gravity. A server who stays on the sand finishes with the standing stroke.
 
 ## References

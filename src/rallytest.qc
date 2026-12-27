@@ -62,7 +62,8 @@ void(entity actor, float step) BV_CheckStrike =
     actor.velocity_z = 20;
     palm = BV_StrikePalm(actor);
     bv_ball.velocity = '0 0 -270';
-    start = palm + '0 0 8';
+    // Clear of the fingertips by 1.15 units.
+    start = palm + '0 0 8.7';
     setorigin(bv_ball, start);
     BV_Assert("descending-set-waits-for-fingers", !BV_TryContacts(start, start - '0 0 0.5'));
     fraction = BV_PalmSweep(actor, start, start + bv_ball.velocity * step);
@@ -358,7 +359,8 @@ void(float pose, float view) BV_ReportRebound =
 void(entity player, float kind, float lane, float pose) BV_CheckRebound =
 {
     local vector contact, target, view, flight;
-    local float start;
+    local float start, swung;
+    swung = (pose == BV_ANIM_SPIKE || pose == BV_ANIM_CUT || pose == BV_ANIM_ROLL);
     BV_ReportRebound(pose, FALSE);
     BV_ReportRebound(pose, TRUE);
     if (pose == BV_ANIM_CUT) BV_ReportRebound(BV_VIEW_ANIM_CUT_AWAY, TRUE);
@@ -366,6 +368,7 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
     start = time;
     player.bv_last_contact = time;
     player.bv_kind = kind;
+    player.bv_swing_lag = 0;
     player.bv_anim_cut = 0;
     if (pose == BV_ANIM_CUT) player.bv_anim_cut = -1;
     player.bv_pass_lane = lane;
@@ -382,6 +385,7 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
     setorigin(bv_ball, flight);
     time = start + 0.095;
     if (kind == BV_SPIKE) time = start + 0.045;
+    if (swung) time = start + 0.017;
     BV_DrawContact();
     target = BV_ReboundPoint(pose, FALSE);
     target = player.origin + '0 1 0' * target_x - '1 0 0' * target_y + '0 0 1' * target_z;
@@ -393,6 +397,7 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
         bv_display_view.viewmodelforclient == player && bv_display_world.nodrawtoclient == player);
     time = start + 0.12;
     if (kind == BV_SPIKE) time = start + 0.065;
+    if (swung) time = start + 0.03;
     BV_DrawContact();
     BV_Assert("rebound-leaves-without-hold", vlen(bv_display_world.origin - target) > 1 &&
         bv_ball.origin == flight && bv_ball.velocity == '0 0 -170');

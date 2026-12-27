@@ -41,10 +41,12 @@ Soft contact shading between the fingers is baked into vertex colours.
   incoming ball. It rises after contact and stays
   joined for about a third of a second before the hands part.
 - Spike and jump serve. Both arms sweep behind the camera on the plant.
-  The guide hand returns first while the hitting elbow draws back.
+  The guide hand returns first, loose and half curled, while the hitting
+  elbow draws back.
   The palm meets the ball as the elbow straightens, then
   the wrist folds while the arm is still high. The jump serve starts with
-  the hitting hand tossing the ball ahead of the backswing.
+  the hitting hand tossing the ball. It follows the ball up, meets the left
+  hand at the top of the lift, then draws back like the spike.
 - Block. The hands rise vertically from a bent-elbow guard, then drive
   forward as the palms tilt down. The thumbs open away from the index
   fingers while the other fingers stay long and spread. A lateral press
@@ -58,9 +60,10 @@ Soft contact shading between the fingers is baked into vertex colours.
 
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
-contacts and placement. The model contains 758 poses sampled at 24 Hz: the
-first 745 retain the body frame ranges; 13 additional poses supply wrist-away.
-Live play sends frames at Quake's 0.1-second blending pace.
+contacts and placement. The model contains 1012 poses: the first 981
+retain the body frame ranges; 31 additional poses supply wrist-away.
+Live play sends a pose every server step during swings, serves and sprints, and
+at Quake's 0.1-second blending pace otherwise.
 
 ## Build and review
 
@@ -74,7 +77,7 @@ Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
 The first 24 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
-758 poses before it replaces an existing file.
+1012 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 

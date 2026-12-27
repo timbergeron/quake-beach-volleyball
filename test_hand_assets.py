@@ -22,7 +22,7 @@ class HandAssets(unittest.TestCase):
 
         # Check the entire surface, including the ends of the forearms.
         # At 4:3 the bottom of the widest menu FOV is -1.30 on the X=1 plane.
-        for clip, frame in (("ready", 0), ("run", 4), ("receive_read", 0), ("split_step", 4),
+        for clip, frame in (("ready", 0), ("run", 10), ("receive_read", 0), ("split_step", 4),
                             ("pass_load", 3), ("set_load", 4)):
             self.assertLess(top(clip, frame), -1.30, clip)
         self.assertTrue(-.75 < top("set_load", 7) < 0)
@@ -64,7 +64,7 @@ class HandAssets(unittest.TestCase):
             self.assertGreater(palm[2], .25)
         palm = player.mul(player.rotate((0, 0, 1), hands.motion("float_serve", 0, -1)[1]), -1)
         self.assertGreater(palm[0], .99)
-        toss = player.mul(player.rotate((0, 0, 1), hands.motion("float_load", .35, 1)[1]), -1)
+        toss = player.mul(player.rotate((0, 0, 1), hands.motion("float_load", 1.15*player.PALM_RELEASE/player.FLOAT_TOSS_SECONDS, 1)[1]), -1)
         self.assertGreater(toss[2], .95)
 
     def test_pass_keeps_thumbs_together_through_lift(self):
@@ -93,7 +93,7 @@ class HandAssets(unittest.TestCase):
                 press = hands.motion(name, .47, side)
                 self.assertGreater(lane*(press[0][1]-center[0][1]), 3)
                 self.assertLess(player.rotate((0, 0, -1), press[1])[2], -.25)
-        jump_toss = hands.motion("jump_serve", .12, -1)
+        jump_toss = hands.motion("jump_serve", player.PALM_RELEASE/player.JUMP_TOSS_SECONDS, -1)
         self.assertGreater(player.rotate((0, 0, -1), jump_toss[1])[2], .65)
         snap = hands.motion("spike", 1/6, -1)
         self.assertLess(player.rotate((0, 0, -1), snap[1])[2], -.9)
@@ -116,11 +116,13 @@ class HandAssets(unittest.TestCase):
         """Check the transition that once inverted the inner wrist, the deepest
         curl, contact poses, and both opposed cut-shot wrists."""
         full = hands.model()
-        starts = {c["name"]: c["start"] for c in hands.hand_manifest()["clips"]}
-        chosen = [starts[name]+offset for name, offset in (("ready", 0), ("approach", 7), ("set_load", 6),
-                  ("set", 3), ("float_load", 8), ("float_serve", 2), ("cut", 3), ("cut_away", 3),
-                  ("poke", 0), ("poke", 5), ("spike", 1), ("float_serve", 8),
-                  ("approach", 14), ("takeoff", 4), ("attack_load", 0), ("attack_swing", 2), ("spike", 6), ("attack_land", 6))]
+        clips = {c["name"]: c for c in hands.hand_manifest()["clips"]}
+        chosen = sorted({clips[name]["start"]+round(phase*(clips[name]["count"]-1)) for name, phase in (
+                  ("ready", 0), ("approach", .5), ("set_load", .6), ("set", .17), ("float_load", .8), ("float_serve", .2),
+                  ("cut", .25), ("cut_away", .25), ("poke", 0), ("poke", .6), ("spike", .08), ("float_serve", .73),
+                  ("approach", 1), ("takeoff", .25), ("takeoff", .7), ("attack_load", 0), ("attack_swing", .3),
+                  ("attack_swing", .55), ("attack_swing", .8), ("attack_swing", .92), ("spike", .5), ("attack_land", .5),
+                  ("jump_serve", .4))})
         full.frames = [full.frames[i] for i in chosen]
         full.bounds = [full.bounds[i] for i in chosen] if full.bounds else full.bounds
         model = loads(encode(full))

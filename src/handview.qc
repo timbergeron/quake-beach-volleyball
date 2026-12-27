@@ -28,30 +28,30 @@ void() BV_HandVisualObserve =
     frame = BV_ANIM_READY;
     if (view == 2) frame = BV_ANIM_SET_TOUCH + BV_ANIM_SET_TOUCH_COUNT - 1;
     if (view == 3) frame = BV_ANIM_SET + 3;
-    if (view == 4) frame = BV_ANIM_FLOAT_LOAD + 5;
-    if (view == 5) frame = BV_ANIM_FLOAT_SERVE + 2;
-    if (view == 6) frame = BV_ANIM_CUT + 3;
-    if (view == 7) frame = BV_VIEW_ANIM_CUT_AWAY + 3;
+    if (view == 4) frame = BV_AnimationFrame(BV_ANIM_FLOAT_LOAD, BV_ANIM_FLOAT_LOAD_COUNT, 0.5, FALSE);
+    if (view == 5) frame = BV_AnimationFrame(BV_ANIM_FLOAT_SERVE, BV_ANIM_FLOAT_SERVE_COUNT, 0.2, FALSE);
+    if (view == 6) frame = BV_AnimationFrame(BV_ANIM_CUT, BV_ANIM_CUT_COUNT, 0.25, FALSE);
+    if (view == 7) frame = BV_AnimationFrame(BV_VIEW_ANIM_CUT_AWAY, BV_ANIM_CUT_COUNT, 0.25, FALSE);
     if (view == 8) frame = BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT - 1;
     if (view == 9) frame = BV_ANIM_PASS;
     if (view == 10) frame = BV_ANIM_PASS_L + 5;
     if (view == 11) frame = BV_ANIM_PASS_R + 5;
     if (view == 12) frame = BV_ANIM_APPROACH + BV_ANIM_APPROACH_COUNT - 1;
     if (view == 13) frame = BV_ANIM_ATTACK_LOAD;
-    if (view == 14) frame = BV_ANIM_ATTACK_SWING + 2;
+    if (view == 14) frame = BV_AnimationFrame(BV_ANIM_ATTACK_SWING, BV_ANIM_ATTACK_SWING_COUNT, 0.9, FALSE);
     if (view == 15) frame = BV_ANIM_SPIKE;
-    if (view == 16) frame = BV_ANIM_SPIKE + 4;
-    if (view == 17) frame = BV_ANIM_SPIKE + 2;
+    if (view == 16) frame = BV_AnimationFrame(BV_ANIM_SPIKE, BV_ANIM_SPIKE_COUNT, 0.34, FALSE);
+    if (view == 17) frame = BV_AnimationFrame(BV_ANIM_SPIKE, BV_ANIM_SPIKE_COUNT, 0.17, FALSE);
     if (view == 18) frame = BV_ANIM_BLOCK_LOAD + BV_ANIM_BLOCK_LOAD_COUNT - 1;
     if (view == 19) frame = BV_ANIM_BLOCK_PIKE + 7;
     if (view == 20) frame = BV_ANIM_BLOCK_L + 7;
     if (view == 21) frame = BV_ANIM_BLOCK_R + 7;
-    if (view == 22) frame = BV_ANIM_JUMP_SERVE + 2;
+    if (view == 22) frame = BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE;
     if (view == 23) frame = BV_ANIM_SET_TOUCH;
     if (view == 24) frame = BV_ANIM_BACK_SET + 3;
     if (view == 25) frame = BV_ANIM_SET_SPLIT + 3;
     if (view == 26) frame = BV_ANIM_JUMP_SET + 3;
-    if (view == 27) frame = BV_ANIM_RUN + 4;
+    if (view == 27) frame = BV_AnimationFrame(BV_ANIM_RUN, BV_ANIM_RUN_COUNT, 0.27, TRUE);
     if (view == 28) frame = BV_ANIM_SET_LOAD + 4;
     if (view == 29) frame = BV_ANIM_SET_LOAD + 7;
     if (view == 30) frame = BV_ANIM_SET + 16;
@@ -85,6 +85,8 @@ void() BV_HandVisualObserve =
         bv_ball.velocity = '0 0 0';
         setorigin(bv_ball, BV_CarryPoint(self));
         self.bv_last_contact = time - 0.095;
+        // A jumping swing meets the ball at once and drives through it.
+        if (view >= 44) self.bv_last_contact = time - 0.017;
         BV_DrawContact();
     }
     self.weaponframe = frame;

@@ -88,7 +88,9 @@ const f=1/Math.tan(Math.PI/7),near=distance*.02,far=distance*6+2000,p=(far+near)
 return new Float32Array([g*x[0],f*y[0],p*z[0],-z[0],g*x[1],f*y[1],p*z[1],-z[1],g*x[2],f*y[2],p*z[2],-z[2],-g*dot(x,e),-f*dot(y,e),p*d+q,-d])}
 const where=gl.getUniformLocation(program,'camera');
 function render(now){const delta=last?Math.min(.1,(now-last)/1000):0;last=now;if(playing)time=(time+delta*$('speed').value)%clip.seconds;
-const at=Math.min(clip.count-1e-4,time/clip.seconds*(clip.loop?clip.count:clip.count-1)),a=Math.floor(at),b=clip.loop?(a+1)%clip.count:Math.min(clip.count-1,a+1);
+let at=Math.min(clip.count-1e-4,time/clip.seconds*(clip.loop?clip.count:clip.count-1));
+if(clip.times){let i=1;while(i<clip.count-1&&clip.times[i]<time)i++;at=i-1+Math.min(1,(time-clip.times[i-1])/(clip.times[i]-clip.times[i-1]))}
+const a=Math.floor(at),b=clip.loop?(a+1)%clip.count:Math.min(clip.count-1,a+1);
 const first=clip.order?clip.order[a]:clip.start+a,second=clip.order?clip.order[b]:clip.start+b;
 skin(first,second,at-a);$('pose').textContent='· pose '+first;$('scrub').value=time/clip.seconds;
 const w=Math.round(canvas.clientWidth*devicePixelRatio),h=Math.round(canvas.clientHeight*devicePixelRatio);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}

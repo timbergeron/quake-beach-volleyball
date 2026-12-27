@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
-/* The 24 Hz source clips share body/view-model frame ranges. Quake blends
- * single alias poses over 0.1 seconds, so send a new sample at that cadence.
+/* Body and view model share frame ranges. Quake blends to each new pose over
+ * 0.1 seconds, in a straight line. That suits the slower 24 Hz clips, which get
+ * a new sample at that cadence. A sprint or an arm swing turns too far in that
+ * time and its limbs would shrink, so those clips have a pose for every server
+ * step instead and the blend never has far to go.
  * Contact and movement remain owned by gameplay, never by animation frames.
  */
+const float BV_POSE_BLEND = 0.1;
+// Below this pace a stride changes slowly enough for the engine's own blend.
+const float BV_SMOOTH_PACE = 70;
+// A jog opens into a run above the first pace, and settles again below the second.
+const float BV_RUN_PACE = 116;
+const float BV_JOG_PACE = 104;
 float(float start, float count, float phase, float looping) BV_AnimationFrame =
 {
     if (looping) phase = phase - floor(phase);
@@ -12,8 +21,46 @@ float(float start, float count, float phase, float looping) BV_AnimationFrame =
     return start + floor(phase * (count - 1));
 };
 
+float(entity player, float start) BV_StepsEveryPose =
+{
+    local vector horizontal;
+    if (start >= BV_ANIM_SMOOTH && start < BV_ANIM_SMOOTH_END) return TRUE;
+    if (start < BV_ANIM_RUN || start >= BV_ANIM_SPLIT_STEP) return FALSE;
+    horizontal = player.velocity;
+    horizontal_z = 0;
+    return vlen(horizontal) >= BV_SMOOTH_PACE;
+};
+
+// The first pose of these clips is the one already on screen.
+float(entity player, float start) BV_JoinsClip =
+{
+    local float from;
+    from = player.bv_anim_clip;
+    if (start == BV_ANIM_TAKEOFF) return from == BV_ANIM_APPROACH;
+    if (start == BV_ANIM_ATTACK_LOAD || start == BV_ANIM_ATTACK_SWING)
+        return from == BV_ANIM_ATTACK_LOAD || (from == BV_ANIM_TAKEOFF &&
+            player.frame >= BV_ANIM_TAKEOFF + BV_ANIM_TAKEOFF_COUNT - 3);
+    if (start == BV_ANIM_SPIKE || start == BV_ANIM_ROLL || start == BV_ANIM_CUT)
+        return from == BV_ANIM_ATTACK_SWING;
+    if (start == BV_ANIM_FLOAT_SERVE)
+        return from == BV_ANIM_FLOAT_LOAD && player.frame >= BV_ANIM_FLOAT_LOAD + BV_ANIM_FLOAT_LOAD_COUNT - 3;
+    return FALSE;
+};
+
+/* How far ahead of the clock to sample a pose sent now, so that it is due when
+ * the client has finished moving to it: one server step within a smooth clip,
+ * and one whole blend when entering it from an unrelated pose.
+ */
+float(entity player, float start) BV_AnimLead =
+{
+    if (BV_StepsEveryPose(player, start) &&
+        (player.bv_anim_clip == start || BV_JoinsClip(player, start))) return frametime;
+    return BV_POSE_BLEND;
+};
+
 void(entity player, float start, float count, float phase, float looping) BV_Animation =
 {
+    local float hold;
     // Redirecting a stride midway through a client blend jumps straight to
     // the previous target pose. Finish that step before changing gait. The
     // logical direction still updates immediately, as do all ball actions.
@@ -24,13 +71,15 @@ void(entity player, float start, float count, float phase, float looping) BV_Ani
         player.bv_anim_clip = start;
         return;
     }
+    hold = BV_AnimLead(player, start);
+    if (hold < BV_POSE_BLEND) hold = 0;
     // The VM clock can land a few microseconds short on an exact 100 ms
     // boundary. Waiting another server tick introduces a visible pause.
     if (player.bv_anim_clip != start || time + 0.0001 >= player.bv_anim_next)
     {
         player.frame = BV_AnimationFrame(start, count, phase, looping);
         player.weaponframe = player.frame;
-        player.bv_anim_next = time + 0.1;
+        player.bv_anim_next = time + hold;
     }
     player.bv_anim_clip = start;
 };
@@ -41,10 +90,13 @@ const float BV_STROKE_FINISH = 0.75;
 const float BV_JUMP_SET_FINISH = 0.46;
 // Seconds from the last long step to takeoff, from takeoff to a full bow, and from contact to a held finish.
 const float BV_ATTACK_APPROACH = 0.6;
-const float BV_ATTACK_DRAW = 0.24;
+const float BV_ATTACK_DRAW = 0.28;
+const float BV_ATTACK_SWING = 0.2;
 const float BV_ATTACK_FINISH = 0.5;
-// The approach phase with both feet planted and the arms still behind.
-const float BV_ATTACK_LOADED = 0.52;
+// The approach phase with both feet planted and the arms still behind, and the
+// one with the arms passing the hips.
+const float BV_ATTACK_LOADED = 0.55;
+const float BV_ATTACK_DRIVE = 0.78;
 
 void(entity player) BV_ResetAnimation =
 {
@@ -63,7 +115,8 @@ void(entity player) BV_ResetAnimation =
     player.bv_anim_air = FALSE;
     player.bv_anim_air_started = time;
     player.bv_anim_cut = FALSE;
-    player.bv_anim_swept = FALSE;
+    player.bv_anim_swept = 0;
+    player.bv_swing_phase = player.bv_swing_lag = 0;
     player.bv_pass_lane = BV_LANE_FRONT;
     player.bv_finish_started = 0;
 };
@@ -74,7 +127,7 @@ void(entity player) BV_ResetAnimation =
 void(entity player, vector horizontal) BV_AnimateFootwork =
 {
     local vector heading, left;
-    local float start, count, forward, sideways, stride, previous;
+    local float start, count, forward, sideways, stride, previous, pace;
     stride = BV_STRIDE_RUN;
     heading = BV_Heading(player.v_angle_y);
     // The bot's gaze can be a half turn ahead of the shirt during a chase.
@@ -86,7 +139,7 @@ void(entity player, vector horizontal) BV_AnimateFootwork =
     // Give the current gait a small overlap at each diagonal. Small changes
     // to a forecast should not alternate two poses midway through a blend.
     previous = player.bv_anim_clip;
-    if (previous == BV_ANIM_RUN && forward > 0) forward = forward * 1.2;
+    if ((previous == BV_ANIM_RUN || previous == BV_ANIM_JOG) && forward > 0) forward = forward * 1.2;
     if (previous == BV_ANIM_BACKPEDAL && forward < 0) forward = forward * 1.2;
     if (previous == BV_ANIM_SHUFFLE_L && sideways > 0) sideways = sideways * 1.2;
     if (previous == BV_ANIM_SHUFFLE_R && sideways < 0) sideways = sideways * 1.2;
@@ -94,8 +147,18 @@ void(entity player, vector horizontal) BV_AnimateFootwork =
     if (forward < -fabs(sideways)) { start = BV_ANIM_BACKPEDAL; count = BV_ANIM_BACKPEDAL_COUNT; stride = BV_STRIDE_BACKPEDAL; }
     if (sideways > fabs(forward)) { start = BV_ANIM_SHUFFLE_L; count = BV_ANIM_SHUFFLE_L_COUNT; stride = BV_STRIDE_SHUFFLE_L; }
     if (sideways < -fabs(forward)) { start = BV_ANIM_SHUFFLE_R; count = BV_ANIM_SHUFFLE_R_COUNT; stride = BV_STRIDE_SHUFFLE_R; }
-    player.bv_anim_phase = player.bv_anim_phase + vlen(horizontal) * frametime / stride;
-    BV_Animation(player, start, count, player.bv_anim_phase + 0.5 / count, TRUE);
+    if (start == BV_ANIM_RUN)
+    {
+        // Short quick steps to get going, then a long stride. Both gaits land
+        // the same foot at the same phase, so the change keeps step.
+        pace = BV_RUN_PACE;
+        if (previous == BV_ANIM_RUN) pace = BV_JOG_PACE;
+        if (vlen(horizontal) < pace) { start = BV_ANIM_JOG; count = BV_ANIM_JOG_COUNT; stride = BV_STRIDE_JOG; }
+    }
+    pace = vlen(horizontal) / stride;
+    player.bv_anim_phase = player.bv_anim_phase + pace * frametime;
+    BV_Animation(player, start, count, player.bv_anim_phase +
+        pace * BV_AnimLead(player, start) + 0.5 / count, TRUE);
 };
 
 // The moving hand estimate can pass through the ball long before the setter
@@ -246,27 +309,87 @@ void(entity player, float elapsed, vector horizontal) BV_AnimateApproach =
         return;
     }
     phase = elapsed / BV_ATTACK_APPROACH;
-    // Poses blend in over a tenth of a second, so show each a little early.
-    if (wait > -0.5) phase = 1 - (wait - 0.07) / BV_ATTACK_APPROACH;
+    if (wait > -0.5) phase = 1 - wait / BV_ATTACK_APPROACH;
+    phase = phase + BV_AnimLead(player, BV_ANIM_APPROACH) / BV_ATTACK_APPROACH;
     BV_Animation(player, BV_ANIM_APPROACH, BV_ANIM_APPROACH_COUNT, BV_Clamp(phase, 0, latest), FALSE);
 };
 
-/* Draw the bow on the way up and hold it, then swing so the arm meets the ball. */
+// The approach may leave the sand at any point of its two-arm lift. Pick the
+// takeoff up at the same place, so the arms carry on without a second swing.
+float(entity player) BV_TakeoffSweep =
+{
+    local float phase;
+    if (player.bv_anim_clip != BV_ANIM_APPROACH) return BV_TAKEOFF_DRIVE;
+    phase = (player.frame - BV_ANIM_APPROACH) / (BV_ANIM_APPROACH_COUNT - 1);
+    if (phase <= BV_ATTACK_LOADED) return 0;
+    if (phase <= BV_ATTACK_DRIVE)
+        return BV_TAKEOFF_DRIVE * (phase - BV_ATTACK_LOADED) / (BV_ATTACK_DRIVE - BV_ATTACK_LOADED);
+    return BV_TAKEOFF_DRIVE + (BV_TAKEOFF_LIFT - BV_TAKEOFF_DRIVE) * (phase - BV_ATTACK_DRIVE) / (1 - BV_ATTACK_DRIVE);
+};
+
+/* Draw the bow on the way up and hold it, then swing so the arm meets the ball.
+ * With the usual notice the swing runs at its filmed speed. A late release or a
+ * short jump spends whatever time is left on the same path, only faster.
+ */
 void(entity player, float age) BV_AnimateAttackAir =
 {
-    local float arrival;
+    local float arrival, share, phase;
     arrival = BV_SwingTime(player);
-    // Allow a full client blend into extension. Otherwise the last
-    // pre-contact sample can still be the bent-elbow whip.
-    if (arrival < 0.22)
+    phase = age / BV_ATTACK_DRAW + player.bv_anim_swept;
+    if (player.bv_anim_clip == BV_ANIM_TAKEOFF && player.bv_swing_phase > phase) phase = player.bv_swing_phase;
+    if (arrival < BV_ATTACK_SWING + frametime)
     {
-        BV_Animation(player, BV_ANIM_ATTACK_SWING, BV_ANIM_ATTACK_SWING_COUNT, 1 - (arrival - 0.12) / 0.2, FALSE);
+        share = 1;
+        if (player.bv_anim_clip == BV_ANIM_TAKEOFF && phase < 0.9)
+        {
+            // Finish drawing first, in the first part of the time that is left.
+            if (arrival * 0.4 > frametime) share = frametime / (arrival * 0.4);
+            player.bv_swing_phase = phase + (1 - phase) * share;
+            BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT, player.bv_swing_phase, FALSE);
+            return;
+        }
+        if (arrival > frametime) share = frametime / arrival;
+        if (player.bv_anim_clip != BV_ANIM_ATTACK_SWING) player.bv_swing_phase = 0;
+        player.bv_swing_phase = player.bv_swing_phase + (1 - player.bv_swing_phase) * share;
+        BV_Animation(player, BV_ANIM_ATTACK_SWING, BV_ANIM_ATTACK_SWING_COUNT,
+            player.bv_swing_phase + 0.5 / (BV_ANIM_ATTACK_SWING_COUNT - 1), FALSE);
         return;
     }
-    if (player.bv_anim_swept) age = age + BV_ATTACK_DRAW * 0.3;
-    if (age < BV_ATTACK_DRAW)
-        BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT, age / BV_ATTACK_DRAW, FALSE);
-    else BV_Animation(player, BV_ANIM_ATTACK_LOAD, BV_ANIM_ATTACK_LOAD_COUNT, (age - BV_ATTACK_DRAW) / 0.25, FALSE);
+    player.bv_swing_phase = 0;
+    if (phase < 1)
+        BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT,
+            phase + BV_AnimLead(player, BV_ANIM_TAKEOFF) / BV_ATTACK_DRAW, FALSE);
+    else BV_Animation(player, BV_ANIM_ATTACK_LOAD, BV_ANIM_ATTACK_LOAD_COUNT,
+        (phase - 1) * BV_ATTACK_DRAW / 0.25, FALSE);
+};
+
+/* The follow-through runs on from the swing. If the ball was met early, the
+ * unfinished part of the swing is played first, within a few server steps.
+ */
+void(entity player, float start, float count, float elapsed, float duration) BV_AnimateHit =
+{
+    local float from, behind;
+    from = player.bv_anim_clip;
+    if (player.bv_swing_hit != player.bv_last_contact)
+    {
+        player.bv_swing_hit = player.bv_last_contact;
+        player.bv_swing_lag = 0;
+        if (from == BV_ANIM_ATTACK_SWING || from == BV_ANIM_JUMP_SERVE)
+            player.bv_swing_lag = (1 - player.bv_swing_phase) * BV_ATTACK_SWING;
+        if (from == BV_ANIM_ATTACK_LOAD || from == BV_ANIM_TAKEOFF)
+            player.bv_swing_lag = BV_ATTACK_SWING;
+    }
+    // The end of the jump serve is this same swing.
+    if (from == BV_ANIM_JUMP_SERVE) player.bv_anim_clip = BV_ANIM_ATTACK_SWING;
+    elapsed = elapsed + frametime;
+    behind = player.bv_swing_lag * BV_Clamp(1 - elapsed / BV_SWING_CATCH_UP, 0, 1) - elapsed;
+    if (behind > 0.01 && start != BV_ANIM_FLOAT_SERVE)
+    {
+        BV_Animation(player, BV_ANIM_ATTACK_SWING, BV_ANIM_ATTACK_SWING_COUNT, 1 - behind / BV_ATTACK_SWING, FALSE);
+        return;
+    }
+    if (start == BV_ANIM_FLOAT_SERVE) elapsed = elapsed - frametime + BV_AnimLead(player, start);
+    BV_Animation(player, start, count, elapsed / duration, FALSE);
 };
 
 // Whether the latest contact was an arm swing during the latest jump.
@@ -336,19 +459,31 @@ void(entity player, float airborne) BV_AnimateBlock =
     BV_Animation(player, start, count, phase, FALSE);
 };
 
+/* The legs stay loaded until the player jumps, then drive with the takeoff.
+ * A late jump shortens the lift and bow; the swing itself keeps its pace.
+ */
+float(entity player, float phase, float airborne, float apex) BV_JumpServePhase =
+{
+    local float left;
+    if (!airborne) return BV_Clamp(phase, 0, BV_JUMP_SERVE_LOAD);
+    left = phase - (time - player.bv_anim_air_started) / apex;
+    if (left <= BV_JUMP_SERVE_LOAD || left >= BV_JUMP_SERVE_DRAWN || phase >= BV_JUMP_SERVE_DRAWN) return phase;
+    return BV_JUMP_SERVE_LOAD + (BV_JUMP_SERVE_DRAWN - BV_JUMP_SERVE_LOAD) *
+        (phase - left) / (BV_JUMP_SERVE_DRAWN - left);
+};
+
 .float bv_puff_next;
 void(entity player) BV_Animate =
 {
     local vector horizontal;
-    local float start, count, elapsed, age, phase, airborne, attack, swung;
+    local float start, count, elapsed, age, phase, airborne, attack, swung, apex;
     horizontal = player.velocity;
     horizontal_z = 0;
     airborne = !(player.flags & FL_ONGROUND);
     if (airborne && !player.bv_anim_air)
     {
         player.bv_anim_air_started = time;
-        player.bv_anim_swept = (player.bv_anim_clip == BV_ANIM_APPROACH &&
-            player.frame >= BV_ANIM_APPROACH + BV_ANIM_APPROACH_COUNT - 3);
+        player.bv_anim_swept = BV_TakeoffSweep(player);
         if (player.bv_anim_clip == BV_ANIM_APPROACH) BV_SandPuff(player.origin, 10);
     }
     if (!airborne && player.bv_anim_air)
@@ -438,7 +573,7 @@ void(entity player) BV_Animate =
     swung = BV_SwungInAir(player);
     if (swung && !airborne && player.bv_kind != BV_ROLL && !player.bv_preparing && player.bv_armed_until <= time)
     {
-        // Down on the left foot, right leg still in front. Running off ends it for good.
+        // Down on both feet, sinking through the knees. Running off ends it for good.
         age = time - player.bv_anim_started;
         if (age >= 0.2 && vlen(horizontal) > 60) player.bv_anim_started = time - 0.5;
         else if (age < 0.5)
@@ -458,8 +593,8 @@ void(entity player) BV_Animate =
         if (start == BV_ANIM_CUT) count = BV_ANIM_CUT_COUNT;
         if (start == BV_ANIM_FLOAT_SERVE) count = BV_ANIM_FLOAT_SERVE_COUNT;
         if (player.bv_kind == BV_SERVE && swung) phase = BV_ATTACK_FINISH;
-        BV_Animation(player, start, count, elapsed / phase, FALSE);
-        if (start == BV_ANIM_CUT && player.bv_anim_cut < 0)
+        BV_AnimateHit(player, start, count, elapsed, phase);
+        if (player.bv_anim_clip == BV_ANIM_CUT && player.bv_anim_cut < 0)
             player.weaponframe = BV_VIEW_ANIM_CUT_AWAY + player.frame - BV_ANIM_CUT;
         return;
     }
@@ -469,24 +604,35 @@ void(entity player) BV_Animate =
         if (player.bv_serve_contact)
         {
             start = BV_ANIM_FLOAT_LOAD; count = BV_ANIM_FLOAT_LOAD_COUNT;
-            // Time both loads to the actual toss apex. Allow one blend
-            // for the palm to reach contact, even at non-default gravity.
-            phase = (elapsed + 0.08) / (BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800));
+            // Time both loads to the actual toss apex, even at non-default gravity.
+            // The hand is there as soon as the ball is worth hitting.
+            // The palm keeps its pace with the ball up to the release.
+            apex = BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800);
+            phase = BV_SERVE_EARLY_MANUAL;
+            if (player.bv_assisted) phase = BV_SERVE_EARLY;
+            phase = (elapsed + frametime - BV_POSE_BLEND) / (apex - BV_POSE_BLEND - phase);
+            phase = (BV_POSE_BLEND + (apex - BV_POSE_BLEND) * phase) / apex;
             if (player.bv_serve_style == BV_TOPSPIN_SERVE)
             {
                 // A server who stays on the sand has no airborne bow.
-                if (!airborne && phase > 0.47) phase = BV_Clamp(phase, 0.7, 1);
-                else { start = BV_ANIM_JUMP_SERVE; count = BV_ANIM_JUMP_SERVE_COUNT; }
+                if (!airborne && phase > 0.5) phase = BV_Clamp(phase, 0.7, 1);
+                else
+                {
+                    start = BV_ANIM_JUMP_SERVE; count = BV_ANIM_JUMP_SERVE_COUNT;
+                    phase = BV_JumpServePhase(player, phase, airborne, apex);
+                }
             }
             // The first engine blend ends at palm release in both rigs.
             // An exact 100 ms step can round down in the VM. Do not spend
             // the next entire blend holding the release and skip the plant.
             if (elapsed < 0.099)
             {
-                phase = 3 / (BV_ANIM_FLOAT_LOAD_COUNT - 1);
-                if (start == BV_ANIM_JUMP_SERVE) phase = 2 / (BV_ANIM_JUMP_SERVE_COUNT - 1);
+                phase = BV_FLOAT_LOAD_RELEASE / (BV_ANIM_FLOAT_LOAD_COUNT - 1);
+                if (start == BV_ANIM_JUMP_SERVE) phase = BV_JUMP_SERVE_RELEASE / (BV_ANIM_JUMP_SERVE_COUNT - 1);
             }
             BV_Animation(player, start, count, phase, FALSE);
+            // Remember how much of the swing is left in case the ball is met early.
+            player.bv_swing_phase = BV_Clamp(1 - (1 - phase) * apex / BV_ATTACK_SWING, 0, 1);
             return;
         }
         // A tight pass shows the same two-hand preparation through takeoff.
@@ -528,7 +674,8 @@ void(entity player) BV_Animate =
     if (airborne)
     {
         BV_Animation(player, BV_ANIM_TAKEOFF, BV_ANIM_TAKEOFF_COUNT,
-            BV_Clamp(age / BV_ATTACK_DRAW, 0, 0.3), FALSE);
+            BV_Clamp((age + BV_AnimLead(player, BV_ANIM_TAKEOFF)) / BV_ATTACK_DRAW +
+                BV_TAKEOFF_DRIVE, 0, BV_TAKEOFF_LIFT), FALSE);
         // A jump without an attack has no overhead target.
         player.weaponframe = BV_ANIM_READY;
         return;

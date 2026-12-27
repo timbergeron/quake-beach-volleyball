@@ -221,8 +221,8 @@ Jump + LMB attacks high balls; jump + RMB gives a slower looping roll shot.
 Shot-specific follow-through briefly limits movement and prevents instant
 recontacts. A small ball shadow helps read height even with J overlays off.
 
-A jump spike meets a descending set at the hitting hand. Aim to keep the
-ball just right of center. After a ball lands, its first sand contact decides
+A jump spike meets a descending set at the hitting hand, above the right
+shoulder. Run in until the ball is almost overhead and just right of center. After a ball lands, its first sand contact decides
 the point. A bounce or roll across a line leaves the call unchanged.
 
 ### Blocking and coverage

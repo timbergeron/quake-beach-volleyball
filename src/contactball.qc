@@ -7,6 +7,8 @@ entity bv_display_actor, bv_display_world, bv_display_view;
 float bv_display_model, bv_set_cap, bv_display_lane;
 vector bv_display_entry;
 float bv_display_kind, bv_display_frame, bv_display_away;
+// A hit that lands before the arm does whips through the rest of the swing.
+const float BV_SWING_CATCH_UP = 0.045;
 
 // Contact centers fitted against both exported meshes. Forearms meet the
 // underside behind the joined wrists. Attacks meet the open striking palm.
@@ -19,19 +21,15 @@ vector(float frame, float view) BV_ReboundPoint =
         if (frame == BV_ANIM_PASS_LOW) return '12.98 0.10 -4.05';
         if (frame == BV_ANIM_PASS || frame == BV_ANIM_BUMP_SET) return '12.68 0.17 -2.49';
         if (frame == BV_ANIM_FLOAT_SERVE) return '21.67 -4.70 1.77';
-        if (frame == BV_ANIM_ROLL) return '21.42 -5.04 -0.07';
-        if (frame == BV_ANIM_CUT) return '21.70 -2.79 1.53';
-        if (frame == BV_VIEW_ANIM_CUT_AWAY) return '21.37 -7.24 2.38';
-        return '21.94 -5.32 2.74';
+        // Every jumping hit comes out of the same swing.
+        return '22.01 -4.72 1.25';
     }
     if (frame == BV_ANIM_PASS_L) return '20.98 13.04 14.89';
     if (frame == BV_ANIM_PASS_R) return '21.01 -11.85 15.97';
     if (frame == BV_ANIM_PASS_LOW) return '28.10 0 5.32';
     if (frame == BV_ANIM_PASS || frame == BV_ANIM_BUMP_SET) return '23.75 0.05 14.42';
     if (frame == BV_ANIM_FLOAT_SERVE) return '16.47 -3.86 47.98';
-    if (frame == BV_ANIM_ROLL) return '16.33 -3.41 49.58';
-    if (frame == BV_ANIM_CUT) return '19.08 3.60 51.61';
-    return '16.20 -4.03 52.62';
+    return '6.04 -4.79 53.93';
 };
 
 float(float lane) BV_PlatformFrame =
@@ -165,13 +163,11 @@ vector(float view, float lift) BV_ContactPoint =
     return BV_ReboundPoint(bv_display_frame, view);
 };
 
-vector(vector entry, vector pocket, vector flight, float age) BV_ContactPath =
+vector(vector entry, vector pocket, vector flight, float age, float view) BV_ContactPath =
 {
-    local float t, contact_at, release_at;
+    local float t, contact_at, release_at, leave_at, lag;
     if (bv_display_kind != BV_SET)
     {
-        // Spikes already swing into the swept palm before contact. Get
-        // through the snap before a fast drive can reach the tape.
         contact_at = 0.09;
         release_at = 0.10;
         if (bv_display_kind == BV_SPIKE)
@@ -179,8 +175,24 @@ vector(vector entry, vector pocket, vector flight, float age) BV_ContactPath =
             contact_at = 0.04;
             release_at = 0.05;
         }
+        leave_at = release_at * 2.1;
+        if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
+            bv_display_frame == BV_ANIM_CUT)
+        {
+            // The jumping swing arrives with the ball and drives straight on.
+            // Only an early hit has to wait for the arm to catch up.
+            lag = 0;
+            if (bv_display_actor.bv_swing_hit == bv_display_actor.bv_last_contact)
+                lag = bv_display_actor.bv_swing_lag;
+            contact_at = BV_Clamp(lag * BV_SWING_CATCH_UP / (lag + BV_SWING_CATCH_UP), 0.014, 0.04);
+            release_at = contact_at + 0.006;
+            leave_at = release_at + 0.025;
+            // The first-person hands are not where the body's are, so that
+            // ball needs longer to rejoin the real flight.
+            if (view) leave_at = 0.105;
+        }
         if (age < contact_at) return entry + (pocket - entry) * (age / contact_at);
-        t = BV_Clamp((age - release_at) / (release_at * 1.1), 0, 1);
+        t = BV_Clamp((age - release_at) / (leave_at - release_at), 0, 1);
         return pocket + (flight - pocket) * (t * (1 + t - t*t));
     }
     // Brake into the pads during the blend into the dish. The wrists start
@@ -226,7 +238,7 @@ void() BV_DrawContact =
     pocket = BV_ContactPoint(FALSE, lift);
     pocket = bv_display_actor.origin + BV_Heading(bv_display_actor.angles_y) * pocket_x +
         BV_Heading(bv_display_actor.angles_y + 90) * pocket_y + '0 0 1' * pocket_z;
-    setorigin(bv_display_world, BV_ContactPath(bv_display_entry, pocket, bv_ball.origin, age));
+    setorigin(bv_display_world, BV_ContactPath(bv_display_entry, pocket, bv_ball.origin, age, FALSE));
     // Match the HUD and sand shadow to the court view.
     bv_ball_position = bv_display_world.origin;
     bv_display_world.angles = bv_ball.angles;
@@ -249,7 +261,7 @@ void() BV_DrawContact =
         if (entry_x < pocket_x + 9) entry_x = pocket_x + 9;
         if (entry_z < pocket_z + 2) entry_z = pocket_z + 2;
     }
-    setorigin(bv_display_view, BV_ContactPath(entry, pocket, flight, age));
+    setorigin(bv_display_view, BV_ContactPath(entry, pocket, flight, age, TRUE));
     bv_display_view.frame = bv_display_world.frame;
     axis = BV_CameraSpace(bv_visual_forward);
     up = BV_CameraSpace(bv_visual_up);

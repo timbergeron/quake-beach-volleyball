@@ -97,3 +97,12 @@ The CSQC menu structure takes inspiration from
 capture, shared widget input, and Escape/back navigation. The menu code,
 visual styling, and game-specific pages in this repository are authored here;
 menusys source is not bundled.
+
+The run, jog, backpedal and side step cycles in `player_assets.py` are averaged joint paths measured from
+the CMU Graphics Lab Motion Capture Database, using Bruce Hahne's BVH conversion as
+mirrored at [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap)
+(takes 06_06, 06_07, 09_01, 09_06, 16_36, 35_17, 35_20, 35_24, 78_29, 78_30 and
+127_06). CMU places no
+restrictions on its use. No capture files are distributed. The data used in this
+project was obtained from mocap.cs.cmu.edu. The database was created with funding
+from NSF EIA-0196217.

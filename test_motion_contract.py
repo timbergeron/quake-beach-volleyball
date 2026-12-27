@@ -17,33 +17,33 @@ class StrokeContract(unittest.TestCase):
     def test_planted_feet_cancel_world_travel(self):
         model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
         names = [j.name for j in model.joints]
-        directions = {"run": (1, 0, 0), "backpedal": (-1, 0, 0),
+        directions = {"run": (1, 0, 0), "jog": (1, 0, 0), "backpedal": (-1, 0, 0),
                       "shuffle_l": (0, 1, 0), "shuffle_r": (0, -1, 0)}
         for clip in player_assets.CLIPS:
             if clip.name not in directions:
                 continue
             stride, direction = player_assets.STRIDE[clip.name], directions[clip.name]
-            for side, offset in ((".L", 0), (".R", .5)):
+            # A runner rolls onto the ball of the foot while it holds the sand.
+            pitch = {side: [clip.sample(i/clip.count)["feet"][k] for i in range(clip.count)]
+                     for k, side in enumerate((".L", ".R"))}
+            for side, (lands, share) in zip((".L", ".R"), player_assets.sand_times(clip.name)):
                 joint = names.index("foot"+side)
                 planted = []
-                for i in range(clip.count):
-                    phase = (i/clip.count + offset) % 1
-                    if phase <= 1/3:
-                        foot = model.frames[clip.start+i].pose[joint][1]
+                for i in sorted(range(clip.count), key=lambda i: (i/clip.count - lands) % 1):
+                    phase = (i/clip.count - lands) % 1
+                    if phase <= share:
+                        ankle = model.frames[clip.start+i].pose[joint][1]
+                        x, z = player_assets.rolled(pitch[side][i])
+                        foot = (ankle[0]-x, ankle[1], ankle[2]-z)
                         world = player_assets.add(foot, player_assets.mul(direction, stride*phase))
                         planted.append((foot, world))
                 with self.subTest(clip=clip.name, side=side):
                     self.assertGreaterEqual(len(planted), 5)
                     for _, world in planted:
                         self.assertLess(math.dist(planted[0][1], world), .02)
-                    # Two server samples, rounded to the nearest source frame.
-                    # The client interpolates while the root keeps moving.
-                    # At 155 units/s the right shuffle enters toe-off
-                    # before the end of the blend (15 frames, half-cycle offset).
-                    speeds = (80, 100, 120)
-                    if len(planted) == 6 or stride == 60:
-                        speeds += (155,)
-                    for speed in speeds:
+                    # A sprint shows these poses one by one. Below BV_SMOOTH_PACE two
+                    # server samples a tenth of a second apart are blended by the client while the root keeps moving.
+                    for speed in (30, 50, 70):
                         travel = speed*.1
                         end = round(travel*clip.count/stride)
                         self.assertLess(end, len(planted))
@@ -77,10 +77,12 @@ class StrokeContract(unittest.TestCase):
 
     def test_carry_and_palm_release(self):
         starts = {c.name: c.start for c in player_assets.CLIPS}
+        releases = {c.name: player_assets.release_pose(c) for c in player_assets.CLIPS}
         for name, eye in (("bv_athlete", 0), ("bv_hands", 27)):
             model = load(player_assets.HERE/"resources/models"/(name+".iqm"))
             x, y, z = player_assets.CARRY_CENTER
-            for clip, side, sample, speed in (("float_load", ".L", 3, 140), ("jump_serve", ".R", 2, 150)):
+            for clip, side, sample, speed in (("float_load", ".L", releases["float_load"], 140),
+                                              ("jump_serve", ".R", releases["jump_serve"], 150)):
                 held = self.hand_vertices(model, starts["carry"], side)
                 release = self.hand_vertices(model, starts[clip]+sample, side)
                 # Default toss over twelve 120 Hz steps, including the lift
@@ -209,7 +211,7 @@ class StrokeContract(unittest.TestCase):
             # Skip the expensive mesh pass here. All landmark checks still run.
             report = check(model, contract=contract, poses=0)
             self.assertEqual([i for i in report["issues"] if i["severity"] == "error"], [], name)
-            self.assertEqual(report["motion_checks"]["transitions"], 25)
+            self.assertEqual(report["motion_checks"]["transitions"], 30 if view else 29)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
 
             # Simulate a grip opening halfway through the receive, then a
@@ -227,7 +229,7 @@ class StrokeContract(unittest.TestCase):
             model.frames[dish].pose = model.frames[starts["set_touch_split"]].pose
             model.frames[starts["back_set"]+4].pose = model.frames[starts["set"]+4].pose
             model.frames[starts["fold_c_l"]+2].pose = model.frames[starts["fold_c_r"]+2].pose
-            model.frames[starts["approach"]+6].pose = model.frames[starts["ready"]].pose
+            model.frames[starts["approach"]+17].pose = model.frames[starts["ready"]].pose
             model.frames[starts["slide_l"]+12].pose = model.frames[starts["slide_r"]+12].pose
             issues = check(model, contract=contract, poses=0)["issues"]
             backswing = "sweep behind camera .R" if view else "long backswing .R"

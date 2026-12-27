@@ -47,7 +47,7 @@ class PlayerAssets(unittest.TestCase):
 
     def test_limbs_keep_their_length(self):
         bind = rig.rig()["bind"]
-        for state in (player.READY, player.SET, player.BACKSWING, player.BOW, player.WHIP, player.STRIKE, player.KICK, player.PIKE, player.PRONE):
+        for state in (player.READY, player.SET, player.BACKSWING, player.BOW, player.WHIP, player.STRIKE, player.FOLLOW, player.HANG, player.PIKE, player.PRONE):
             pose, _ = rig.solve(state)
             for side in (".L", ".R"):
                 for a, b in (("upperarm", "lowerarm"), ("lowerarm", "hand"), ("upperleg", "lowerleg"), ("lowerleg", "foot")):
@@ -129,7 +129,7 @@ class PlayerAssets(unittest.TestCase):
         self.assertLess(abs(wrist[0]-elbow[0]), .25*(wrist[2]-elbow[2]))
         self.assertGreater(joints(rig.sample(clips["set"], .15))[1], 160)
 
-    def test_attack_steps_draws_swings_and_lands_on_the_left_foot(self):
+    def test_attack_steps_draws_swings_and_lands(self):
         bind = rig.rig()["bind"]
         clips = {c.name: c for c in rig.clips()}
 
@@ -154,12 +154,13 @@ class PlayerAssets(unittest.TestCase):
         for side in (".L", ".R"):
             self.assertGreater(at("hand"+side)[2]-at("upperarm"+side)[2], 12, side)
             self.assertGreater(bend(at, "upperleg"+side, "lowerleg"+side, "foot"+side), 140, side)
-        # Bow and arrow: guide arm up and long, hitting elbow back at shoulder height, heels tucked.
+        # Bow and arrow: guide arm up and long, hitting elbow back just below the shoulder, legs trailing.
         at = joints("attack_load", 0)
         self.assertGreater(at("hand.L")[0]-at("upperarm.L")[0], 8)
         self.assertGreater(at("hand.L")[2]-at("upperarm.L")[2], 10)
         self.assertLess(at("lowerarm.R")[0]-at("upperarm.R")[0], -4)
-        self.assertGreater(at("lowerarm.R")[2]-at("upperarm.R")[2], -2)
+        self.assertLess(at("lowerarm.R")[2], at("upperarm.R")[2])
+        self.assertGreater(at("lowerarm.R")[2]-at("upperarm.R")[2], -8)
         self.assertLess(bend(at, "upperarm.R", "lowerarm.R", "hand.R"), 75)
         for side in (".L", ".R"):
             self.assertLess(at("foot"+side)[0]-at("lowerleg"+side)[0], -6, side)
@@ -167,18 +168,194 @@ class PlayerAssets(unittest.TestCase):
         at = joints("attack_swing", .5)
         self.assertGreater(at("lowerarm.R")[0], at("hand.R")[0])
         at = joints("attack_swing", 1)
-        self.assertGreater(bend(at, "upperarm.R", "lowerarm.R", "hand.R"), 165)
+        self.assertGreater(bend(at, "upperarm.R", "lowerarm.R", "hand.R"), 150)
         self.assertGreater(at("hand.R")[2]-at("upperarm.R")[2], 15)
         self.assertLess(at("hand.L")[2], at("upperarm.L")[2])
         for key in ("hip", "left", "right", "lf", "rf"):
             self.assertLess(math.dist(rig.sample(clips["attack_swing"], 1)[key], rig.sample(clips["spike"], 0)[key]), 1e-6, key)
-        # The arm finishes across the body, and the right leg lands last.
+        # The arm finishes across the body.
         at = joints("spike", 1)
         self.assertGreater(at("hand.R")[1], 4)
-        for name, t in (("spike", 1), ("attack_land", .2)):
-            at = joints(name, t)
-            self.assertGreater(at("foot.R")[0]-at("foot.L")[0], 10, name)
-            self.assertGreater(at("foot.R")[2]-at("foot.L")[2], 5, name)
+        # Neither knee kicks up during a hit: the thighs hang and the feet stay level.
+        for name in ("attack_swing", "spike", "cut", "roll"):
+            for i in range(11):
+                at = joints(name, i/10)
+                for side in (".L", ".R"):
+                    thigh = player.sub(at("lowerleg"+side), at("upperleg"+side))
+                    self.assertLess(math.degrees(math.atan2(thigh[0], -thigh[2])), 40, (name, side, i))
+                    self.assertGreater(bend(at, "upperleg"+side, "lowerleg"+side, "foot"+side), 120, (name, side, i))
+                self.assertLess(abs(at("foot.R")[2]-at("foot.L")[2]), 3, (name, i))
+        # The jump serve is the attack after its toss: loaded legs, both arms up, then the same bow.
+        serve = clips["jump_serve"]
+        at = joints("jump_serve", player.PALM_RELEASE/serve.seconds)
+        standing = joints("carry", 0)
+        self.assertLess(at("upperleg.R")[2]-at("foot.R")[2], standing("upperleg.R")[2]-standing("foot.R")[2]-2)
+        self.assertLess(at("hand.L")[0], at("upperarm.L")[0]-10)
+        ours, theirs = joints("jump_serve", .25/serve.seconds), joints("attack_load", 0)
+        for joint in ("hand.L", "hand.R", "foot.L", "foot.R"):
+            self.assertLess(math.dist(ours(joint), theirs(joint)), .5, joint)
+        for i in range(10, 30):
+            at = joints("jump_serve", i/29)
+            for side in (".L", ".R"):
+                self.assertLess(at("foot"+side)[0]-at("upperleg"+side)[0], 6, (side, i))
+        # Left foot first, by a moment, then both share the landing.
+        at = joints("attack_land", 0)
+        self.assertGreater(at("foot.R")[2], at("foot.L")[2])
+        self.assertLess(abs(at("foot.R")[0]-at("foot.L")[0]), 6)
+        # The guide hand hangs below its forearm with the fingers curled, more so toward the pinky.
+        for name, t in (("attack_swing", .4), ("attack_swing", 1), ("spike", .5)):
+            solved, _ = rig.solve(rig.sample(clips[name], t))
+            def turn(n):
+                # Trace of the finger's rotation relative to the hand.
+                hand, finger = solved["hand.L"][0], solved[f"finger{n}-2.L"][0]
+                trace = sum(hand[i][j]*finger[i][j] for i in range(3) for j in range(3))
+                return math.degrees(math.acos(max(-1, min(1, (trace-1)/2))))
+            curls = [turn(n) for n in (2, 3, 4, 5)]
+            self.assertTrue(all(b > a for a, b in zip(curls, curls[1:])), (name, curls))
+            self.assertGreater(min(curls), 20, (name, curls))
+            self.assertLess(max(curls), 75, (name, curls))
+
+    def test_hitting_arm_follows_the_footage(self):
+        """Side-view angles digitized from the slow-motion attack in the reference video.
+
+        Seconds from contact, then the upper arm and forearm from vertical,
+        positive toward the net. The camera is not exactly side-on.
+        """
+        footage = ((-.18, -126, 15), (-.145, -120, -12), (-.127, -111, -25), (-.109, -100, -39), (-.09, -84, -56),
+                   (-.073, -61, -73), (-.036, -10, -65), (-.018, 2, -44), (0, 6, -15))
+        bind = rig.rig()["bind"]
+        clips = {c.name: c for c in rig.clips()}
+        def angles(name, t):
+            pose, _ = rig.solve(rig.sample(clips[name], t))
+            a, b, c = (apply(pose[j], bind[j]) for j in ("upperarm.R", "lowerarm.R", "hand.R"))
+            return [math.degrees(math.atan2(q[0]-p[0], q[2]-p[2])) for p, q in ((a, b), (b, c))]
+        swing, serve = clips["attack_swing"], clips["jump_serve"]
+        for seconds, *wanted in footage:
+            for name, clip in (("attack_swing", swing), ("jump_serve", serve)):
+                for got, want in zip(angles(name, 1+seconds/clip.seconds), wanted):
+                    self.assertLess(abs(got-want), 9, (name, seconds))
+        # The elbow only ever comes forward, and the forearm lays back once.
+        path = [angles("attack_swing", i/40) for i in range(41)]
+        self.assertTrue(all(b[0] >= a[0]-.5 for a, b in zip(path, path[1:])))
+        turns = [b[1]-a[1] for a, b in zip(path, path[1:])]
+        self.assertEqual(sum(a*b < 0 for a, b in zip(turns, turns[1:])), 1)
+
+    def leg(self, clip, i, side):
+        """Ankle position, thigh swing and knee bend of one exported pose."""
+        bind = rig.rig()["bind"]
+        pose, _ = rig.solve(clip.sample(i/clip.count))
+        hip, knee, ankle = (apply(pose[j+side], bind[j+side]) for j in ("upperleg", "lowerleg", "foot"))
+        u, v = player.sub(knee, hip), player.sub(ankle, knee)
+        return (ankle, math.degrees(math.atan2(u[0], -u[2])),
+                math.degrees(math.acos(player.dot(player.unit(u), player.unit(v)))))
+
+    def test_backpedal_lands_behind_the_hips_on_the_toes(self):
+        clip = next(c for c in player.CLIPS if c.name == "backpedal")
+        legs = [self.leg(clip, i, ".L") for i in range(clip.count)]
+        lifted = round(player.STANCE["backpedal"]*clip.count)
+        self.assertLess(legs[0][0][0], -7)
+        self.assertGreater(clip.sample(0)["feet"][0], 12)
+        self.assertGreater(legs[lifted][0][0], 9)
+        # The knee stays soft on the sand and folds as the foot reaches back.
+        knees = [knee for _, _, knee in legs]
+        self.assertGreater(min(knees), 30)
+        self.assertTrue(80 < max(knees) < 105, max(knees))
+        self.assertGreater(knees.index(max(knees)), lifted)
+        self.assertGreater(min(thigh for _, thigh, _ in legs), 0)
+
+    def test_side_step_pushes_wide_and_gathers_in_the_air(self):
+        for name, way, lead, trail in (("shuffle_l", 1, ".L", ".R"), ("shuffle_r", -1, ".R", ".L")):
+            clip = next(c for c in player.CLIPS if c.name == name)
+            first = 0 if way > 0 else clip.count//2
+            order = [(first+i) % clip.count for i in range(clip.count)]
+            front, back = ([self.leg(clip, i, side) for i in order] for side in (lead, trail))
+            ahead = [way*ankle[1] for ankle, _, _ in front]
+            behind = [way*ankle[1] for ankle, _, _ in back]
+            gaps = [a-b for a, b in zip(ahead, behind)]
+            self.assertGreater(ahead[0], 18, name)
+            self.assertLess(min(behind), -20, name)
+            self.assertTrue(5 < min(gaps) < 9 and max(gaps) > 38, (name, min(gaps), max(gaps)))
+            # The feet come together while both are off the sand and the hips are high.
+            times = player.sand_times(name)
+            aloft = [all((i/clip.count-lands) % 1 > share for lands, share in times) for i in order]
+            self.assertTrue(aloft[gaps.index(min(gaps))], name)
+            self.assertTrue(.25 < aloft.count(True)/clip.count < .4, name)
+            hips = [clip.sample(i/clip.count)["hip"][2] for i in order]
+            self.assertTrue(aloft[hips.index(max(hips))], name)
+            for legs in (front, back):
+                knees = [knee for _, _, knee in legs]
+                self.assertGreater(min(knees), 25, name)
+                self.assertLess(max(abs(a-b) for a, b in zip(knees, knees[1:]+knees[:1])), 14, name)
+
+    def test_running_matches_captured_joint_angles(self):
+        """Ranges from the CMU capture takes the cycles were averaged from, allowing for sand."""
+        bind = rig.rig()["bind"]
+        for name, thigh, deepest, straightest, elbow in (("run", (-38, 58), (100, 126), 32, (70, 128)),
+                                                         ("jog", (-22, 50), (88, 108), 48, (90, 132))):
+            clip = next(c for c in player.CLIPS if c.name == name)
+            thighs, knees, elbows, grounded, reach = [], [], [], [], []
+            for i in range(clip.count):
+                state = clip.sample(i/clip.count)
+                pose, _ = rig.solve(state)
+                at = lambda joint: apply(pose[joint], bind[joint])
+                def swing(a, b):
+                    d = player.sub(at(b), at(a))
+                    return math.degrees(math.atan2(d[0], -d[2]))
+                thighs.append(swing("upperleg.L", "lowerleg.L"))
+                knees.append(thighs[-1]-swing("lowerleg.L", "foot.L"))
+                u, v = (player.unit(player.sub(at(b), at(a))) for a, b in
+                        (("upperarm.L", "lowerarm.L"), ("lowerarm.L", "hand.L")))
+                elbows.append(math.degrees(math.acos(player.dot(u, v))))
+                grounded.append(any((i/clip.count+k) % 1 <= player.STANCE[name] for k in (0, .5)))
+                reach.append(at("hand.L")[0]-at("hand.R")[0])
+                # The wrist stays in line with the forearm all the way round.
+                hand = player.sub(apply(pose["hand.L"], rig.rig()["bones"]["finger3-1.L"]["head"]), at("hand.L"))
+                self.assertGreater(player.dot(player.unit(hand), v), .9, (name, i))
+            self.assertGreater(min(thighs), thigh[0], name)
+            self.assertLess(max(thighs), thigh[1], name)
+            self.assertGreater(max(thighs)-min(thighs), .75*(thigh[1]-thigh[0]), name)
+            self.assertTrue(deepest[0] < max(knees) < deepest[1], (name, max(knees)))
+            self.assertLess(min(knees[clip.count//6:clip.count//2]), straightest, name)
+            self.assertTrue(elbow[0] < min(elbows) and max(elbows) < elbow[1], (name, min(elbows), max(elbows)))
+            # Both feet leave the sand between steps, and the arms swing against the legs.
+            self.assertGreater(grounded.count(False)/clip.count, .25, name)
+            self.assertLess(reach[0], -4, name)
+            # Every joint keeps moving smoothly round the loop.
+            for values in (thighs, knees):
+                turns = [b-a for a, b in zip(values, values[1:]+values[:1])]
+                self.assertLess(max(map(abs, turns)), 22, name)
+                self.assertLess(max(abs(b-a) for a, b in zip(turns, turns[1:]+turns[:1])), 11, name)
+
+    def test_strokes_never_stop_or_jump_between_poses(self):
+        """Judge the poses as the game sends them, one per server step."""
+        bind = rig.rig()["bind"]
+        clips = {c.name: c for c in rig.clips()}
+        def path(name, joints):
+            clip, result = clips[name], []
+            for i in range(clip.count):
+                pose, _ = rig.solve(rig.sample(clip, i/(clip.count-1)))
+                result.append([apply(pose[j], bind[j]) for j in joints])
+            return result
+        def speeds(points, clip):
+            step = clip.seconds/(clip.count-1)
+            return [math.dist(a[0], b[0])/step for a, b in zip(points, points[1:])]
+        # The hand arrives at the ball at full speed and carries on through it.
+        swing, spike = path("attack_swing", ["hand.R"]), path("spike", ["hand.R"])
+        before, after = speeds(swing, clips["attack_swing"]), speeds(spike, clips["spike"])
+        self.assertGreater(before[-1], .9*max(before))
+        self.assertLess(abs(after[0]-before[-1]), .3*before[-1])
+        self.assertGreater(min(before[-5:]+after[:6]), 200)
+        # A limb the engine blends in a straight line keeps its length only if
+        # neighbouring poses are close.
+        for name in ("approach", "takeoff", "attack_swing", "spike", "roll", "cut", "jump_serve", "float_serve"):
+            for side in (".L", ".R"):
+                points = path(name, ["upperarm"+side, "lowerarm"+side, "hand"+side])
+                if name == "jump_serve":        # The engine blends straight to the release.
+                    points = points[player.release_pose(clips[name]):]
+                for i, (a, b) in enumerate(zip(points, points[1:])):
+                    for start, end in ((0, 1), (1, 2)):
+                        u, v = (player.unit(player.sub(p[end], p[start])) for p in (a, b))
+                        self.assertGreater(player.dot(u, v), math.cos(math.radians(62)), (name, side, i))
 
     def test_block_rises_before_the_press_and_retracts(self):
         clips = {c.name: c for c in rig.clips()}

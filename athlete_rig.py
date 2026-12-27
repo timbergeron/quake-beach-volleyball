@@ -349,6 +349,75 @@ def _shoulder_world(state, side):
     return add(hip, math3.rotate(torso_rot, p))
 
 
+def shoulder_joint(state, chest, side, target):
+    """The collarbone's turn toward a wrist target, and the shoulder it carries.
+
+    Real shoulders rise with overhead reach, protract slightly when reaching
+    forward (pass platform, pike block) and retract on the bow windup.
+    """
+    s, bind = ".L" if side > 0 else ".R", rig()["bind"]
+    clavicle, shoulder = bind["clavicle"+s], bind["upperarm"+s]
+    ur = unit(math3.rotate(math3.transpose(chest[0]), sub(target, math3.apply(chest, shoulder))))
+    lift = 24*smooth((ur[2]+.35)/1.25)
+    protract = 10*max(-1, min(1, ur[0]*.85 - .15*max(0, -ur[0])))
+    turn = math3.rotation_product(axis_rotation((0, 0, 1), -side*protract), axis_rotation((1, 0, 0), side*lift))
+    moved = math3.concat(chest, about(turn, clavicle, clavicle))
+    return moved, math3.apply(moved, shoulder)
+
+
+def trunk(state):
+    """Skinning transforms of the torso, spine and chest."""
+    bind = rig()["bind"]
+    # Tall athlete proportions: hips about a metre above the sand. Prone poses
+    # keep their low hip origin.
+    hip = add(state["hip"], (0, 0, 8*(1-smooth((state["torso"][0]-40)/25))))
+    torso = euler(state["torso"]), hip
+    chest_angles = state.get("chest", (0, 0, 0))
+    # Split thoracic arch/flexion and hip-shoulder separation smoothly across
+    # the mid-spine and upper ribcage joints.
+    spine = math3.concat(torso, about(euler(mul(chest_angles, .45)), bind["spine"], bind["spine"]))
+    chest = math3.concat(spine, about(euler(mul(chest_angles, .55)), bind["chest"], bind["chest"]))
+    return torso, spine, chest
+
+
+def aimed(state):
+    """Place the hitting wrist and elbow from a pose's measured arm directions."""
+    share, *angles = state["aim"]
+    if share <= 0:
+        return state
+    upper, fore = ((math.sin(math.radians(a))*math.cos(math.radians(out)), -math.sin(math.radians(out)),
+                    math.cos(math.radians(a))*math.cos(math.radians(out))) for a, out in zip(angles[::2], angles[1::2]))
+    reach = add(mul(upper, ARM[0]), mul(fore, ARM[1]))
+    chest = trunk(state)[2]
+    # The collarbone follows the direction of the reach, not its exact end.
+    target = add(math3.apply(chest, rig()["bind"]["upperarm.R"]), reach)
+    for _ in range(4):
+        target = add(shoulder_joint(state, chest, -1, target)[1], reach)
+    pole = unit(sub(upper, mul(unit(reach), dot(upper, unit(reach)))))
+    return state | dict(right=mix(state["right"], target, share), rp=mix(unit(state["rp"]), pole, share))
+
+
+def around_shoulder(clip, t, state):
+    """Carry both hands around the shoulders at a steady speed through the keys.
+
+    The side-view angle turns the short way from each key to the next, 0 hanging
+    and positive in front, while the reach and sideways offset follow along.
+    """
+    for side, _, hand_key, *_ in SIDES:
+        keys, last = [], None
+        for time, pose in clip.keys:
+            x, y, z = sub(pose[hand_key], _shoulder_world(pose, side))
+            angle = math.degrees(math.atan2(x, -z))
+            if last is not None:
+                angle = last+(angle-last+180) % 360-180
+            last = angle
+            keys.append((time, (angle, math.hypot(x, z), y)))
+        angle, reach, y = player.flow(keys, t)
+        angle = math.radians(angle)
+        state[hand_key] = add(_shoulder_world(state, side), (reach*math.sin(angle), y, -reach*math.cos(angle)))
+    return state
+
+
 def sample(clip, t):
     """One authored state, with arms that swing past the shoulder in an arc.
 
@@ -356,6 +425,8 @@ def sample(clip, t):
     that line runs through the shoulder, which would fold the arm flat.
     """
     state = clip.sample(t)
+    if clip.arc:
+        return aimed(around_shoulder(clip, t, state))
     for (ta, a), (tb, b) in zip(clip.keys, clip.keys[1:]):
         if ta <= t <= tb and tb > ta:
             break
@@ -385,17 +456,8 @@ def solve(state, data=None):
     """Skinning transforms (bind to pose) for one authored state, plus wrists."""
     data = data or rig()
     bones, bind = data["bones"], data["bind"]
-    # Tall athlete proportions: hips about a metre above the sand. Prone poses
-    # keep their low hip origin.
-    hip = add(state["hip"], (0, 0, 8*(1-smooth((state["torso"][0]-40)/25))))
-    torso = euler(state["torso"]), hip
-    chest_angles = state.get("chest", (0, 0, 0))
-    # Split thoracic arch/flexion and hip-shoulder separation smoothly across
-    # the mid-spine and upper ribcage joints.
-    spine_local = about(euler(mul(chest_angles, .45)), bind["spine"], bind["spine"])
-    spine = math3.concat(torso, spine_local)
-    chest_local = about(euler(mul(chest_angles, .55)), bind["chest"], bind["chest"])
-    chest = math3.concat(spine, chest_local)
+    torso, spine, chest = trunk(state)
+    hip, chest_angles = torso[1], state.get("chest", (0, 0, 0))
     result, wrists = {"torso": torso, "spine": spine, "chest": chest}, []
     upper_world = lambda p: math3.apply(chest, p)
     foot_yaws = state.get("foot_yaw", (10, -10))
@@ -412,17 +474,7 @@ def solve(state, data=None):
             hand_rot_angles = (pitch, side*roll, side*yaw)
         finger_val = state["lfingers"] if side > 0 and "lfingers" in state else (
             state["rfingers"] if side < 0 and "rfingers" in state else state["fingers"])
-        # Real shoulders rise with overhead reach and protract slightly when
-        # reaching forward (pass platform, pike block) or retract on bow windup.
-        clavicle, shoulder = bind["clavicle"+s], bind["upperarm"+s]
-        reach = math3.rotate(math3.transpose(chest[0]), sub(target, upper_world(shoulder)))
-        ur = unit(reach)
-        lift = 24*smooth((ur[2]+.35)/1.25)
-        protract = 10*max(-1, min(1, ur[0]*.85 - .15*max(0, -ur[0])))
-        clav_rot = math3.rotation_product(axis_rotation((0, 0, 1), -side*protract),
-                                          axis_rotation((1, 0, 0), side*lift))
-        result["clavicle"+s] = math3.concat(chest, about(clav_rot, clavicle, clavicle))
-        shoulder = math3.apply(result["clavicle"+s], shoulder)
+        result["clavicle"+s], shoulder = shoulder_joint(state, chest, side, target)
         elbow, wrist = player.ik(shoulder, target, ARM, state[pole_key])
         # Orient both bones by the bending plane, so the forearm always folds
         # toward the inside of the elbow.
@@ -438,6 +490,12 @@ def solve(state, data=None):
         dorsal = mul(cross(longitudinal, lateral), -side)
         columns = [rotate(a, hand_rot_angles) for a in IDENTITY]
         columns[1] = mul(columns[1], -side)
+        if state["carry"]:
+            # A runner's hand is carried in line with the forearm, thumb on top.
+            along = unit(sub(wrist, elbow))
+            thumb = (.35, -side*.25, 1)
+            thumb = unit(sub(thumb, mul(along, dot(thumb, along))))
+            columns = [along, thumb, mul(cross(along, thumb), -side)]
         hand = math3.rotation_product(math3.transpose(columns), (longitudinal, lateral, dorsal))
         result["hand"+s] = about(hand, bind_wrist, wrist)
         # Carry half of the wrist's turn along the forearm, as the radius does.
@@ -451,8 +509,10 @@ def solve(state, data=None):
             parent = result["hand"+s if joint == 1 else name[:-1]+str(joint-1)+s]
             bone = bones[name+s]
             # Natural human cascade: index slightly straighter, pinky slightly more curled.
-            cascade = (1.0, .88, .96, 1.04, 1.12)[number-1]
-            curl = min(finger_val*cascade, .64)*(48, 65, 40)[joint-1]
+            # A limp hand curls more from index to pinky, mostly at the middle joint.
+            loose = state["loose"] if side > 0 else 0
+            cascade = mix((1.0, .88, .96, 1.04, 1.12)[number-1], (1.0, .66, .88, 1.12, 1.32)[number-1], loose)
+            curl = min(finger_val*cascade, .64)*mix((48, 65, 40)[joint-1], (38, 66, 34)[joint-1], loose)
             # Wrap the outer fingers from the knuckles, leaving the index
             # and thumb open around the lower half of the ball.
             if joint == 1 and number >= 3:
@@ -463,7 +523,7 @@ def solve(state, data=None):
             if joint == 1 and number > 1 and state["spread"]:
                 # Fan at the knuckles in the palm plane. The guide hand
                 # closes as the hitting hand opens.
-                spread = state["spread"]
+                spread = state["spread"]*(1-loose)
                 if spread > 0:
                     # A setter cups a sphere with spread, flexed fingers.
                     spread *= 1-(1-state["dish"])*smooth((finger_val-.15)/.25)
@@ -526,8 +586,11 @@ def natural_arms(state):
     A pose with ``elbows`` set also asks for its own direction, which then
     outweighs comfort by that much.
     """
-    result = dict(state)
+    result = aimed(state)
+    state = result = dict(result)
     for side, _, hand_key, pole_key, _ in SIDES:
+        if side < 0 and state["aim"][0] == 1:
+            continue        # Measured along with the wrist.
         direction = unit(sub(state[hand_key], _shoulder_world(state, side)))
         first = unit(cross(direction, (0, 0, 1) if abs(direction[2]) < .95 else (1, 0, 0)))
         second = cross(direction, first)

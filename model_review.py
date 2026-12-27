@@ -12,7 +12,7 @@ from pathlib import Path
 import struct
 import zlib
 
-from player_assets import HERE, iqm_harness
+from player_assets import HERE, TAKEOFF_LIFT, iqm_harness
 
 iqm_harness()
 from iqmharness.format import load
@@ -82,7 +82,7 @@ def pack(model):
 def stroke_reviews(manifest):
     """Preview whole strokes from the same exported frames as the single clips.
 
-    Play the authored 24 Hz poses in place. Skip shared contact frames, enter
+    Each clip keeps its own pose rate. Skip shared contact frames, enter
     takeoff after the two-arm lift and land the block with the knees bent.
     """
     clips = {c["name"]: c for c in manifest["clips"]}
@@ -93,7 +93,8 @@ def stroke_reviews(manifest):
                                  ("back", "set_touch", "back_set"), ("jump", "set_touch", "jump_set")):
         strokes["Set · "+label] = [("set_load", 0), (touch, 1), (finish, 1)]
     finish = [("spike", 1), ("attack_land", 0)]
-    strokes["Hit · spike"] = [("approach", 0), ("takeoff", 2), ("attack_swing", 1)] + finish
+    lifted = round(TAKEOFF_LIFT*(clips["takeoff"]["count"]-1))+1
+    strokes["Hit · spike"] = [("approach", 0), ("takeoff", lifted), ("attack_swing", 1)] + finish
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
         strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
         for hand in ("l", "r"):
@@ -110,12 +111,14 @@ def stroke_reviews(manifest):
     for name, parts in strokes.items():
         if not all(part[0] in clips for part in parts):
             continue
-        order = []
+        order, times = [], []
         for key, skip, *stop in parts:
             clip = clips[key]
             end = stop[0] if stop else clip["count"]
-            order.extend(range(clip["start"]+skip, clip["start"]+end))
-        reviews.append(dict(name=name, order=order, count=len(order), seconds=(len(order)-1)/manifest["fps"],
+            for frame in range(skip, end):
+                times.append(times[-1]+clip["seconds"]/(clip["count"]-1) if times else 0)
+                order.append(clip["start"]+frame)
+        reviews.append(dict(name=name, order=order, times=times, count=len(order), seconds=times[-1],
                             note="Full motion in place. Choose an individual clip below to isolate a phase."))
     return reviews
 

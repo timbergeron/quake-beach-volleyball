@@ -359,9 +359,14 @@ void(entity player, float action) BV_BeginPreparation =
         setorigin(bv_ball, BV_CarryPoint(player));
         bv_toss_actor = player;
         bv_toss_lift = player.bv_aim * (22 - BV_CARRY_FORWARD) + '0 0 1' * (43 - BV_CARRY_HEIGHT);
+        bv_toss_drift = '0 0 0';
+        bv_toss_drift_end = 0.26;
         bv_ball.velocity = '0 0 1' * BV_TossSpeed(player);
         if (player.bv_serve_style == BV_TOPSPIN_SERVE)
         {
+            bv_toss_drift_end = BV_Clamp(BV_TossSpeed(player) /
+                BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.12, 0.26, 1);
+            bv_toss_drift = player.bv_aim * -13 + BV_Heading(vectoyaw(player.bv_aim) - 90) * 4;
             if (player.bv_isbot) bv_ball.velocity = bv_ball.velocity + player.bv_aim * BV_SERVE_RUN;
             else bv_ball.velocity = bv_ball.velocity + player.bv_aim *
                 BV_Clamp(player.velocity * player.bv_aim, 0, 150);

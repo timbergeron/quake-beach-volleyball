@@ -3,12 +3,12 @@
   "models": [
     {
       "model": "bv_athlete.iqm",
-      "sha256": "bf10ead25fc87e3577924773e18e0f907da4469467f4032cb8de7308361a58d5",
-      "bytes": 2366296,
+      "sha256": "c79f0ff466fb3312b3a6ee4d903eca909f2c728f59b87db08bb9fb98066ab8e5",
+      "bytes": 2507152,
       "vertices": 30286,
       "triangles": 48235,
       "joints": 64,
-      "frames": 745,
+      "frames": 981,
       "dimensions": [
         17.7517,
         43.0278,
@@ -99,12 +99,12 @@
     },
     {
       "model": "bv_hands.iqm",
-      "sha256": "6b655b7f5ca68d7d216a2cf935c6eaf7d3e8dffe0b07c6e0c9824f61f2af2ad5",
-      "bytes": 1401096,
+      "sha256": "6a6e8e80eaad57b225d89d890f38b263ef6e76eac907690b6bf6fb41cfdb6b4a",
+      "bytes": 1525788,
       "vertices": 15372,
       "triangles": 28601,
       "joints": 59,
-      "frames": 758,
+      "frames": 1012,
       "dimensions": [
         37.9001,
         5.3731,
