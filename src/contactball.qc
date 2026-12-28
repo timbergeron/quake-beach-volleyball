@@ -6,7 +6,7 @@
 entity bv_display_actor, bv_display_world, bv_display_view;
 float bv_display_model, bv_set_cap, bv_display_lane;
 vector bv_display_entry;
-float bv_display_kind, bv_display_frame, bv_display_away;
+float bv_display_kind, bv_display_frame;
 // A hit that lands before the arm does whips through the rest of the swing.
 const float BV_SWING_CATCH_UP = 0.045;
 
@@ -14,12 +14,15 @@ const float BV_SWING_CATCH_UP = 0.045;
 // underside behind the joined wrists. Attacks meet the open striking palm.
 vector(float frame, float view) BV_ReboundPoint =
 {
+    if (frame == BV_ANIM_SEAM_L || frame == BV_ANIM_SEAM_R) frame = BV_ANIM_PASS_LOW;
     if (frame == BV_ANIM_CHASE_BUMP) frame = BV_ANIM_BUMP_SET;
-    if (frame == BV_ANIM_DIG) frame = BV_ANIM_PASS_LOW;
+    if (frame == BV_ANIM_DIG || frame == BV_ANIM_KNEE_SAVE) frame = BV_ANIM_PASS_LOW;
     if (frame == BV_ANIM_RUNOUT_L) frame = BV_ANIM_PASS_L;
     if (frame == BV_ANIM_RUNOUT_R) frame = BV_ANIM_PASS_R;
     if (view)
     {
+        if (frame == BV_ANIM_HIGH_SAVE_L) return '17.34 4.24 6.59';
+        if (frame == BV_ANIM_HIGH_SAVE_R) return '17.34 -4.24 6.59';
         if (frame == BV_ANIM_SAVE_L) return '17.99 4.84 -3.07';
         if (frame == BV_ANIM_SAVE_R) return '17.99 -4.84 -3.07';
         if (frame == BV_ANIM_DIVE + 8) frame = BV_ANIM_PASS;
@@ -33,6 +36,8 @@ vector(float frame, float view) BV_ReboundPoint =
         // Every jumping hit comes out of the same swing.
         return '22.01 -4.72 1.25';
     }
+    if (frame == BV_ANIM_HIGH_SAVE_L) return '21.49 6.38 43.89';
+    if (frame == BV_ANIM_HIGH_SAVE_R) return '21.49 -6.38 43.89';
     if (frame == BV_ANIM_SAVE_L) return '32.38 7.14 13.8';
     if (frame == BV_ANIM_SAVE_R) return '32.38 -7.14 13.8';
     if (frame == BV_ANIM_DIVE + 8) return '29.64 0.03 -12.01';
@@ -59,7 +64,8 @@ float(entity player, float swung) BV_HitFrame =
 {
     if (player.bv_kind == BV_ROLL) return BV_ANIM_ROLL;
     if (!swung) return BV_ANIM_FLOAT_SERVE;
-    if (player.bv_kind == BV_SPIKE && player.bv_anim_cut) return BV_ANIM_CUT;
+    if (player.bv_kind == BV_SPIKE && player.bv_anim_cut < 0) return BV_ANIM_CUT_AWAY;
+    if (player.bv_kind == BV_SPIKE && player.bv_anim_cut > 0) return BV_ANIM_CUT;
     return BV_ANIM_SPIKE;
 };
 
@@ -139,12 +145,13 @@ void(entity player, vector contact) BV_BeginContactDisplay =
     bv_display_kind = player.bv_kind;
     bv_display_lane = player.bv_pass_lane;
     bv_display_frame = BV_PlatformFrame(bv_display_lane);
+    if (bv_display_kind == BV_PASS && player.bv_seam_frame)
+        bv_display_frame = player.bv_seam_frame;
     if (bv_display_kind == BV_PASS && player.bv_rescue_frame)
         bv_display_frame = player.bv_rescue_frame;
     if (bv_display_kind != BV_PASS && bv_display_kind != BV_SET)
         bv_display_frame = BV_HitFrame(player, !(player.flags & FL_ONGROUND) &&
             (bv_display_kind != BV_SERVE || player.bv_serve_style == BV_TOPSPIN_SERVE));
-    bv_display_away = player.bv_anim_cut < 0;
     bv_display_entry = contact;
     bv_display_model = bv_ball.modelindex;
     left = BV_Cross(bv_visual_up, bv_visual_forward);
@@ -175,11 +182,10 @@ vector(float view, float lift) BV_ContactPoint =
 {
     local vector pocket;
     if (bv_display_kind == BV_SET) return BV_SetPocket(bv_display_lane, view, lift);
-    if (view && bv_display_frame == BV_ANIM_CUT && bv_display_away)
-        pocket = BV_ReboundPoint(BV_VIEW_ANIM_CUT_AWAY, TRUE);
-    else pocket = BV_ReboundPoint(bv_display_frame, view);
+    pocket = BV_ReboundPoint(bv_display_frame, view);
     if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
-        bv_display_frame == BV_ANIM_CUT || bv_display_frame == BV_ANIM_FLOAT_SERVE)
+        bv_display_frame == BV_ANIM_CUT || bv_display_frame == BV_ANIM_CUT_AWAY ||
+        bv_display_frame == BV_ANIM_FLOAT_SERVE)
         pocket_y = pocket_y * BV_HandSign(bv_display_actor);
     return pocket;
 };
@@ -213,7 +219,7 @@ vector(vector entry, vector pocket, vector flight, float age, float view) BV_Con
             leave_at = 0.105;
         }
         if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
-            bv_display_frame == BV_ANIM_CUT)
+            bv_display_frame == BV_ANIM_CUT || bv_display_frame == BV_ANIM_CUT_AWAY)
         {
             // The jumping swing arrives with the ball and drives straight on.
             // Only an early hit has to wait for the arm to catch up.

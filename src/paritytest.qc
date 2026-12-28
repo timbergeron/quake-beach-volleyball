@@ -18,7 +18,8 @@ void(entity player, float style) BV_CheckCarry =
          (style == BV_TOPSPIN_SERVE && player.frame == BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE)));
     // The jump toss ends up over the hitting shoulder.
     reference = player.origin + BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
-    if (style == BV_TOPSPIN_SERVE) reference = player.origin + '9 -4 43';
+    if (style == BV_TOPSPIN_SERVE)
+        reference = player.origin + BV_ReboundPoint(BV_ANIM_SPIKE, FALSE) + '0 0 1' * BV_JUMP_HEIGHT;
     launch = bv_ball.velocity;
     i = 0;
     worst = 0;
@@ -27,7 +28,7 @@ void(entity player, float style) BV_CheckCarry =
         previous = bv_ball.origin;
         BV_IntegrateFlight(reference, launch, '0 0 0', BV_STEP, 0, 0);
         if (style == BV_FLOAT_SERVE) bv_step_position_z = reference_z;
-        reference = bv_step_position;
+        if (style == BV_FLOAT_SERVE) reference = bv_step_position;
         launch = bv_step_velocity;
         BV_BallStep(BV_STEP);
         delta = vlen(bv_ball.origin - previous);
@@ -37,6 +38,13 @@ void(entity player, float style) BV_CheckCarry =
             BV_Assert("toss-stays-with-palm-through-first-blend",
                 fabs(bv_ball.origin_x - held_x - 0.85) < 0.1 &&
                 fabs(bv_ball.origin_z - held_z - BV_TossSpeed(player) * 0.1 - 2.2) < 0.3);
+    }
+    if (style == BV_TOPSPIN_SERVE)
+    {
+        BV_Assert("topspin-descends-into-striking-palm", bv_live_time >= 1.13 && bv_live_time < 1.16 &&
+            bv_ball.velocity_z < -100 && vlen(bv_ball.origin - reference) < 1.2 &&
+            worst < 2.5 && bv_toss_actor == world);
+        return;
     }
     BV_Assert("toss-smooth-through-release-preserves-apex", worst < 2.5 && i < 200 &&
         bv_toss_actor == world && vlen(reference - bv_ball.origin) < 0.01 &&
@@ -52,11 +60,11 @@ void(entity player) BV_CheckBlockFold =
     BV_Assert("swept-left-palm-contact", BV_FindBlock('30 5 94', '-30 5 94'));
     BV_BlockContact(bv_ball.velocity);
     BV_Animate(player);
-    BV_Assert("left-contact-folds-left-wrist", player.frame == BV_ANIM_FOLD_C_L + 2 &&
+    BV_Assert("left-contact-folds-left-wrist", player.frame == BV_ANIM_FOLD_C_L + 1 &&
         player.weaponframe == player.frame);
     time = time + 0.22;
     BV_Animate(player);
-    BV_Assert("fold-retracts-before-landing", player.frame == BV_ANIM_FOLD_C_L + 6);
+    BV_Assert("fold-retracts-before-landing", player.frame == BV_ANIM_FOLD_C_L + BV_ANIM_FOLD_C_L_COUNT - 1);
     BV_BlockTestRally(player);
     player.bv_anim_clip = BV_ANIM_BLOCK_L;
     BV_Assert("swept-offset-palm-contact", BV_FindBlock('30 2 94', '-30 2 94'));
@@ -68,7 +76,7 @@ void(entity player) BV_CheckBlockFold =
     BV_Assert("late-block-reaches-right-palm", BV_FindBlock('30 -5 94', '-30 -5 94'));
     BV_BlockContact(bv_ball.velocity);
     BV_Animate(player);
-    BV_Assert("late-block-withdraws-before-tape", player.frame == BV_ANIM_FOLD_C_R + 4);
+    BV_Assert("late-block-withdraws-before-tape", player.frame == BV_ANIM_FOLD_C_R + 3);
 };
 
 void(entity player) BV_CheckFormation =
@@ -81,7 +89,7 @@ void(entity player) BV_CheckFormation =
         player.origin_x < -155 && bv_partner.origin_y - player.origin_y > 100 &&
         player.bv_anim_clip == BV_ANIM_RECEIVE_READ && bv_partner.bv_anim_clip == BV_ANIM_RECEIVE_READ);
     BV_BeginPreparation(bv_server, 1);
-    time = time + BV_TossSpeed(bv_server) / autocvar_bv_gravity - 0.08;
+    time = time + BV_ServeTime(bv_server) - 0.08;
     BV_UpdateBots();
     BV_Animate(player);
     BV_Assert("both-receivers-split-before-contact", player.bv_anim_clip == BV_ANIM_SPLIT_STEP &&

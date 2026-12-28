@@ -26,7 +26,7 @@ MODELS = {
     "bv_athlete": ("Beach athlete", ("Home 1", "Home 2", "Away 1", "Away 2"), (0, 0, 15), 106,
                    "One skeleton and four kits. Game physics moves the entity; clips stay in place."),
     "bv_hands": ("First-person hands", ("Skin",), (14, 0, -2), 46,
-                 "Both hands share the athlete's clip timing, plus one wrist-away cut."),
+                 "Body and hands share the same clip timing, including both wrist turns."),
     "bv_ball": ("Volleyball", ("Ball",), (0, 0, 0), 10, "Ten curved panels with recessed seams, a dimpled cover and coral dot print."),
     "bv_net": ("Net and posts", ("Net",), (0, 0, 45), 330, "Three impact regions flex the cloth from either side."),
     "bv_plants": ("Palms and dune grass", ("Beach",), (0, -500, 60), 1500, "Each palm sways on its own joint."),
@@ -97,11 +97,14 @@ def stroke_reviews(manifest):
     for lane, label in (("", "front"), ("_l", "left"), ("_r", "right"), ("_low", "low")):
         strokes["Pass · "+label] = [("pass_load", 0), ("pass_swing"+lane, 1), ("pass"+lane, 1)]
     for label, touch, finish in (("front", "set_touch", "set"), ("split", "set_touch_split", "set_split"),
-                                 ("back", "set_touch", "back_set"), ("jump", "set_touch", "jump_set")):
+                                 ("back", "set_touch", "back_set"), ("jump", "set_touch", "jump_set"),
+                                 ("drift left", "set_touch", "drift_l"), ("drift right", "set_touch", "drift_r")):
         strokes["Set · "+label] = [("set_load", 0), (touch, 1), (finish, 1)]
     finish = [("spike", 1), ("attack_land", 0)]
     lifted = round(TAKEOFF_LIFT*(clips["takeoff"]["count"]-1))+1
     strokes["Hit · spike"] = [("approach", 0), ("takeoff", lifted), ("attack_swing", 1)] + finish
+    for shot, label in (("cut", "cut · thumb up"), ("cut_away", "wrist away · thumb down")):
+        strokes["Hit · "+label] = strokes["Hit · spike"][:-2] + [(shot, 1), ("attack_land", 0)]
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
         strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
         roof = "roof_"+("c" if lane == "_pike" else lane[1])
@@ -113,14 +116,38 @@ def stroke_reviews(manifest):
                 ("block_load", 0), ("block"+lane, 1, 8), (fold, 1), ("land", 4)]
     strokes["Receive · read and split"] = [("receive_read", 0), ("split_step", 1)]
     strokes["Serve · float"] = [("carry", 0), ("float_load", 1), ("float_serve", 1)]
-    strokes["Serve · jump topspin"] = [("carry", 0), ("jump_serve", 1)] + finish
+    strokes["Serve · jump topspin"] = [("carry", 0), ("jump_serve", 1), ("spike", 1), ("serve_land", 0), ("run", 0)]
     strokes["Dive · forward"] = [("dive", 0), ("getup", 1)]
     for side, label in (("l", "left"), ("r", "right")):
         strokes["Dive · "+label] = [("slide_"+side, 0), ("rise_"+side, 1)]
         balance = 0 if side == "l" else 1
-        strokes["Hit · brace "+label] = strokes["Hit · spike"][:-1] + [
-            ("balance", balance, balance+1), ("rise_"+side, 0)]
+        strokes["Hit · brace "+label] = strokes["Hit · spike"][:-2] + [
+            ("spike", 1, 13), ("air_balance", balance, balance+1), ("balance", balance, balance+1), ("rise_"+side, 0)]
     strokes["Set · running bump"] = [("pass_load", 0), ("pass_swing", 1), ("chase_bump", 1)]
+    low = [("pass_load", 0), ("pass_swing_low", 1)]
+    strokes["Defense · split and sit"] = [("receive_read", 0), ("split_step", 0, 8),
+                                         ("pass_swing_low", 0), ("dig", 0)]
+    strokes["Point · tap and separate"] = [("slap_up", 0), ("shoulder_tap", 0), ("backpedal", 0)]
+    strokes["Block · winning point"] = strokes["Block · center · two palms"] + [("block_win", 0)]
+    strokes["Pass · knee to approach"] = low + [("pass_low", 1, 4), ("knee_pop", 0), ("approach", 1)]
+    strokes["Pass · knee to stride"] = low + [("pass_low", 1, 4), ("knee_drive", 0), ("jog", 0)]
+    strokes["Save · low second ball"] = low + [("knee_save", 0), ("jog", 0)]
+    strokes["Block · pull off"] = [("block_load", 0, 4), ("peel", 0), ("receive_read", 0)]
+    for lane in ("l", "r"):
+        strokes["Receive · seam "+lane.upper()] = low[:-1] + [
+            ("pass_swing_low", 1, 4), ("seam_"+lane, 0), ("knee_drive", 0)]
+        strokes["Save · knee shuffle "+lane.upper()] = [
+            ("scoot_"+lane, 0), ("knee_save", 0), ("jog", 0)]
+        strokes["Save · third ball "+lane.upper()] = [
+            ("run", 0), ("runout_"+lane, 0), ("shuffle_"+lane, 0)]
+        strokes["Block · pursue "+lane.upper()] = [
+            ("block_load", 0), ("block_"+lane, 1), ("cross_"+lane, 0), ("run", 0)]
+        strokes["Save · overhead "+lane.upper()] = [
+            ("run", 0), ("high_save_"+lane, 0), ("shuffle_"+lane, 0), ("receive_read", 0)]
+        strokes["Defense · cross "+lane.upper()] = [
+            ("cross_"+lane, 0), ("shuffle_"+lane, 0), ("receive_read", 0)]
+    strokes["Set · cover hitter"] = [
+        ("set_load", 0), ("set_touch", 1), ("set", 1, 16), ("cover", 0), ("pass_low", 0)]
     reviews = []
     for name, parts in strokes.items():
         if not all(part[0] in clips for part in parts):
@@ -130,7 +157,19 @@ def stroke_reviews(manifest):
             clip = clips[key]
             end = stop[0] if stop else clip["count"]
             for frame in range(skip, end):
-                times.append(times[-1]+clip["seconds"]/(clip["count"]-1) if times else 0)
+                dt = clip["seconds"]/(clip["count"]-1)
+                if key == "jump_serve":
+                    # Full motion follows the game's default-gravity serve clock.
+                    # Keep the original 100 ms palm release and last 200 ms swing.
+                    if frame <= 9:
+                        dt = .1/9
+                    elif frame <= 15:
+                        dt = .6/6
+                    elif frame <= 25:
+                        dt = .24/10
+                    else:
+                        dt = .2/(clip["count"]-26)
+                times.append(times[-1]+dt if times else 0)
                 order.append(clip["start"]+frame)
         reviews.append(dict(name=name, order=order, times=times, count=len(order), seconds=times[-1],
                             note="Full motion in place. Choose an individual clip below to isolate a phase."))

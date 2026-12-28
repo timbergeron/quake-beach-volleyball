@@ -20,10 +20,21 @@ float(float value) BV_Smooth =
     return value * value * (3 - 2 * value);
 };
 
+// A float meets the standing palm at the apex. Topspin is struck on
+// descent after the approach. Scale both flight and jump with gravity.
+float(entity player) BV_ServeTime =
+{
+    local float gravity;
+    gravity = BV_Clamp(autocvar_bv_gravity, 100, 800);
+    if (player.bv_serve_style == BV_TOPSPIN_SERVE)
+        return 0.1 + 1.04 * sqrt(BV_GRAVITY / gravity);
+    return BV_TossSpeed(player) / gravity;
+};
+
 float(entity player) BV_ServeTiming =
 {
     local float peak, error;
-    peak = BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800);
+    peak = BV_ServeTime(player);
     error = fabs(time - player.bv_prepare_started - peak);
     return 1 - BV_Smooth((error - 0.07) / 0.3);
 };
@@ -33,8 +44,8 @@ float(entity player) BV_Charge =
     local float peak, age;
     age = time - player.bv_prepare_started;
     if (!player.bv_serve_contact) return BV_Clamp(age / 0.75, 0, 1);
-    peak = BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800);
-    /* The serve gauge rises toward the apex, then falls. Waiting longer
+    peak = BV_ServeTime(player);
+    /* The serve gauge rises toward contact, then falls. Waiting longer
      * cannot bank a maximum-power serve after the useful toss window.
      */
     return BV_Clamp(1 - fabs(age - peak) / peak, 0, 1);

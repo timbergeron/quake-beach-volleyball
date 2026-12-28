@@ -3,7 +3,7 @@
 [Back to the README](../README.md) · [Build and verification](development.md)
 
 Choose **Practice → Serve** in the arrival menu, then hold and release **LMB**
-near the top of the toss. Press **Escape** or **F1** to return to the menu.
+near the top of the default float toss. Press **Escape** or **F1** to return to the menu.
 **H** shows all court controls.
 
 ## Game menu
@@ -79,8 +79,9 @@ Aim before holding a shot button. Preparation stores your direction, allowing
 you to look upward and track the ball. Hold Shift while preparing to change
 that direction. For a cut, use **F** to bias an attack short, then turn the
 stored heading more than about 20° with **Shift + mouse** during preparation.
-Turning to the hitting side selects the wrist-away follow-through; the other
-direction selects the inward cut. Spin controls the subsequent curve separately.
+Turn toward your hitting side for **wrist away (thumb down)**. Turn across your
+body for a **cut (thumb up)**. The directions reverse for left-handed players.
+Spin controls the subsequent curve separately.
 
 Release when the ball reaches your hands. With C assistance enabled, you can
 keep holding: contact happens automatically only in the centre of physical hand
@@ -144,7 +145,7 @@ CSQC extension supplies native antialiased corners; older engines retain square
 panels. The original bitmap font and normal Quake font provide text fallbacks.
 
 Start with a serve: press R, move along the baseline, aim, and hold LMB to toss.
-The serve gauge rises toward the toss apex and then falls; the sweet spot is
+The serve gauge peaks at the intended contact time. The sweet spot is
 around 0.45 seconds for a float serve at default gravity. Release around
 0.35–0.55 seconds for a standing float, using the timing readout and
 SERVE SWEET SPOT cue. Early/late
@@ -154,9 +155,9 @@ and wheel arc for short/deep serves; extra depth can send the ball long.
 G selects the serve type before the toss. FLOAT uses a hard, low-spin contact
 with bounded lateral and vertical drift. Adding substantial Q/E sidespin
 suppresses the float effect. TOPSPIN uses a higher toss with forward spin and
-a faster downward bend. Jump about 0.1 seconds after the toss and strike around
-its 0.48-second apex for the fastest contact; a standing topspin contact loses
-pace. The type sets forward spin for serves; Z still controls other strokes. The opponent
+a faster downward bend. At default gravity, **jump about 0.78 seconds
+after pressing LMB** and **release around 1.14 seconds** as the ball comes
+down to the hitting shoulder. A standing topspin contact loses pace. The type sets forward spin for serves; Z still controls other strokes. The opponent
 mixes serve types between points. Receive drill (2) uses the G selection.
 The model rotates about the same world spin axis used by the flight forces.
 Float movement is a deterministic wake approximation with a new phase per
@@ -166,6 +167,11 @@ a ball- or wind-tunnel-calibrated aerodynamic model.
 Passes, sets, spikes, rolls, serves, and digs have distinct original contact
 sounds and a small camera pulse. Set `bv_contact_kick 0` in the console to
 disable the pulse, or use a value between 0 and 1 to reduce it.
+
+The first-person view lowers with the passing stance, approach, block load
+and landing. Set `bv_body_motion 0` for a steady view through those motions
+or choose a fraction of the default travel with a value from 0 to 1. Aim,
+reach and the dive camera stay the same.
 
 Drills automatically feed another ball shortly after landing. Setting feeds
 drop near you; attack mode moves you near the net. You can also set to yourself
@@ -189,11 +195,20 @@ for their set. The compact scoreboard shows both teams and a serving-side dot.
 Optional coaching tips call out receive, set, attack, block or cover.
 
 The server rolls the ball between both palms before the toss. The partner
-bends forward to signal behind the shorts and stays low through the strike. Both receivers start deep, open their arms on the toss and split step near
-serve contact. Opponents vary their serves between either receiver and the
+bends forward to signal behind the shorts and stays low through the strike. One receiver waits low while the other opens their arms early.
+Both split step near serve contact. On a bot jump serve, the server lands on
+one foot and runs in for the first block while the partner stays deep.
+On a float, the partner starts closer to the net. Opponents vary their serves between either receiver and the
 seam. On a close call, both bots step inward, then one yields and heads for
 the setting lane. A late call on a fast serve keeps both receivers low
-until the free player draws back. You keep control of your own movement.
+until the free player draws back. The receiver stretches one leg out
+and bends the inside knee under the ball. You keep control of your own movement.
+
+On a balanced low reception, the passer drives up from one knee without
+putting a hand down. A stretched seam save still needs a brace.
+A running jump setter carries momentum through release and lands on the
+leading foot. Bot setters give a late or recovering hitter a higher ball
+farther from the net. A hitter already in position gets a quicker set.
 
 After a pass with time to spare, the hitter moves wide, then curves into
 the approach. A setter chasing a deep pass can bump it back overhead.
@@ -216,9 +231,12 @@ reach estimate; collisions, dives and changes of direction can still save a shot
 A bot can turn and run beyond the sideline to rescue a playable team
 deflection. The route stays on its own side and leaves room for the post.
 When chasing a wide ball with LMB, reach with the leading hand on touch
-two. On three, join the forearms and angle the platform infield. Bots take
-a braking step after contact. A hard spike brings out a low dig with an
-early release of the wrists.
+two. A high ball within reach brings the hand overhead. If the ball drops
+too soon, the player reaches low. Bots run through an overhead save before
+braking and turning back. On three, join the forearms, angle the platform
+infield and run through the overhead finish. A setter can shuffle on one
+knee to lift a short second ball while staying low. A hard spike brings out a low dig with an early release of the
+wrists. The hardest drives push the receiver back into a seated hand brace.
 Receivers can make an emergency dive when ordinary movement would arrive late
 and a low dig is physically reachable. A dive commits to its original direction,
 lowers control and costs recovery time even when it misses. Dive while
@@ -268,6 +286,12 @@ opens the court to a delayed roll. Releasing RMB lowers the hands. RMB keeps
 its set/roll action during your team's possession and when receiving a serve.
 
 The front bot takes the block and the other player covers the open diagonal.
+The covering bot split-steps as the hitter strikes and can break into a pass
+immediately. A fast sideways approach by an airborne hitter can draw the
+defender toward the expected shot before contact. The attacking setter
+crouches beside the hitter to cover a short block rebound.
+A blocker chasing a live ball starts turning on the way down
+and steps into pursuit on landing.
 A covering bot reversing a lateral sprint can slide and brace with one hand.
 This costs no touch and leaves the next dive available.
 If you prepare a block, your blue partner covers behind you. Bots read the
@@ -290,9 +314,11 @@ outside the current rules simulation.
 
 The default match is first to seven, win by two. The winner serves next after
 a two-second pause. Bots finish landing before turning toward a teammate.
-Nearby winners can exchange a low hand slap. After a missed dig, a bot
-can step over to a teammate still on one knee for a low tap. You keep
-control of your view.
+After a winning block, the blocker draws both fists toward the chest.
+Nearby bots walk through a low hand slap after a win or a loss. Winners
+can follow it with a brief shoulder pat. After a missed dig, a bot can
+step over to a teammate still on one knee for a low tap. You keep control
+of your movement and view.
 You serve home points and the far back bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
 inactive during doubles. `bv_match_points` sets the next match's target (3–21),
 and `bv_bot_speed` sets the bots' top running speed (80–220 units/second, default 155).
@@ -319,8 +345,8 @@ Gravity defaults to 313.92 units/second². Player gravity follows the ball's
 gravity, while `server.cfg` sets sand movement speed, acceleration, and friction.
 Human and bot jumps lift the feet 65 cm, with takeoff speed scaled to gravity.
 At the apex the eyes stay below the tape and overhead hands reach about 3.06 m.
-For a jump topspin serve, toss first and jump shortly afterward; at default
-gravity the toss peaks around 0.48 seconds and the jump around 0.36 seconds.
+On a jump topspin serve the ball peaks before the jump. Allow about
+0.36 seconds from takeoff to contact at default gravity.
 Moving forward as you toss carries the topspin serve ahead. A bot steps
 into the jump behind the baseline and continues forward in flight.
 Shot velocity recipes are in `src/player.qc`, `src/serve.qc` and `src/receive.qc`; aerodynamic forces are in

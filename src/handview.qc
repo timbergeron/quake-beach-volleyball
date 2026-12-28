@@ -31,7 +31,7 @@ void() BV_HandVisualObserve =
     if (view == 4) frame = BV_AnimationFrame(BV_ANIM_FLOAT_LOAD, BV_ANIM_FLOAT_LOAD_COUNT, 0.5, FALSE);
     if (view == 5) frame = BV_AnimationFrame(BV_ANIM_FLOAT_SERVE, BV_ANIM_FLOAT_SERVE_COUNT, 0.2, FALSE);
     if (view == 6) frame = BV_AnimationFrame(BV_ANIM_CUT, BV_ANIM_CUT_COUNT, 0.25, FALSE);
-    if (view == 7) frame = BV_AnimationFrame(BV_VIEW_ANIM_CUT_AWAY, BV_ANIM_CUT_COUNT, 0.25, FALSE);
+    if (view == 7) frame = BV_AnimationFrame(BV_ANIM_CUT_AWAY, BV_ANIM_CUT_AWAY_COUNT, 0.25, FALSE);
     if (view == 8) frame = BV_ANIM_PASS_LOAD + BV_ANIM_PASS_LOAD_COUNT - 1;
     if (view == 9) frame = BV_ANIM_PASS;
     if (view == 10) frame = BV_ANIM_PASS_L + 5;

@@ -177,7 +177,7 @@ class PlayerAssets(unittest.TestCase):
         at = joints("spike", 1)
         self.assertGreater(at("hand.R")[1], 4)
         # Neither knee kicks up during a hit: the thighs hang and the feet stay level.
-        for name in ("attack_swing", "spike", "cut", "roll"):
+        for name in ("attack_swing", "spike", "cut", "cut_away", "roll"):
             for i in range(11):
                 at = joints(name, i/10)
                 for side in (".L", ".R"):
@@ -194,8 +194,8 @@ class PlayerAssets(unittest.TestCase):
         ours, theirs = joints("jump_serve", .25/serve.seconds), joints("attack_load", 0)
         for joint in ("hand.L", "hand.R", "foot.L", "foot.R"):
             self.assertLess(math.dist(ours(joint), theirs(joint)), .5, joint)
-        for i in range(10, 30):
-            at = joints("jump_serve", i/29)
+        for i in range(round(player.JUMP_LOAD/serve.seconds*(serve.count-1)), serve.count):
+            at = joints("jump_serve", i/(serve.count-1))
             for side in (".L", ".R"):
                 self.assertLess(at("foot"+side)[0]-at("upperleg"+side)[0], 6, (side, i))
         # Left foot first, by a moment, then both share the landing.
@@ -347,7 +347,7 @@ class PlayerAssets(unittest.TestCase):
         self.assertGreater(min(before[-5:]+after[:6]), 200)
         # A limb the engine blends in a straight line keeps its length only if
         # neighbouring poses are close.
-        for name in ("approach", "takeoff", "attack_swing", "spike", "roll", "cut", "jump_serve", "float_serve"):
+        for name in ("approach", "takeoff", "attack_swing", "spike", "roll", "cut", "cut_away", "jump_serve", "float_serve"):
             for side in (".L", ".R"):
                 points = path(name, ["upperarm"+side, "lowerarm"+side, "hand"+side])
                 if name == "jump_serve":        # The engine blends straight to the release.

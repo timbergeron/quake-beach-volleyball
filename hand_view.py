@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import zlib
 
-from player_assets import HERE, CLIPS, FRAME_COUNT, release_pose
+from player_assets import HERE, CLIPS, release_pose
 from run import stage_runtime
 from test_mod import UNATTENDED, render_environment
 
@@ -48,7 +48,7 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("float-toss", at("float_load", .5)),
             ("float-contact", at("float_serve", .2)),
             ("cut-inward", at("cut", .25)),
-            ("cut-away", FRAME_COUNT+at("cut", .25)-clips["cut"].start),
+            ("cut-away", at("cut_away", .25)),
             ("pass-joined", clips["pass_load"].start+clips["pass_load"].count-1),
             ("pass-contact", clips["pass"].start),
             ("pass-left", clips["pass_l"].start+5),

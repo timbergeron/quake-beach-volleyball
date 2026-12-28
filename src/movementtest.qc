@@ -69,10 +69,36 @@ void(entity player, float gravity) BV_CheckFloatApex =
         vlen(bv_ball.origin - player.origin - BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE)) < 0.1);
 };
 
+void(entity player, float gravity) BV_CheckHighToss =
+{
+    local vector palm;
+    local float crest, turns, speed;
+    BV_TestReset(player);
+    autocvar_bv_gravity = gravity;
+    player.bv_serve_style = BV_TOPSPIN_SERVE;
+    player.bv_assisted = FALSE;
+    BV_BeginPreparation(player, 1);
+    palm = BV_ReboundPoint(BV_ANIM_SPIKE, FALSE);
+    palm_y = palm_y * BV_HandSign(player);
+    palm = player.origin + palm + '0 0 1' * BV_JUMP_HEIGHT;
+    crest = turns = 0;
+    while (bv_toss_actor != world && bv_live_time < 2.2)
+    {
+        speed = bv_ball.velocity_z;
+        BV_BallStep(BV_STEP);
+        if (bv_ball.origin_z > crest) crest = bv_ball.origin_z;
+        if (speed > 0 && bv_ball.velocity_z <= 0) turns = turns + 1;
+    }
+    BV_Assert("one-crest-above-hitting-hand", turns == 1 && crest > palm_z + 18);
+    BV_Assert("gravity-keeps-jump-serve-in-reach", bv_toss_actor == world &&
+        bv_ball.velocity_z < 0 && fabs(bv_live_time - BV_ServeTime(player)) < BV_STEP &&
+        vlen(bv_ball.origin - palm) < 2);
+};
+
 void(entity player, float step, float shank) BV_CheckMovingSet =
 {
     local entity setter;
-    local float i, plan, gather, window, knee, compressed;
+    local float i, plan, gather, window, knee, compressed, first_step, second_step;
     local vector entry, offset;
     bv_serving_team = -1;
     BV_MatchServe();
@@ -93,7 +119,7 @@ void(entity player, float step, float shank) BV_CheckMovingSet =
     }
     bv_accumulator = 0;
     frametime = step;
-    i = plan = gather = window = 0;
+    i = plan = gather = window = first_step = second_step = 0;
     while (i < 1.2 && bv_last_player == player && bv_ball_state == BV_LIVE)
     {
         if (i + 0.0001 >= plan)
@@ -102,7 +128,12 @@ void(entity player, float step, float shank) BV_CheckMovingSet =
             plan = plan + 0.08;
         }
         BV_MoveBot(setter);
-        if (setter.bv_anim_clip == BV_ANIM_SET_LOAD && vlen(setter.velocity) > 30) gather = 1;
+        if (setter.bv_anim_clip == BV_ANIM_SET_LOAD)
+        {
+            if (vlen(setter.velocity) > 30) gather = 1;
+            if (setter.frame <= BV_ANIM_SET_LOAD + 3) first_step = TRUE;
+            if (first_step && setter.frame >= BV_ANIM_SET_LOAD + 5) second_step = TRUE;
+        }
         if (setter.bv_anim_clip == BV_ANIM_SET_TOUCH || setter.bv_anim_clip == BV_ANIM_SET_TOUCH_SPLIT)
             window = 1;
         BV_UpdateBall();
@@ -124,8 +155,17 @@ void(entity player, float step, float shank) BV_CheckMovingSet =
         time = time + 0.12;
         BV_Animate(setter);
         BV_Assert("knee-lift-before-turn", knee == BV_ANIM_CHASE_BUMP + 1 && setter.frame == knee + 1);
+        time = time + 0.12;
+        setter.velocity = '-82 0 0';
+        BV_Animate(setter);
+        BV_Assert("running-bump-opens-before-stride", setter.frame == BV_ANIM_CHASE_BUMP + 3 &&
+            setter.weaponframe == setter.frame);
+        time = time + 0.23;
+        BV_Animate(setter);
+        BV_Assert("running-bump-returns-to-footwork", setter.bv_anim_clip != BV_ANIM_CHASE_BUMP);
         return;
     }
+    BV_Assert("setter-adjusts-both-feet", first_step && second_step && window);
     BV_Assert("moving-gather-before-dish", gather && window && bv_touch_actor == setter &&
         bv_touches == 2 && setter.bv_kind == BV_SET && bv_display_kind == BV_SET);
     i = 0;
@@ -205,7 +245,12 @@ void(entity player, float step, float sign) BV_CheckLanding =
     frametime = step;
     BV_MoveBot(player);
     BV_Assert("post-hit-air-drift", player.velocity_x == drift_x && player.velocity_y == drift_y);
-    time = time + 0.38;
+    time = time + 0.23;
+    player.velocity_z = -68;
+    BV_Animate(player);
+    BV_Assert("kick-starts-above-sand", (sign && player.frame == BV_ANIM_AIR_BALANCE + (sign < 0)) ||
+        (!sign && player.bv_anim_clip != BV_ANIM_AIR_BALANCE));
+    time = time + 0.15;
     player.flags = player.flags | FL_ONGROUND;
     setorigin(player, '-85 0 24');
     plant = player.origin;
@@ -335,6 +380,205 @@ void(float side, float left, float step) BV_CheckCloseSteps =
     BV_MatchServe();
 };
 
+void(entity player, float step) BV_CheckBlockRise =
+{
+    local float i, found, previous;
+    BV_BlockTestRally(player);
+    player.bv_takeoff_at = player.bv_block_started = time;
+    frametime = step;
+    previous = -30;
+    i = 0;
+    while (i <= 0.3001)
+    {
+        BV_Animate(player);
+        if (fabs(i - 0.10) < 0.001)
+            BV_Assert("hands-rise-before-press", player.frame == BV_ANIM_BLOCK_PIKE + 4);
+        if (i >= 0.1999)
+        {
+            if (fabs(i - 0.20) < 0.001)
+                BV_Assert("rising-block-behind-tape", player.frame == BV_ANIM_BLOCK_PIKE + 7 &&
+                    !BV_FindBlock('30 5 94', '-2 5 94'));
+            found = BV_FindBlock('30 5 94', '-30 5 94');
+            if (!found || bv_block_point_x < previous - 0.01) previous = 100;
+            else previous = bv_block_point_x;
+            dprint("BEACH PRESS ", ftos(i), " ", ftos(bv_block_point_x + 22), "\n");
+        }
+        time = time + step;
+        i = i + step;
+    }
+    BV_Assert("press-reaches-tape-progressively", fabs(previous) < 0.01);
+};
+
+void(entity player, float step) BV_CheckDefenseRead =
+{
+    local entity front;
+    BV_BlockTestRally(player);
+    front = bv_partner;
+    BV_ResetActor(player, '-180 -45 24');
+    BV_ResetActor(front, '-22 0 24');
+    frametime = step;
+    bv_touches = 2;
+    setorigin(bv_ball, '140 0 120');
+    bv_ball.velocity = '0 0 -50';
+    BV_PlanDefense(-1);
+    BV_Animate(front);
+    BV_Assert("deep-set-pulls-blocker", front.bv_defense_role == 1 && !front.bv_blocking &&
+        front.bv_goal_x < -65 && front.bv_anim_clip == BV_ANIM_PEEL);
+    time = time + 0.29;
+    BV_PlanDefense(-1);
+    BV_Animate(front);
+    BV_Assert("pull-does-not-restart", front.frame >= BV_ANIM_PEEL + 3 &&
+        !BV_FindBlock('30 0 94', '-30 0 94'));
+    setorigin(bv_ball, '65 0 140');
+    BV_PlanDefense(-1);
+    BV_Assert("tight-set-restores-block", !front.bv_peel_until && front.bv_blocking);
+    BV_ResetActor(front, '-22 0 24');
+    bv_touches = 1;
+    player.bv_defense_role = 0;
+    bv_touch_was_block = FALSE;
+    setorigin(bv_ball, '50 74 106');
+    setorigin(bv_opponent2, '55 74 40');
+    bv_opponent2.flags = bv_opponent2.flags - (bv_opponent2.flags & FL_ONGROUND);
+    BV_PlanDefense(-1);
+    BV_Assert("late-jump-outside-lane-pulls-blocker", front.bv_peel_until > time &&
+        !front.bv_blocking && front.bv_goal_y > 42);
+
+    player.v_angle_y = 0;
+    player.velocity = '0 135 0';
+    BV_Animate(player);
+    BV_Assert("cross-left-on-pursuit", player.bv_anim_clip == BV_ANIM_CROSS_L);
+    time = time + 0.11;
+    player.velocity_y = 102;
+    BV_Animate(player);
+    BV_Assert("keep-cross-through-small-slowdown", player.bv_anim_clip == BV_ANIM_CROSS_L);
+    time = time + 0.06;
+    player.velocity_y = 68;
+    BV_Animate(player);
+    BV_Assert("shuffle-out-of-cross", player.bv_anim_clip == BV_ANIM_SHUFFLE_L);
+    time = time + 0.11;
+    player.velocity_y = 0;
+    BV_Animate(player);
+    BV_Assert("cross-brakes-into-read", player.bv_anim_clip == BV_ANIM_RECEIVE_READ);
+    time = time + 0.12;
+    player.velocity_y = -136;
+    BV_Animate(player);
+    BV_Assert("cross-right-on-pursuit", player.bv_anim_clip == BV_ANIM_CROSS_R);
+};
+
+void(entity player, float step) BV_CheckKneeSave =
+{
+    local entity runner;
+    local float i, plan, gather, brace, shift;
+    BV_BlockTestRally(player);
+    BV_ResetActor(player, '-150 42 24');
+    bv_touches = 1;
+    bv_touch_team = -1;
+    bv_touch_actor = bv_last_player = player;
+    runner = bv_partner;
+    BV_ResetActor(runner, '-108 0 24');
+    runner.angles_y = runner.v_angle_y = runner.bv_body_yaw = 0;
+    shift = 9;
+    if (step < 0.015) shift = -9;
+    setorigin(bv_ball, '-72 0 52' + '0 1 0' * shift);
+    bv_ball.velocity = '0 0 -48';
+    bv_ball_spin = '0 0 0';
+    bv_ball_float = 0;
+    bv_accumulator = 0;
+    frametime = step;
+    i = plan = gather = brace = 0;
+    while (i < 0.6 && bv_touches == 1 && bv_ball_state == BV_LIVE)
+    {
+        if (i + 0.0001 >= plan)
+        {
+            BV_PlanBot(runner, -1, TRUE);
+            plan = plan + 0.08;
+        }
+        BV_MoveBot(runner);
+        if (runner.frame == BV_ANIM_SCOOT_L && shift > 0) brace = TRUE;
+        if (runner.frame == BV_ANIM_SCOOT_R && shift < 0) brace = TRUE;
+        if (brace && runner.frame == runner.bv_scoot + 1 && runner.origin_x > -106) gather = TRUE;
+        BV_UpdateBall();
+        time = time + step;
+        i = i + step;
+    }
+    BV_Animate(runner);
+    BV_Assert("knee-shuffle-into-gather", brace && gather);
+    BV_Assert("low-second-ball-reaches-platform", gather && bv_touch_actor == runner &&
+        bv_touches == 2 && runner.bv_kind == BV_PASS && bv_ball.velocity_z > 120 &&
+        runner.frame == BV_ANIM_KNEE_SAVE && bv_display_frame == runner.frame);
+    time = time + 0.30;
+    BV_PlanBot(runner, -1, TRUE);
+    BV_MoveBot(runner);
+    BV_Assert("save-braces-before-pursuit", runner.frame == BV_ANIM_KNEE_SAVE + 3);
+    time = time + 0.28;
+    BV_MoveBot(runner);
+    BV_Assert("save-returns-to-play", runner.bv_anim_clip != BV_ANIM_KNEE_SAVE && vlen(runner.velocity) > 0);
+};
+
+void(entity player, float step) BV_CheckRecovery =
+{
+    local float motion, i;
+    local vector aim, start;
+    BV_BlockTestRally(player);
+    BV_ResetActor(player, '-110 0 24');
+    frametime = step;
+    player.bv_kind = BV_PASS;
+    player.bv_pass_lane = BV_LANE_LOW;
+    player.bv_finish_started = player.bv_last_contact = time - 0.41;
+    player.velocity = '86 0 0';
+    BV_Animate(player);
+    BV_Assert("low-pass-holds-brace", player.frame == BV_ANIM_KNEE_DRIVE + 2 &&
+        player.weaponframe == player.frame);
+    time = time + 0.21;
+    BV_Animate(player);
+    BV_Assert("leg-drives-before-stride", player.frame == BV_ANIM_KNEE_DRIVE + 4);
+    time = time + 0.12;
+    BV_Animate(player);
+    BV_Assert("low-pass-resumes-stride", player.bv_anim_clip == BV_ANIM_JOG);
+    player.bv_kind = BV_SET;
+    player.bv_pass_lane = 0;
+    player.bv_covering = TRUE;
+    player.bv_finish_started = player.bv_last_contact = time - 0.24;
+    BV_Animate(player);
+    BV_Assert("setter-holds-into-cover", player.frame == BV_ANIM_SET + 9);
+    time = time + 0.18;
+    BV_Animate(player);
+    BV_Assert("setter-folds-into-cover", player.frame == BV_ANIM_SET + 14);
+    time = time + 0.11;
+    BV_Animate(player);
+    BV_Assert("setter-leaves-release", !player.bv_finish_started && player.bv_anim_clip == BV_ANIM_JOG);
+
+    motion = autocvar_bv_body_motion;
+    autocvar_bv_body_motion = 1;
+    player.view_ofs = '0 0 27';
+    start = player.origin;
+    aim = player.v_angle;
+    player.bv_anim_clip = BV_ANIM_APPROACH;
+    player.frame = BV_ANIM_APPROACH + 20;
+    BV_UpdateEyes(player);
+    BV_Assert("approach-eye-rate-limited", fabs(27 - player.view_ofs_z - 32 * step) < 0.01);
+    i = 0;
+    while (i < 0.12) { BV_UpdateEyes(player); i = i + step; }
+    BV_Assert("eyes-lower-with-close", fabs(player.view_ofs_z - 23.8) < 0.1);
+    player.bv_anim_clip = BV_ANIM_BLOCK_LOAD;
+    player.frame = BV_ANIM_BLOCK_LOAD + 3;
+    BV_UpdateEyes(player);
+    BV_Assert("eyes-follow-block-load", player.view_ofs_z < 23.6);
+    player.bv_anim_clip = BV_ANIM_PASS_LOW;
+    BV_UpdateEyes(player);
+    BV_Assert("eyes-follow-pass", fabs(player.view_ofs_z - 23.4) < 0.1);
+    player.bv_anim_clip = BV_ANIM_LAND;
+    player.bv_anim_started = time - 0.12;
+    BV_UpdateEyes(player);
+    BV_Assert("eyes-absorb-landing", player.view_ofs_z > 23.6 && player.view_ofs_z < 24.3);
+    autocvar_bv_body_motion = 0;
+    i = 0;
+    while (i < 0.16) { BV_UpdateEyes(player); i = i + step; }
+    BV_Assert("steady-camera-preserves-aim", player.view_ofs == '0 0 27' &&
+        player.origin == start && player.v_angle == aim);
+    autocvar_bv_body_motion = motion;
+};
+
 void(entity player) BV_RunMovementTests =
 {
     local float saved, step, accumulator, gravity;
@@ -352,8 +596,27 @@ void(entity player) BV_RunMovementTests =
     gravity = autocvar_bv_gravity;
     BV_CheckFloatApex(player, 100);
     BV_CheckFloatApex(player, 800);
+    BV_CheckHighToss(player, 100);
+    autocvar_bv_left_handed = 1;
+    BV_CheckHighToss(player, 800);
+    autocvar_bv_left_handed = 0;
     autocvar_bv_gravity = gravity;
     BV_StartMatch(player);
+    BV_ReportReach(BV_ANIM_KNEE_SAVE);
+    BV_ReportReach(BV_ANIM_SEAM_L);
+    BV_ReportReach(BV_ANIM_SEAM_R);
+    BV_ReportReach(BV_ANIM_HIGH_SAVE_L);
+    BV_ReportReach(BV_ANIM_HIGH_SAVE_R);
+    BV_CheckTransitions(player, 0.02, 1);
+    BV_CheckTransitions(player, 0.01, -1);
+    BV_CheckBlockRise(player, 0.02);
+    BV_CheckBlockRise(player, 0.01);
+    BV_CheckDefenseRead(player, 0.02);
+    BV_CheckDefenseRead(player, 0.01);
+    BV_CheckKneeSave(player, 0.02);
+    BV_CheckKneeSave(player, 0.01);
+    BV_CheckRecovery(player, 0.02);
+    BV_CheckRecovery(player, 0.01);
     BV_BlockTestRally(player);
     BV_Assert("both-palms-cover-center", BV_FindBlock('30 0 94', '-30 0 94') && !bv_block_hand);
     BV_BlockContact('-500 0 0');

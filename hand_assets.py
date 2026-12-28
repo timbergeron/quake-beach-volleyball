@@ -16,8 +16,8 @@ from pathlib import Path
 
 from anatomy_mesh import refine_quads, triangulate
 from athlete_rig import about, align, axis_rotation, euler, tuck_thumb
-from player_assets import REGRIP, HERE, CLIPS, FPS, FRAME_COUNT, add, sub, mul, dot, cross, unit, mix, rotate, smooth, flow, grip_angles
-from player_assets import (SWING_SECONDS, ATTACK_SECONDS, PALM_RELEASE, FLOAT_TOSS_SECONDS, JUMP_TOSS_SECONDS,
+from player_assets import REGRIP, HERE, FPS, FRAME_COUNT, cut_turn, add, sub, mul, dot, cross, unit, mix, rotate, smooth, flow, grip_angles
+from player_assets import (SWING_SECONDS, ATTACK_SECONDS, PALM_RELEASE, FLOAT_TOSS_SECONDS, JUMP_TOSS_SECONDS, JUMP_LOAD,
                            TAKEOFF_DRIVE, TAKEOFF_LIFT)
 from player_assets import SET_WINDOW_ANGLES, SET_PUSH_ANGLES, SET_BACK_ANGLES
 from kit_texture import noise
@@ -29,8 +29,6 @@ from iqmharness.quality import save_json
 from motion_contract import export_pair, stroke_contract
 from iqmharness.skin import add_cull_bounds, halfway, merge, reduce_weights, route_weights
 
-CUT_CLIP = next(c for c in CLIPS if c.name == "cut")
-HAND_FRAME_COUNT = FRAME_COUNT + CUT_CLIP.count
 VIEW_EXTENSION_SCALE = .74
 FOREARM_LENGTH = 26
 ELBOW = (8, 11.5, -15)          # Natural elbow anchor below/outside camera.
@@ -38,13 +36,12 @@ SIDES = ((1, ".L"), (-1, ".R"))
 FINGERS = [f"finger{f}-{j}" for f in range(1, 6) for j in range(1, 4)]
 # Knuckle and middle joints bend furthest, so each gets a halfway helper.
 KNUCKLES = [f"finger{f}-{j}" for f in range(1, 6) for j in (1, 2)]
-CONTRACT = dict(frames=HAND_FRAME_COUNT, skins=1, triangle_budget=60000)
+CONTRACT = dict(frames=FRAME_COUNT, skins=1, triangle_budget=60000)
 
 
 def hand_manifest():
     from player_assets import animation_manifest
     manifest = animation_manifest()
-    manifest["frames"] = HAND_FRAME_COUNT
     notes = dict(
         ready="Relax the arms below the camera between touches.",
         pass_load="Wait below the camera and join the platform on the last step.",
@@ -58,13 +55,10 @@ def hand_manifest():
         attack_swing="The hitting hand drops back behind the head, then whips over the top as the left hand pulls down.",
         spike="The wrist snaps through and the hitting hand crosses to the left hip.",
         attack_land="Hands stay across the body through the landing, then return to ready.",
-        cut="Forearm and wrist turn inward; the hitting arm follows across the body.")
+        cut="Turn thumb up across the ball.", cut_away="Turn thumb down to the hitting side.")
     for clip in manifest["clips"]:
         if clip["name"] in notes:
             clip["note"] = notes[clip["name"]]
-    manifest["clips"].append(dict(name="cut_away", start=FRAME_COUNT,
-        count=CUT_CLIP.count, seconds=CUT_CLIP.seconds, loop=False, contact=0,
-        note="Wrist-away cut: forearm turns outward and follows to the hitting side."))
     return manifest
 
 
@@ -143,17 +137,23 @@ def motion(clip, t, side):
     float_back = ((7, -10, 8), (-142, 8, -10), (5, 7, 4), 3.0, 10, (11, -14, -8))
     float_strike = ((21.8, -3.4, 6.8), (-91, 2, 0), (3, 5, 2), -5.8, 10, (18.8, -8.2, -11.2))
     float_follow = ((24.2, -2.6, 4.6), (-82, 2, 2), (4, 6, 3), -5.2, 10, (19.5, -7.5, -11.8))
-    cut_strike = ((21.5, -1.5, 7.0), (-86, 22, 14), (7, 11, 6), -4.8, 12, (17.8, -7.2, -10.5))
-    cut_follow = ((22.2, 5.6, -1.6), (-8, 34, 28), (16, 22, 12), -4.2, 14, (13.8, -2.8, -13.0))
     keys = [(0, neutral), (1, neutral)]
     keep_y = False
     cradle = ((13, side*3.6, -10.5), (0, -144*side, -16*side), (10, 15, 7),
               3, 5, (6, side*10, -18))
     if clip == "carry":
-        wrist, angles = ("left", "lh") if side > 0 else ("right", "rh")
-        turn = math.sin(math.pi*t)**2
-        return (mix(cradle[0], add(REGRIP[wrist], (0, 0, -27)), turn),
-                mix(cradle[1], REGRIP[angles], turn), *cradle[2:])
+        def grip(sign):
+            name, rotation = ("left", "lh") if sign > 0 else ("right", "rh")
+            x, y, z = REGRIP[name]
+            pitch, roll, yaw = REGRIP[rotation]
+            return ((x, y*side*sign, z-27), (pitch, roll*side*sign, yaw*side*sign), *cradle[2:])
+        return flow([(0, cradle), (1/3, grip(side)), (2/3, grip(-side)), (1, cradle)], t)
+    if clip.startswith("high_save_"):
+        if clip.endswith("_l") != (side > 0):
+            return neutral
+        reach = ((22, side*7, 11), (0, -side*148, -side*6), (18, 23, 14), 2, 14, (12, side*10, -8))
+        flick = ((17, side*9, 11), (-22, -side*144, -side*8), *reach[2:])
+        return flow([(0, compact(reach)), (1/3, compact(flick)), (2/3, gather), (1, neutral)], t)
     if clip.startswith("save_"):
         if clip.endswith("_l") != (side > 0):
             return neutral
@@ -161,12 +161,37 @@ def motion(clip, t, side):
         scoop = (add(reach[0], (-1, 0, 7)), (-18, -side*148, -side*6), *reach[2:])
         return flow([(0, compact(reach)), (1/3, compact(scoop)), (2/3, neutral), (1, neutral)], t)
     if clip.startswith("runout_"):
-        return motion("pass"+clip[-2:], min(1, t*1.35), side)
+        lane = "pass"+clip[-2:]
+        return flow([(0, motion(lane, 0, side)), (.25, motion(lane, .25, side)),
+                     (.5, motion("bump_set", .18, side)), (.75, motion("bump_set", .36, side)),
+                     (1, neutral)], t)
+    if clip.startswith("seam_"):
+        return motion("pass_low", t*.4, side)
+    if clip.startswith("scoot_"):
+        return flow([(0, motion("rise"+clip[-2:], 0, side)), (1, motion("pass_low", 0, side))], t)
+    if clip == "air_balance":
+        return rest
+    if clip == "cover":
+        return flow([(0, neutral), (1, compact(gather))], t)
+    if clip == "knee_pop":
+        return flow([(0, motion("pass_low", .4, side)), (1/3, compact(gather)), (1, neutral)], t)
+    if clip in ("knee_drive", "knee_save"):
+        # Keep the rebound on the low passing grip before the support hand opens.
+        impact = motion("pass_low", 0, side)
+        lift = motion("pass_low", .4, side)
+        brace = motion("rise_r", 0, side)
+        if clip == "knee_save":
+            return flow([(0, impact), (.2, lift), (.6, brace), (1, neutral)], t)
+        return flow([(0, lift), (.4, brace), (.6, brace), (1, neutral)], t)
+    if clip == "peel":
+        return flow([(0, compact(gather)), (.5, neutral), (1, neutral)], t)
     if clip in ("dig", "yield"):
         apart = ((14, side*6, -10), (12, -side*86, -side*8), (15, 20, 15), -2, 16, (6, side*10, -14))
         if clip == "yield":
             return flow([(0, compact(apart)), (.5, neutral), (1, neutral)], t)
-        return flow([(0, motion("pass_low", 0, side)), (1/3, compact(apart)), (2/3, neutral), (1, neutral)], t)
+        up = ((16, side*8, 9), (-30, -side*85, 0), *apart[2:])
+        return flow([(0, motion("pass_low", 0, side)), (.2, compact(apart)), (.4, compact(up)),
+                     (.6, motion("rise_r", 0, side)), (.8, neutral), (1, neutral)], t)
     if clip == "ready":
         breathe = (add(neutral[0], (0, 0, .4)), *neutral[1:5], add(elbow_neutral, (0, 0, .3)))
         keys = [(0, neutral), (.5, breathe), (1, neutral)]
@@ -174,7 +199,7 @@ def motion(clip, t, side):
         keys = [(0, neutral), (.42, gather), (1, window)]
     elif clip.startswith("set_touch"):
         keys = [(0, window), (1, dish)]
-    elif clip == "jump_set":
+    elif clip in ("jump_set", "drift_l", "drift_r"):
         keys = [(0, dish), (.24, release), (.55, release), (1, neutral)]
     elif clip in ("set", "set_split", "back_set"):
         # Extend through the ball, hold the reach, then fold past the face.
@@ -201,22 +226,41 @@ def motion(clip, t, side):
     elif clip == "balance":
         return motion("rise_l" if t < .5 else "rise_r", 0, side)
     elif clip == "chase_bump":
-        return motion("bump_set", flow([(0, 0), (1/3, .18), (2/3, .36), (1, 1)], t), side)
+        high = motion("bump_set", .18, side)
+        opened = ((10, side*14, 9), (-42, -side*60, 0), *high[2:])
+        return flow([(0, motion("bump_set", 0, side)), (.2, high), (.4, motion("bump_set", .36, side)),
+                     (.6, opened), (.8, gather), (1, neutral)], t)
     elif clip == "attack_land":
         keys = [(0, rest), (.3, rest), (1, neutral)]
     elif clip == "jump_serve":
         flick = ((18.2, -1.9, 12.2), (38, 155, 4), (3, 6, 3), 2, 12, (12, -10, -12))
-        # The flick follows the ball up, meets the left hand at the top and draws.
+        # Drop the tossing hand outside the cheek and swing both arms through.
         keys = stroke([(-JUMP_TOSS_SECONDS, cradle), (PALM_RELEASE-JUMP_TOSS_SECONDS, flick if side < 0 else backswing),
-                       *([] if side < 0 else [(.155-JUMP_TOSS_SECONDS, sweep)]), (.2-JUMP_TOSS_SECONDS, lift)] + hit, -JUMP_TOSS_SECONDS, 0)
+                       (JUMP_LOAD-JUMP_TOSS_SECONDS, backswing), (.195-JUMP_TOSS_SECONDS, sweep),
+                       (.225-JUMP_TOSS_SECONDS, lift)] + hit, -JUMP_TOSS_SECONDS, 0)
     elif clip in ("cut", "cut_away"):
-        if clip == "cut_away":
-            # Wrist-away cut: clean open outward-right wrist follow-through aligned with forearm.
-            cut_strike = ((21.5, -6.2, 7.0), (-84, -22, -16), (6, 10, 5), -4.8, 12, (17.0, -12.0, -10.5))
-            cut_follow = ((22.2, -9.8, .4), (-34, -38, -22), (10, 14, 8), -3.8, 12, (13.8, -15.5, -12.0))
-        # The wrist turns on the ball, straight out of the same swing.
-        turned = [(0, strike), (.04, cut_strike), (.14, cut_follow), (.3, cut_follow), (.5, rest)]
-        keys = stroke(swing[:-1]+(turned if side < 0 else [(0, strike), (.16, follow), (.5, rest)]), 0, ATTACK_SECONDS)
+        if side > 0:
+            return motion("spike", t, side)
+        away = clip == "cut_away"
+        direction = -1 if away else 1
+        # Carry the elbow under the wrist, then let the fingers curl as
+        # the hand slows. The thumb edge turns with the whole forearm.
+        brush = ((23, -3.6+direction*2.8, 6), strike[1], (6, 9, 5), .8, -4,
+                 (16, -6, -9))
+        turn = ((22, -2+direction*7, 1.6), strike[1], (10, 16, 8), .5, -10,
+                (13, -3, -8.5))
+        drop = ((18, -3+direction*8, -9), strike[1], (15, 21, 12), -2, 13,
+                (10, -5, -13))
+        keys = [(0, strike), (.065, brush), (.15, turn), (.31, drop), (ATTACK_SECONDS, rest)]
+        seconds = t*ATTACK_SECONDS
+        wrist, _, *fingers = flow(keys, seconds)
+        pitch, roll, yaw = cut_turn(away, seconds, strike[1], rest[1])
+        # Seen along the forearm, the outside brush would hide behind the
+        # wrist. Open the silhouette through the turn only, leaving both
+        # ends of the stroke aligned with the ordinary spike.
+        reveal = flow([(0, 0), (.04, .18), (.13, 1), (.22, .72), (.34, 0)], seconds)
+        angles = pitch, roll + direction*8*reveal, yaw + direction*(27 if away else 12)*reveal
+        return compact((wrist, angles, *fingers))
     elif clip in ("spike", "roll"):
         if clip == "roll":
             roll_strike = (((21.2, -3.4, 7.2), (-62, 6, -6), (9, 14, 8), -4.5, 11, (15.5, -9.2, -10.2)) if side < 0 else strike)
@@ -237,10 +281,11 @@ def motion(clip, t, side):
             keys = [(0, guard), (.22, reach), (.47, press), (.72, press), (.84, reach), (1, neutral)]
             if clip.startswith(("fold_", "roof_")):
                 hit = clip.startswith("roof_") or side == (1 if clip.endswith("_l") else -1)
-                wrist = ((19.8, side*(4.5 if hit else 6)+lane*5.5, 7.9 if hit else 9),
+                wrist = ((19.8 if hit else 16, side*(3.6 if hit else 5.4)+lane*5.5, 7.9 if hit else 11),
                          (-18 if hit else -54, side*4-lane*5, -side*10-lane*6),
-                         (7, 10, 5), 10, -14, press[-1])
-                keys = [(0, press), (.32, wrist), (.55, wrist), (.8, reach), (1, guard)]
+                         (19, 24, 15) if hit else (7, 10, 5), 8, -14, press[-1])
+                out = ((13, side*14, 0), *guard[1:])
+                keys = [(0, press), (.25, wrist), (.5, wrist), (.75, reach), (1, out)]
     elif clip == "getup":
         start = motion("dive", 1, side)
         brace = compact(((14, side*9, -11), (8, 0, 0), (6, 9, 4), 5, 4, (5, side*10, -16)))
@@ -261,7 +306,7 @@ def motion(clip, t, side):
             if t <= .64:
                 return tuple(mix(x, y, smooth(t/.42)) for x, y in zip(start, reach))
             return tuple(mix(x, y, smooth((t-.64)/.36)) for x, y in zip(reach, compact(brace)))
-    elif clip.startswith("pass") or clip in ("bump_set", "peel", "dive", "pancake", "poke"):
+    elif clip.startswith("pass") or clip in ("bump_set", "dive", "pancake", "poke"):
         # Supinate both forearms before joining. Offset the cupping hand
         # slightly forward, then carry the grip and elbows as a unit.
         keep_y = clip.startswith("pass") or clip in ("bump_set", "dive", "pancake")
@@ -292,14 +337,16 @@ def motion(clip, t, side):
             overhead = (add(overhead[0], (-1.6, 0, 10.5)), grip_angles(-45, -side*123), *overhead[2:5], add(overhead[5], (1.5, 0, 6.5)))
             keys = [(0, platform), (.18, overhead), (.36, overhead), (.72, fold), (1, neutral)]
         elif clip.startswith("pass"):
-            # Follow the body: rise, hold the joined finish, then part the hands.
+            # Keep the low dig down. Let the shoulders carry a standing pass higher.
+            if clip != "pass_low":
+                pass_lift = grip(21, 10, -32, 9, -3)
             keys = [(0, lane(platform)), (.2, lane(pass_lift)), (.48, lane(pass_lift)), (.9, neutral), (1, neutral)]
         else:
-            keys = [(0, neutral if clip in ("pass_load", "peel") else platform),
+            keys = [(0, neutral if clip == "pass_load" else platform),
                     (1, neutral if clip == "poke" else platform)]
-    elif clip in ("shuffle_l", "shuffle_r"):
+    elif clip in ("shuffle_l", "shuffle_r", "cross_l", "cross_r"):
         # Both hands lift a little as the feet leave the sand and gather.
-        lift = -math.cos((t - (.03 if clip == "shuffle_l" else .53))*math.tau)*.7
+        lift = -math.cos((t - (.03 if clip.endswith("_l") else .53))*math.tau)*.7
         return (add(neutral[0], (0, 0, lift)), *neutral[1:5], add(elbow_neutral, (0, 0, lift*.5)))
     elif clip in ("run", "jog", "backpedal"):
         # Each hand swings against its own foot, which lands at the start of the left stride.

@@ -62,8 +62,8 @@ def check_rebounds(log, game, *, live_dive=False):
     clips["dive"] += 8
     for slide in ("slide_l", "slide_r"):
         clips[slide] += 6
-    platforms = ("pass", "pass_l", "pass_r", "pass_low", "bump_set", "chase_bump", "dig",
-                 "runout_l", "runout_r", "dive", "slide_l", "slide_r")
+    platforms = ("pass", "pass_l", "pass_r", "pass_low", "bump_set", "chase_bump", "knee_save", "dig",
+                 "runout_l", "runout_r", "seam_l", "seam_r", "dive", "slide_l", "slide_r")
     if live_dive:
         # The observed frame and physical ball at velocity reversal, before
         # another substep moves it. Never substitute the fitted display center.
@@ -73,19 +73,17 @@ def check_rebounds(log, game, *, live_dive=False):
         centers[clips["dive"], 0] = tuple(map(float, samples[0][1:]))
     for view, name in enumerate(("athlete", "hands")):
         model = load(game / f"progs/bv_{name}.iqm")
-        shots = platforms + ("save_l", "save_r", "float_serve", "spike", "cut", "roll")
+        shots = platforms + ("save_l", "save_r", "high_save_l", "high_save_r", "float_serve", "spike", "cut", "cut_away", "roll")
         if live_dive:
             shots = ("dive",)
-        if view:
-            shots += ("cut_away",)
         for shot in shots:
-            frame = player_assets.FRAME_COUNT if shot == "cut_away" else clips[shot]
+            frame = clips[shot]
             if (frame, view) not in centers:
                 raise RuntimeError(f"missing {name} {shot} contact sample")
             center = centers[frame, view]
             pose = matrices(model, frame)
             gaps = {".L": math.inf, ".R": math.inf} if shot in platforms else {"palm": math.inf}
-            palm = "hand.L" if shot == "save_l" else "hand.R"
+            palm = "hand.L" if shot in ("save_l", "high_save_l") else "hand.R"
             clearance = math.inf
             for mesh in model.meshes:
                 for p, weights in zip(deform(mesh, pose)[0], mesh.weights):
@@ -102,6 +100,39 @@ def check_rebounds(log, game, *, live_dive=False):
                 raise RuntimeError(f"{name} {shot} contact gaps {gaps}, clearance {clearance:.3f}")
             if live_dive:
                 return {side: round(gap * 100 / 32, 3) for side, gap in gaps.items()}
+
+
+def check_press(log, game):
+    """Check the swept ball against the visible rising hand on both kits."""
+    import ball_assets
+    import player_assets
+    player_assets.iqm_harness()
+    from iqmharness.format import load
+    from iqmharness.skin import deform, matrices
+
+    samples = [tuple(map(float, line.split()[2:])) for line in log.splitlines()
+               if line.startswith("BEACH PRESS ")]
+    if [round(t * 100) for t, _ in samples] != [*range(20, 31, 2), *range(20, 31)]:
+        raise RuntimeError("missing block rise samples at 50 or 100 Hz")
+    start = next(c.start for c in player_assets.CLIPS if c.name == "block_pike")
+    for suffix in ("", "_left"):
+        model = load(game / f"progs/bv_athlete{suffix}.iqm")
+        # The VM asserts targets 4 and 7 at 100 and 200 ms. The client
+        # blends between those targets over the following tenth of a second.
+        pairs = []
+        for mesh in model.meshes:
+            poses = [deform(mesh, matrices(model, start+i))[0] for i in (4, 7)]
+            for a, b, weights in zip(*poses, mesh.weights):
+                bone = model.joints[max(weights, key=weights.get)].name
+                if bone.endswith(".L") and bone.startswith(("hand", "finger")):
+                    pairs.append((a, b))
+        for age, x in samples:
+            gap = min(math.dist(player_assets.mix(a, b, (age-.2)*10), (x, 5, 50))
+                      for a, b in pairs) - ball_assets.RADIUS
+            # A ball cannot be touched on the opponent's side. Once the
+            # hands penetrate the tape, the legal touch can be inside the hand.
+            if gap > .35 or (x < 21.99 and gap < -.8):
+                raise RuntimeError(f"block{suffix} at {age:.2f}s: hand gap {gap:.2f}")
 
 
 def check_plant(log, game):
@@ -329,6 +360,8 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             errors.append("missing physical opponent jump serve")
         if profile == "match-topspin" and "BEACH MATCH PASS forward-plant-and-flight" not in result.stdout:
             errors.append("missing jump serve approach")
+        if profile == "match-topspin" and "BEACH MATCH PASS server-lands-and-takes-net" not in result.stdout:
+            errors.append("missing jump server landing and transition to block")
         if profile == "match-topspin" and "BEACH MATCH PASS timed-dip-and-setter-cover" not in result.stdout:
             errors.append("missing timed dip or setter cover")
         images = sorted((runtime / "beachvolley/screenshots").glob("*.tga"))
@@ -383,11 +416,15 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                     shutil.copyfile(images[0], artifacts / "compact-help.tga")
     else:
         check_rebounds(result.stdout, game)
+        check_press(result.stdout, game)
         check_plant(result.stdout, game)
         completed = re.search(r"BEACH DONE pass=(\d+) fail=(\d+)", result.stdout)
-        if not completed or int(completed[2]) or int(completed[1]) < 667:
+        if not completed or int(completed[2]) or int(completed[1]) < 831:
             errors.append("missing or failed gameplay completion marker")
-        for marker in ("shuffle-uses-exported-stride", "toss-smooth-through-release-preserves-apex",
+        for marker in ("wrist-away-shares-body-and-hand-turn", "wrist-away-keeps-thumb-down-after-turn",
+                       "left-cut-turns-thumb-up", "left-wrist-away-turns-thumb-down",
+                       "animation-short-angled-contact-selects-cut", "animation-cut-persists-after-looking-away",
+                       "shuffle-uses-exported-stride", "toss-smooth-through-release-preserves-apex",
                        "small-diagonal-drift-keeps-shuffle", "gait-change-completes-current-blend",
                        "gait-change-on-next-beat", "sand-accelerates-and-brakes", "reversal-keeps-momentum",
                        "moving-finish-parts-before-stride", "braking-does-not-replay-finish",
@@ -424,6 +461,39 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                        "cover-brakes-on-outside-hip", "brake-never-arms-dive", "brake-yields-to-next-read",
                        "signal-held-through-strike", "gravity-keeps-float-toss-in-reach",
                        "roof-retracts-before-landing", "roof-shifts-with-press", "both-wrists-follow-lane",
+                       "hands-rise-before-press", "rising-block-behind-tape", "press-reaches-tape-progressively",
+                       "deep-set-pulls-blocker", "pull-does-not-restart", "tight-set-restores-block",
+                       "late-jump-outside-lane-pulls-blocker", "cross-left-on-pursuit", "cross-right-on-pursuit",
+                       "keep-cross-through-small-slowdown", "shuffle-out-of-cross", "cross-brakes-into-read",
+                       "low-second-ball-reaches-platform", "save-braces-before-pursuit", "save-returns-to-play",
+                       "low-pass-holds-brace", "leg-drives-before-stride", "low-pass-resumes-stride",
+                       "setter-holds-into-cover", "setter-folds-into-cover", "setter-leaves-release",
+                       "approach-eye-rate-limited", "eyes-lower-with-close", "eyes-follow-block-load",
+                       "eyes-follow-pass", "eyes-absorb-landing", "steady-camera-preserves-aim",
+                       "overhead-save-meets-high-shank", "overhead-save-runs-through-touch",
+                       "overhead-save-brakes-and-turns", "cover-reads-hitter", "split-on-attack",
+                       "split-plants-at-strike", "split-yields-to-pass", "block-opens-before-landing",
+                       "block-lands-into-chase", "heavy-dig-carries-back", "heavy-dig-sits",
+                       "heavy-dig-braces", "heavy-dig-releases", "manageable-drive-skips-seat",
+                       "partners-walk-through-tap", "winners-touch-shoulders", "consolation-without-celebration",
+                       "server-rolls-to-other-palm", "toss-brake-close-and-drive",
+                       "topspin-descends-into-striking-palm", "third-touch-overhead-in-stride",
+                       "one-crest-above-hitting-hand", "gravity-keeps-jump-serve-in-reach",
+                       "seam-reaches-on-inside-knee", "seam-lifts-before-recovery",
+                       "setter-adjusts-both-feet", "knee-shuffle-into-gather", "kick-starts-above-sand",
+                       "no-early-break-on-ground", "read-approach-before-swing",
+                       "cover-starts-open", "cover-loads-beside-hitter", "cover-sinks-at-strike",
+                       "cover-interruptible-on-rebound",
+                       "running-bump-opens-before-stride", "running-bump-returns-to-footwork",
+                       "joined-high-pass-before-release", "distinct-receiver-stances",
+                       "jump-server-partner-stays-deep", "server-runs-through-middle",
+                       "serve-lands-on-guide-foot", "serve-keeps-inward-momentum",
+                       "serve-landing-releases-stride", "server-keeps-first-block",
+                       "return-clears-serve-role", "float-keeps-front-partner",
+                       "balanced-low-contact", "controlled-pass-skips-brace", "knee-pop-into-approach",
+                       "late-hitter-gets-higher-deeper-set", "running-set-starts-in-dish",
+                       "running-set-carries-through-release", "running-set-lands-staggered",
+                       "block-winner-clenches-before-tap", "block-win-releases-pair",
                        "manual-reverse-bump-keeps-aim"):
             if f"BEACH PASS {marker}" not in result.stdout:
                 errors.append(f"missing gameplay regression {marker}")

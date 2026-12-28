@@ -7,6 +7,7 @@
 void(entity player) BV_ResetBlock =
 {
     player.bv_blocking = FALSE;
+    player.bv_peel_until = 0;
     player.bv_block_started = 0;
     player.bv_block_jump_at = 0;
     player.bv_fold_clip = 0;
@@ -105,10 +106,18 @@ void(entity player, vector start, vector delta, vector center, float radius, flo
     bv_pad_hand = -hand * BV_Team(player);
 };
 
+// The client blends block samples 4 -> 7 from 200 to 300 ms.
+// Track the heel of each hand as it moves from overhead into the press.
+// Keep the fully extended pad through the last playable blend (sample 11).
+float(float age) BV_BlockExtension =
+{
+    return BV_Clamp((age - 0.20) / 0.1, 0, 1);
+};
+
 float(entity player, vector start, vector finish, float future) BV_BlockSweep =
 {
     local vector center, delta, palm;
-    local float side, age, clip, hand, count;
+    local float side, age, clip, hand, count, press;
     if (!player.bv_blocking || !player.bv_block_started || player.bv_block_contacted ||
         (player.flags & FL_ONGROUND)) return FALSE;
     age = time + future - player.bv_block_started;
@@ -121,7 +130,10 @@ float(entity player, vector start, vector finish, float future) BV_BlockSweep =
     center_z = BV_Clamp(center_z + player.velocity_z * future -
         0.5 * BV_Clamp(autocvar_bv_gravity, 100, 800) * future * future, 24, 256);
     if (center_z + 51 <= BV_NET_HEIGHT || finish_x * side < 0) return FALSE;
-    center_x = center_x - side * 22;
+    press = BV_BlockExtension(age);
+    center_x = center_x - side * (9 + 13 * press);
+    center_z = center_z + 2.4 * (1 - press);
+    // The chosen lane moves both palms together and stays committed.
     if (player.bv_anim_clip == BV_ANIM_BLOCK_L) center_y = center_y - side * 5.5;
     if (player.bv_anim_clip == BV_ANIM_BLOCK_R) center_y = center_y + side * 5.5;
     clip = 0;
@@ -140,7 +152,7 @@ float(entity player, vector start, vector finish, float future) BV_BlockSweep =
         BV_BlockPad(player, start, delta, palm, 2.7, FALSE, hand);
         palm_y = center_y + hand * 6.3;
         palm_z = center_z + 50.5;
-        palm_x = center_x - side * 0.8;
+        palm_x = center_x - side * (0.8 * press);
         BV_BlockPad(player, start, delta, palm, 0.8, TRUE, hand);
         hand = -hand;
         count = count + 1;

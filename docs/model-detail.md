@@ -9,8 +9,8 @@ list what this project works within.
 
 | Model | Triangles | Vertices | Joints | Poses | File |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `bv_athlete.iqm` and `bv_athlete_left.iqm`, each with four kits | 48,235 | 30,286 | 64 | 992 | 2.5 MB |
-| `bv_hands.iqm` and `bv_hands_left.iqm`, each | 28,601 | 15,372 | 59 | 1023 | 1.5 MB |
+| `bv_athlete.iqm` and `bv_athlete_left.iqm`, each with four kits | 48,235 | 30,286 | 64 | 1024 | 2.5 MB |
+| `bv_hands.iqm` and `bv_hands_left.iqm`, each | 28,601 | 15,372 | 59 | 1024 | 1.5 MB |
 | `bv_ball.iqm` | 20,547 | 10,389 | 8 | 7 | 0.7 MB |
 | `bv_net.iqm` | 56,467 | 32,988 | 5 | 37 | 2.0 MB |
 | `bv_plants.iqm` | 44,589 | 62,102 | 11 | 80 | 3.3 MB |

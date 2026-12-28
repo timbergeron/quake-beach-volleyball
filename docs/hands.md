@@ -11,6 +11,10 @@ MakeHuman assets. The rig source records their pinned revision and hashes in
 All skinning, camera framing and volleyball animations are authored here.
 Helper joints in the knuckles and wrists keep their volume as they bend, and the
 forearm swings from the wrist without wringing it.
+The camera follows the knee bend and recovery with up to 4.5 units of
+vertical travel. The console setting `bv_body_motion` scales this from
+0 (off) to 1 (full). It leaves contact reach and aim unchanged.
+
 The wrists rest low beside the body, outside the camera even at the widest
 menu field of view. During a stroke, each wrist travels 74% of the authored
 reach from that resting position. The hands retain their size. A 26-unit
@@ -31,38 +35,43 @@ Soft contact shading between the fingers is baked into vertex colours.
   thumbs. It rounds out as the wrists lift and both hands extend through
   release. A split step reaches farther forward. A back set takes the
   hands above the eyes.
-- Carry. Both palms support the ball before the toss. The release blends from
+- Carry. The palms take turns supporting the ball as it rolls between them. The release blends from
   this same pose into the guide hand for a float or the hitting hand for topspin.
 - On a float serve the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
 - Forearm pass. The wrists join low and the ball rebounds off both forearms
   just behind the grip. For a wide receive the platform turns toward the
-  incoming ball. It rises after contact and stays
+  incoming ball. On a standing pass it rises above shoulder height and stays
   joined for about a third of a second before the hands part.
 - Spike and jump serve. Both arms sweep behind the camera on the plant.
   The guide hand returns first, loose and half curled, while the hitting
   elbow draws back.
   The palm meets the ball as the elbow straightens, then
   the wrist folds while the arm is still high. The jump serve starts with
-  the hitting hand tossing the ball. It follows the ball up, meets the guide
-  hand at the top of the lift, then draws back like the spike.
+  a toss from the hitting hand. Both arms drop out of view during the
+  braking step and swing up together as the feet close and push off.
+- Scrambles. On a low seam receive the forearms keep the same contact
+  point as the legs split. On a short second ball the bracing hand lifts
+  from the sand to join the other wrist. On a wide third ball both arms
+  follow the ball overhead before dropping out of view.
 - Block. The hands rise vertically from a bent-elbow guard, then drive
-  forward as the palms tilt down. The thumbs open away from the index
-  fingers while the other fingers stay long and spread. A lateral press
+  forward and closer together as the palms tilt down. The thumbs open
+  away from the index fingers and the spread fingers flex into the press. A lateral press
   shifts both hands and turns the outside palm inward. Both wrists turn
   down on a square two-palm block. On an edge touch the nearer wrist
-  folds first. Both arms retract before landing.
-- Cut shots: the forearm and wrist turn across the ball, with separate inward
-  and wrist-away follow-throughs. A short spike (`F`, depth below −0.2) whose
+  folds first as the far arm draws back and stays higher. Both hands widen as the arms retract before landing.
+- Both shots start with the same palm contact. The forearm turns and the
+  wrist follows, bringing the thumb up as the arm sweeps across the body
+  for a cut or down as it reaches outside for wrist away. The hand relaxes
+  into the landing. A short spike (`F`, depth below −0.2) whose
   stored heading turns more than about 20° during preparation (`Shift` + mouse)
   selects a cut at contact. Turning to the hitting side selects wrist-away.
   Spin controls alone do not select a cut.
 
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
-contacts and placement. The model contains 1023 poses: the first 992
-retain the body frame ranges; 31 additional poses supply wrist-away.
+contacts and placement. Both rigs share all 1024 frame indices.
 Live play sends a pose every server step during swings, serves and sprints, and
 at Quake's 0.1-second blending pace otherwise.
 
@@ -75,10 +84,10 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first 30 choices show entire movements, followed by single clips. Drag
+The first 54 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
-1023 poses before it replaces an existing file.
+1024 poses before it replaces an existing file.
 
 Actual first-person QSS-M captures:
 

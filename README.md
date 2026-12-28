@@ -156,7 +156,7 @@ then springs back into shape as both hands extend.
 | --- | --- |
 | ![The first-person firm-palm float contact pose](docs/screenshots/float-contact.png) | ![A live float serve with the latest contact feedback panel](docs/screenshots/serve-contact.png) |
 
-| Inward cut | Wrist-away cut |
+| Cut · thumb up | Wrist away · thumb down |
 | --- | --- |
 | ![The inward cut follow-through](docs/screenshots/cut-inward.png) | ![The wrist-away cut follow-through](docs/screenshots/cut-away.png) |
 
@@ -172,8 +172,8 @@ padded posts, and tension fittings.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
 
-The body has **75 clips / 992 poses**. First-person hands have **76 clips / 1023
-poses**. [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
+The body and first-person hands each have **94 clips / 1024 poses**.
+[Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 
 </details>

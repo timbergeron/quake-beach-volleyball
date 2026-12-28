@@ -46,12 +46,15 @@ var float autocvar_bv_left_bot = 0;
 .float bv_brace_side, bv_brake_at, bv_brake_side, bv_signal_until;
 .float bv_chase_bump, bv_open_side;
 .float bv_pass_lane, bv_finish_started, bv_folding;
+.float bv_knee_pop, bv_set_drift;
 .vector bv_swing_aim;
 .float bv_fold_clip, bv_split_until, bv_on_two;
-.float bv_block_jump_at;
+.float bv_block_jump_at, bv_peel_until, bv_cross_until;
 .float bv_blocking, bv_block_started, bv_block_contacted, bv_takeoff_at;
 .vector bv_block_normal;
 .float bv_block_lane, bv_defense_role;
+.float bv_read_at, bv_pursuit_until, bv_recoil;
+.float bv_cover_at, bv_seam_frame, bv_scoot;
 
 entity bv_seam_owner, bv_home_receiver, bv_away_receiver;
 float bv_seam_until;
@@ -93,7 +96,7 @@ float bv_ball_state, bv_accumulator, bv_next_feed, bv_net_touched, bv_under_net;
 float bv_antenna_touched;
 float bv_live_time;
 vector bv_toss_lift, bv_toss_drift;
-float bv_toss_drift_end, bv_toss_peak, bv_toss_height;
+float bv_toss_drift_end, bv_toss_end, bv_toss_height;
 entity bv_toss_actor;
 float(float value) BV_Smooth;
 // Change hands between plays. Body and camera use identical frame numbers.
@@ -270,6 +273,23 @@ float(entity player) BV_DiveFrame =
 
 // The outside hand leads on two. On three turn the platform infield.
 // Keep the side through the last step, even when the runner brakes.
+float(entity player) BV_HighSave =
+{
+    return player.bv_rescue_frame == BV_ANIM_HIGH_SAVE_L || player.bv_rescue_frame == BV_ANIM_HIGH_SAVE_R;
+};
+
+float(entity player) BV_ThirdRunout =
+{
+    return player.bv_rescue_frame == BV_ANIM_RUNOUT_L || player.bv_rescue_frame == BV_ANIM_RUNOUT_R;
+};
+
+float(entity player) BV_RunoutDuration =
+{
+    if (BV_ThirdRunout(player)) return 0.48;
+    if (BV_HighSave(player)) return 0.42;
+    return 0.25;
+};
+
 float(float touches, float left) BV_ChaseFrame =
 {
     if (touches == 1)
@@ -330,7 +350,7 @@ void(entity player, vector ball) BV_ContactZone =
     }
     if (player.bv_serve_contact)
     {
-        /* The extended serving hand meets the ball near the toss apex. */
+        // Serve reach at the standing or airborne strike.
         if (player.bv_serve_style == BV_FLOAT_SERVE)
         {
             offset = BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
@@ -491,6 +511,9 @@ float(vector start, vector finish) BV_TryContacts =
             ready = FALSE;
         if (player.bv_serve_contact && player.bv_preparing &&
             BV_ServeTiming(player) < 0.92) ready = FALSE;
+        // The high toss also passes the contact zone on its way up.
+        if (player.bv_serve_contact && player.bv_serve_style == BV_TOPSPIN_SERVE &&
+            bv_live_time < bv_toss_end - 0.015) ready = FALSE;
         if (player.bv_isplayer && ready && !player.bv_contact_latched &&
             time >= player.bv_recover_until &&
             time - player.bv_last_contact > 0.22)
@@ -545,7 +568,7 @@ float(float age) BV_TossDriftFraction =
 void(float dt) BV_BallStep =
 {
     local vector old, position, launch_velocity, spin, impact, normal;
-    local float fraction, event;
+    local float fraction, event, remaining, gravity;
     if (bv_ball_state != BV_LIVE) return;
     bv_live_time = bv_live_time + dt;
     if (bv_live_time > BV_MAX_FLIGHT)
@@ -574,13 +597,24 @@ void(float dt) BV_BallStep =
             // any practice gravity without a mid-toss drop or a new clock.
             if (bv_live_time > 0.1001)
             {
-                fraction = BV_Clamp(bv_toss_peak - bv_live_time, 0, 2);
+                fraction = BV_Clamp(bv_toss_end - bv_live_time, 0, 2);
                 fraction = fraction / (fraction + dt);
                 position_z = bv_toss_height + (old_z - bv_toss_height) * fraction * fraction;
             }
-            if (bv_live_time >= bv_toss_peak) bv_toss_actor = world;
+            if (bv_live_time >= bv_toss_end) bv_toss_actor = world;
         }
-        else if (bv_live_time >= bv_toss_drift_end) bv_toss_actor = world;
+        else if (bv_live_time > 0.1001)
+        {
+            // Start at the actual release height. Solve the vertical parabola
+            // through the striking palm at the scheduled descending crossing.
+            // The horizontal integration still carries the server's momentum.
+            gravity = BV_Clamp(autocvar_bv_gravity, 100, 800);
+            remaining = bv_toss_end - bv_live_time + dt;
+            bv_step_velocity_z = (bv_toss_height - old_z) / remaining + gravity * remaining * 0.5;
+            position_z = old_z + (bv_step_velocity_z - gravity * dt * 0.5) * dt;
+            bv_step_velocity_z = bv_step_velocity_z - gravity * dt;
+            if (bv_live_time >= bv_toss_end) bv_toss_actor = world;
+        }
     }
     launch_velocity = bv_step_velocity;
     spin = bv_step_spin;
@@ -715,7 +749,9 @@ float() BV_GripTurn =
     local float age;
     age = time - bv_carry_start;
     age = age - floor(age / 1.6) * 1.6;
-    return BV_Smooth((age - 0.12) / 0.2) - BV_Smooth((age - 0.42) / 0.2);
+    // Roll the panels into the other palm, then settle before the toss.
+    return BV_Smooth((age - 0.12) / 0.2) - 2 * BV_Smooth((age - 0.42) / 0.30)
+        + BV_Smooth((age - 0.85) / 0.22);
 };
 
 void() BV_UpdateBall =
@@ -724,7 +760,7 @@ void() BV_UpdateBall =
     {
         setorigin(bv_ball, BV_CarryPoint(bv_holder));
         BV_ResetBallRotation();
-        BV_AdvanceBallRotation(BV_Heading(bv_holder.v_angle_y), BV_GripTurn() * BV_HandSign(bv_holder) * 8 * BV_PI / 180);
+        BV_AdvanceBallRotation(BV_Heading(bv_holder.v_angle_y), BV_GripTurn() * BV_HandSign(bv_holder) * 42 * BV_PI / 180);
         bv_ball.angles = bv_draw_angles;
     }
     /* Retain fractional time, so changing rendering/server frame rates does

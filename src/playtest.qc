@@ -35,7 +35,7 @@ void() BV_PlayTestInput =
         // Supply the level, straight-ahead aim along with the scripted
         // buttons. A live mouse delta can otherwise put this serve in the net.
         self.v_angle = '0 0 0';
-        release_at = 0.1 + BV_TossSpeed(self) / BV_Clamp(autocvar_bv_gravity, 100, 800);
+        release_at = 0.1 + BV_ServeTime(self);
         jump_at = release_at - BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800);
         if (time - self.bv_play_started >= jump_at && time - self.bv_play_started < jump_at + 0.02)
             self.button2 = 1;

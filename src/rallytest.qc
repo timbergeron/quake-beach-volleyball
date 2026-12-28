@@ -119,7 +119,9 @@ void(entity actor, float step, float sign, float slide, float rise) BV_CheckSlid
     {
         time = time + step;
         BV_MoveBot(actor);
-        if (actor.frame >= rise + 4 && actor.frame < rise + 9) braced = TRUE;
+        // First quarter through midpoint of the recovery, at either sample rate.
+        if (actor.frame >= rise + floor((BV_ANIM_RISE_L_COUNT - 1) * 0.25) &&
+            actor.frame <= rise + floor((BV_ANIM_RISE_L_COUNT - 1) * 0.5)) braced = TRUE;
         i = i + 1;
     }
     BV_Assert("missed-slide-braces-before-running", braced && !actor.bv_preparing &&
@@ -364,17 +366,17 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
 {
     local vector contact, target, view, flight;
     local float start, swung;
-    swung = (pose == BV_ANIM_SPIKE || pose == BV_ANIM_CUT || pose == BV_ANIM_ROLL);
+    swung = (pose == BV_ANIM_SPIKE || pose == BV_ANIM_CUT || pose == BV_ANIM_CUT_AWAY || pose == BV_ANIM_ROLL);
     BV_ReportRebound(pose, FALSE);
     BV_ReportRebound(pose, TRUE);
-    if (pose == BV_ANIM_CUT) BV_ReportRebound(BV_VIEW_ANIM_CUT_AWAY, TRUE);
     BV_PassTestBall(player, '0 0 0', '0 0 -170');
     start = time;
     player.bv_last_contact = time;
     player.bv_kind = kind;
     player.bv_swing_lag = 0;
     player.bv_anim_cut = 0;
-    if (pose == BV_ANIM_CUT) player.bv_anim_cut = -1;
+    if (pose == BV_ANIM_CUT) player.bv_anim_cut = 1;
+    if (pose == BV_ANIM_CUT_AWAY) player.bv_anim_cut = -1;
     player.bv_pass_lane = lane;
     if (pose != BV_ANIM_FLOAT_SERVE)
         player.flags = player.flags - (player.flags & FL_ONGROUND);
@@ -399,7 +401,6 @@ void(entity player, float kind, float lane, float pose) BV_CheckRebound =
     target = BV_ReboundPoint(pose, FALSE);
     target = player.origin + '0 1 0' * target_x - '1 0 0' * target_y + '0 0 1' * target_z;
     view = BV_ReboundPoint(pose, TRUE);
-    if (pose == BV_ANIM_CUT) view = BV_ReboundPoint(BV_VIEW_ANIM_CUT_AWAY, TRUE);
     BV_Assert("rebound-fits-both-views", bv_display_frame == pose &&
         vlen(bv_display_world.origin - target) < 0.01 && !bv_display_world.frame &&
         fabs(bv_display_view.origin_y - view_y) < 0.01 && fabs(bv_display_view.origin_z - view_z) < 0.01 &&
@@ -447,6 +448,7 @@ void(entity player) BV_RunRallyTests =
     BV_CheckRebound(player, BV_SPIKE, 0, BV_ANIM_SPIKE);
     BV_CheckRebound(player, BV_SPIKE, 0, BV_ANIM_FLOAT_SERVE);
     BV_CheckRebound(player, BV_SPIKE, 0, BV_ANIM_CUT);
+    BV_CheckRebound(player, BV_SPIKE, 0, BV_ANIM_CUT_AWAY);
     BV_CheckRebound(player, BV_ROLL, 0, BV_ANIM_ROLL);
     player.angles_y = 0;
     player.bv_anim_cut = 0;

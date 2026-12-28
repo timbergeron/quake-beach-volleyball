@@ -1,12 +1,12 @@
 {
   "schema": "iqmharness.report.v1",
   "passed": true,
-  "bytes": 1531252,
+  "bytes": 1531916,
   "vertices": 15372,
   "triangles": 28601,
-  "frames": 1023,
+  "frames": 1024,
   "joints": 59,
-  "poses_checked": 1023,
+  "poses_checked": 1024,
   "dimensions": [
     37.9001,
     5.3731,
@@ -31,10 +31,10 @@
   },
   "issues": [],
   "motion_checks": {
-    "rules": 246,
-    "measurements": 1582,
-    "transitions": 39
+    "rules": 294,
+    "measurements": 1589,
+    "transitions": 41
   },
   "model": "bv_hands_left.iqm",
-  "sha256": "64bf78361e4a57acf9b66717ed55e5d47e38c78b35f9ba44039d5080f5120e78"
+  "sha256": "8904d29d04a2f5d08a25cad99557bbf2ee9c7439b8cd82164f953a5386ed63a3"
 }

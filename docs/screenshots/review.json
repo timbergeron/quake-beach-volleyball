@@ -318,24 +318,46 @@
       "image": "cut-inward.png",
       "width": 1280,
       "height": 720,
-      "sha256": "0ce999bd14b4293bb22d03c83a485cfaf2bf1e4ca94ded9a9edec4883be333ee",
+      "sha256": "7cb92f8989c66140512e877a200cc515d66274fb9961fdeeb4608eb57e6d793a",
       "settings": {
         "bv_handview": 6,
         "host_framerate": 0.05
       },
-      "frame": 549
+      "frame": 501,
+      "source": {
+        "captured_on": "2026-12-28",
+        "source_base_commit": "f518a697ddec69a69169b80a0fea8200075785b6",
+        "render_source_matches_commit": false,
+        "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+        "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
+        "engine_sha256": "49e6fe5612bb893c3f711d43e7e6cc239fa3b0b21176d94a343447a56cb18f71",
+        "ball_sha256": "7cbaafb33091b29ee0fc3f622b83516a2600594875e8ecc5bfd8924ac07dcaa6",
+        "model_sha256": "6e6ce537e3421ea79dff7488854355b80fb61834f067abba22827474bfacef62",
+        "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      }
     },
     {
       "name": "cut-away",
       "image": "cut-away.png",
       "width": 1280,
       "height": 720,
-      "sha256": "8e1c96ea63448358dd711fbafe10fa07c31e0d62c280c5ed469ce7a56d712156",
+      "sha256": "99e7f0fcb21132e1bc8310ea0eb3412bad893c4195d86c415214e83029357d22",
       "settings": {
         "bv_handview": 7,
         "host_framerate": 0.05
       },
-      "frame": 988
+      "frame": 532,
+      "source": {
+        "captured_on": "2026-12-28",
+        "source_base_commit": "f518a697ddec69a69169b80a0fea8200075785b6",
+        "render_source_matches_commit": false,
+        "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+        "csprogs_sha256": "3db36aee364e069b786cd334c41009c3b601401da186e28738caf85459ec7001",
+        "engine_sha256": "49e6fe5612bb893c3f711d43e7e6cc239fa3b0b21176d94a343447a56cb18f71",
+        "ball_sha256": "7cbaafb33091b29ee0fc3f622b83516a2600594875e8ecc5bfd8924ac07dcaa6",
+        "model_sha256": "6e6ce537e3421ea79dff7488854355b80fb61834f067abba22827474bfacef62",
+        "skin_sha256": "1f1ea7fb55bf5854879e3f568825d77dd0d85f8344bad3fd624457cdc8922358"
+      }
     },
     {
       "name": "movement",

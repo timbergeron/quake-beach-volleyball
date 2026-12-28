@@ -69,6 +69,8 @@ void(entity player) BV_RunPassAnimationTests =
     BV_Assert("pass-recovery-length-unchanged", player.bv_recover_until == contact + 0.24);
     time = contact + 0.32;
     BV_Animate(player);
+    BV_Assert("joined-high-pass-before-release", player.frame == BV_ANIM_PASS_R + 5 &&
+        player.weaponframe == player.frame);
     BV_Assert("pass-finish-outlasts-recovery", time > player.bv_recover_until &&
         player.bv_anim_clip == BV_ANIM_PASS_R);
     player.velocity = '120 0 0';
@@ -300,6 +302,9 @@ void(entity player) BV_RunAttackAnimationTests =
 
 void(entity player, float kind, float clip) BV_CheckRunningFinish =
 {
+    local float last, phase;
+    last = BV_ANIM_PASS_COUNT - 1;
+    if (kind == BV_SET) last = BV_ANIM_SET_COUNT - 1;
     BV_PassTestBall(player, '0 0 0', '0 0 -170');
     player.bv_preparing = 0;
     player.bv_kind = kind;
@@ -310,8 +315,9 @@ void(entity player, float kind, float clip) BV_CheckRunningFinish =
     BV_Animate(player);
     time = time + 0.1;
     BV_Animate(player);
+    phase = (player.frame - clip) / last;
     BV_Assert("moving-finish-parts-before-stride", player.frame == player.weaponframe &&
-        player.frame >= clip + 12 && player.frame <= clip + 14);
+        phase >= 0.66 && phase <= 0.78);
     player.velocity = '0 0 0';
     time = time + 0.12;
     BV_Animate(player);
@@ -448,8 +454,28 @@ void(entity player) BV_RunAnimationTests =
     player.bv_aim = normalize('1 -1 0');
     BV_Contact(player, player.origin + '18 0 64');
     BV_Animate(player);
-    BV_Assert("animation-wrist-away-uses-extra-hand-frames", player.bv_anim_cut == -1 &&
-        player.weaponframe == BV_VIEW_ANIM_CUT_AWAY + player.frame - BV_ANIM_CUT);
+    BV_Assert("wrist-away-shares-body-and-hand-turn", player.bv_anim_cut == -1 &&
+        player.bv_anim_clip == BV_ANIM_CUT_AWAY && player.weaponframe == player.frame);
+    player.v_angle_y = 0;
+    time = time + 0.14;
+    BV_Animate(player);
+    BV_Assert("wrist-away-keeps-thumb-down-after-turn", player.bv_anim_clip == BV_ANIM_CUT_AWAY &&
+        player.frame >= BV_ANIM_CUT_AWAY + 7 && player.frame <= BV_ANIM_CUT_AWAY + 11 &&
+        player.frame == player.weaponframe);
+    // Mirroring the hitting arm reverses the shot lanes, not the thumb cue.
+    player.bv_left_handed = TRUE;
+    player.bv_swing_aim = '1 0 0';
+    player.bv_aim = normalize('1 -1 0');
+    BV_Contact(player, player.origin + '18 0 64');
+    BV_Animate(player);
+    BV_Assert("left-cut-turns-thumb-up", player.bv_anim_clip == BV_ANIM_CUT &&
+        bv_display_frame == BV_ANIM_CUT && player.frame == player.weaponframe);
+    player.bv_aim = normalize('1 1 0');
+    BV_Contact(player, player.origin + '18 0 64');
+    BV_Animate(player);
+    BV_Assert("left-wrist-away-turns-thumb-down", player.bv_anim_clip == BV_ANIM_CUT_AWAY &&
+        bv_display_frame == BV_ANIM_CUT_AWAY && player.frame == player.weaponframe);
+    player.bv_left_handed = FALSE;
     player.bv_aim = '1 0 0';
     player.bv_sidespin = 1;
     BV_Contact(player, player.origin + '18 0 64');
@@ -469,7 +495,7 @@ void(entity player) BV_RunAnimationTests =
     player.bv_prepare_started = time;
     BV_Animate(player);
     BV_Assert("animation-float-serve-loads-dedicated-palm", player.bv_anim_clip == BV_ANIM_FLOAT_LOAD);
-    time = time + BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800) - BV_SERVE_EARLY_MANUAL;
+    time = time + BV_ServeTime(player) - BV_SERVE_EARLY_MANUAL;
     BV_Animate(player);
     BV_Assert("animation-float-palm-blends-into-toss-apex",
         player.frame == BV_ANIM_FLOAT_LOAD + BV_ANIM_FLOAT_LOAD_COUNT - 1 && player.weaponframe == player.frame);
@@ -491,17 +517,17 @@ void(entity player) BV_RunAnimationTests =
     held = player.flags;
     player.flags = player.flags | FL_ONGROUND;
     player.bv_anim_air = 0;
-    time = time + 0.2;
+    time = time + 0.76;
     BV_Animate(player);
     BV_Assert("animation-topspin-stays-loaded-until-takeoff", player.bv_anim_clip == BV_ANIM_JUMP_SERVE &&
-        player.frame <= BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE + 1);
+        player.frame == BV_ANIM_JUMP_SERVE + 15);
     player.flags = player.flags - FL_ONGROUND;
     BV_Animate(player);
     BV_Assert("animation-topspin-drives-from-the-load",
-        player.frame <= BV_ANIM_JUMP_SERVE + BV_JUMP_SERVE_RELEASE + 2);
+        player.frame >= BV_ANIM_JUMP_SERVE + 14 && player.frame <= BV_ANIM_JUMP_SERVE + 16);
     player.flags = held;
-    time = time - 0.2;
-    time = time + BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800) - BV_SERVE_EARLY_MANUAL;
+    time = time - 0.76;
+    time = time + BV_ServeTime(player) - BV_SERVE_EARLY_MANUAL;
     BV_Animate(player);
     BV_Assert("animation-airborne-topspin-reaches-apex",
         player.frame == BV_ANIM_JUMP_SERVE + BV_ANIM_JUMP_SERVE_COUNT - 1 && player.weaponframe == player.frame);

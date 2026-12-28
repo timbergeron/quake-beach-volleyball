@@ -143,10 +143,12 @@ sponsor logos. One 64-joint IQM serves all four players through `self.skin`.
 
 ![The home-kit athlete on court in QSS-M](player.png)
 
-`player_assets.py` authors 75 clips and 992 poses, mostly at 24 samples per second.
+`player_assets.py` authors 94 clips and 1024 poses, mostly at 24 samples per second.
+The four pass follow-throughs use 16 samples per second. The 0.75-second
+finish and the swing into contact keep their original timing.
 Idle poses and short gestures use fewer samples. Fast arm swings and serves
-use 60 to 80 samples per second. The
-first-person hands share those frame ranges and add 31 wrist-away poses.
+use 60 to 90 samples per second. The
+first-person hands share every frame range, including both cut directions.
 
 ```sh
 python3 player_assets.py --write-qc
@@ -177,21 +179,32 @@ limits horizontal velocity changes to 1,650 units/s² and shortens the steps
 as the remaining distance approaches the stopping distance. Dives, getups
 and airborne steering have their own movement rules.
 
-In doubles, both receivers start deep and split near the serve apex. The
+In doubles, both receivers start deep and split near serve contact. The
 free player moves toward the setting lane. A bot that can reach a high,
 tight pass shows the same two-hand preparation for a jump set and a hit on
-two. An open lane favors the hit. The defense reads takeoff from the court.
+two. An open lane favors the hit. The covering bot times a split step to the predicted strike.
+This pose leaves movement and pass input available. A committed blocker
+can turn toward a live ball during descent and pursue it on landing.
 A reachable team deflection can send a bot beyond the sideline, with a
 28-unit minimum target depth to leave room for the post. On the whistle,
-bots finish landing before they turn toward a teammate. Nearby winning bots
-can meet for a low hand slap. The human retains camera and movement control.
+bots finish landing before they turn toward a teammate. Nearby bots walk through a low hand slap.
+Winners can follow up with a shoulder pat. The human retains camera and movement control.
 
-The set previews cover front, split-step, back, jump and running bump sets
+The set previews cover front, split-step, back, stationary and traveling jump sets and running bump sets
 in both views. The review also includes two-palm blocks in three lanes
-and mirrored hand-braced landings.
-The library additionally includes closed-knuckle pokeys, peeling into defense
-and pancakes. These variants can be reviewed; their separate gameplay actions
-are not implemented yet. The clips contain no entity translation:
+and mirrored hand-braced landings. The knee recovery, low second ball,
+block retreat and lateral crossover previews share their frame order across
+both rigs. To stay within the frame budget, receive reads, pokes, pancakes,
+retreats, side rises, normal attack landings, single-wrist block finishes
+and hand slaps use fewer samples over their original durations.
+The full jump serve preview retimes the 44 source poses to the default
+1.14-second motion. In the game, `BV_ServeTime` scales the approach with
+gravity and `BV_BallStep` fits the descending toss to the airborne palm.
+The float still meets the standing palm at the apex. The live topspin fixture
+tracks the serving bot through a one-foot landing, forward run and first
+blocking assignment. The drive fixtures verify the first three home touches
+in order, so a later dig after a block begins a new possession.
+Closed-knuckle pokeys and pancakes remain preview motions. The clips contain no entity translation:
 game physics supplies jump height and court movement.
 
 ### Stroke checks
@@ -206,16 +219,21 @@ hand, elbow lead and wrist snap. For hand sets they check the drop from the
 open window to the deep dish, finger flexion and the direction and height of
 the held release. Slide checks measure lateral reach, the brace hand and
 opposite arm, hip height, and the transition to standing. Mesh tests check
-the palms against the sand during a push-up. The body checks 38 joins and
-the hands check 39 for changes in joint translation or rotation. Nine of
+the palms against the sand during a push-up. Both rigs check 41 joins for changes
+in joint translation or rotation. Nine of
 these joins branch from sample 8 of a block. Each lane can lead into a
 left wrist fold, a right wrist fold or a two-palm finish.
+The contracts also measure wrist height on the pass, independent reach
+after a block, the split and first landing foot on a moving jump set,
+the trailing foot on a jump serve and the height of both fists after a block.
+The rally fixtures in `src/transitiontest.qc` exercise both server clocks
+for the serve formation, first block, set target and knee recovery.
 
-Each athlete contract checks 10 foot plants across 104 samples. It adds the
+Each athlete contract checks 14 foot plants across 124 samples. It adds the
 signed stride per sample to a point on each foot, including the trailing
 foot across the left shuffle loop. The offset turns with the toes. Drift
 from touchdown may reach 0.35 units in forward or backward travel and 0.6
-in a shuffle. The separate gait test uses the authored heel roll without
+in a shuffle. Crossover steps allow 0.15 units of drift. The separate gait test uses the authored heel roll without
 toe-out and keeps its tighter 0.02-unit tolerance.
 
 After `python3 player_assets.py`, rerun the generated contracts from the game
@@ -267,7 +285,7 @@ Run this in a test session. The model viewer takes a screenshot and quits.
 
 ## Anatomical first-person hands
 
-The hand model has 28,601 triangles and 1023 poses across 76 clips, with opposed
+The hand model has 28,601 triangles and 1024 poses across 94 clips, with opposed
 thumbs, individual finger joints and a separate 512×2048 skin atlas. Stroke
 extensions retract 26% toward the low resting wrists. The harness checks
 fingertip clearance below the camera during footwork and early preparation.
@@ -279,7 +297,7 @@ The hand tests also project the skinned mesh to check visible forearm length.
 | --- | --- |
 | ![The float-serve contact pose in QSS-M](screenshots/float-contact.png) | ![A live float serve with anatomical hands and contact feedback](screenshots/serve-contact.png) |
 
-| Inward cut | Wrist-away cut |
+| Cut · thumb up | Wrist away · thumb down |
 | --- | --- |
 | ![The inward cut follow-through in QSS-M](screenshots/cut-inward.png) | ![The wrist-away cut follow-through in QSS-M](screenshots/cut-away.png) |
 
@@ -287,8 +305,9 @@ These are native QSS-M captures of the stroke fixtures. The doubles and
 serve feedback images come from live gameplay fixtures; setting, float
 pose and cut images use fixed poses to show the anatomy clearly.
 [Capture metadata](screenshots/review.json) records image, model, skin and
-engine hashes. The first 992 hand frames retain the body ranges; 31 appended
-frames provide the wrist-away cut.
+engine hashes. The wrist tests track the thumb tip relative to the wrist,
+check for sudden rotation between frames through landing and verify that
+the hitting palm still meets the ball.
 
 [The hand notes](hands.md) cover rebuilding, review, motion details, source
 extraction and native captures.
@@ -409,7 +428,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 667 assertions inside the actual QC VM, captures the court and compact
+It runs 831 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing
@@ -422,6 +441,11 @@ from the QC VM. It skins the corresponding IQM frames and checks both
 forearms or the striking palm within 0.08 game units (2.5 mm) of the ball.
 It also checks that the ball does not clip through the hand or fingers
 beyond this tolerance.
+
+For the rising block the harness samples the swept contact at 50 and 100 Hz,
+then skins the two target frames on each athlete and reproduces the 100 ms
+client blend. From 200 to 300 ms the allowed air gap is 0.35 units. Overlap
+is limited to 0.8 units until the net plane limits the legal touch.
 
 `src/movementtest.qc` steps through float release, a moving set and
 a retreating bump, approach routing, landing, off-ball braking and the
@@ -465,6 +489,15 @@ in `src/defensetest.qc` exercise the launch, reach, miss and single rebound
 in front and lateral dives, including the first-person contact. They also
 check mirrored saves on two and three, early wrist separation after a drive,
 seam ownership, fingertip deflection, serve preparation and the low hand tap.
+At 50 and 100 Hz, `src/transitiontest.qc` checks overhead saves in stride,
+the split at attack contact, block pursuit, seated dig recovery, regripping,
+jump serve footwork, the defender's early break, the setter's crouch and
+paired greetings. The remaining movement fixtures check the high toss at
+both gravity limits, the two adjustment steps, the free leg before landing,
+lateral seam receives, knee shuffles and the overhead third-ball finish.
+The mesh tests in
+`test_motion_contract.py` measure the gaps between the partners' hands at
+the slap and between each palm and the opposite shoulder at the pat.
 Use
 `--case bot-dive --case bot-dive-fast` to run those cases alone, or select any
 case listed by `--help`. Logs,

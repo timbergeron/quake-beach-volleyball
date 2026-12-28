@@ -118,16 +118,35 @@ void(entity player, vector contact) BV_Contact =
     player.bv_latch_offset = bv_hand_position - player.origin;
     player.bv_latch_radius = bv_hand_radius;
     BV_ReadPlatform(player);
+    player.bv_recoil = 0;
     player.bv_folding = 0;
+    player.bv_knee_pop = player.bv_set_drift = 0;
     player.bv_finish_started = 0;
     if (bv_shot_kind == BV_PASS)
     {
         player.bv_finish_started = time;
         if (seam) player.bv_pass_lane = BV_LANE_LOW;
+        else player.bv_seam_frame = 0;
         if (player.bv_dive_until > time)
             player.bv_rescue_frame = BV_DiveFrame(player);
+        else if (player.bv_rescue_frame == BV_ANIM_KNEE_SAVE ||
+            (!player.bv_isbot && bv_match && bv_touches == 2 && (player.flags & FL_ONGROUND) &&
+             !player.bv_rescue_frame && contact_z < player.origin_z + 12))
+        {
+            player.bv_pass_lane = BV_LANE_LOW;
+            player.bv_rescue_frame = BV_ANIM_KNEE_SAVE;
+        }
         else if (driven && (player.flags & FL_ONGROUND))
+        {
             player.bv_rescue_frame = BV_ANIM_DIG;
+            player.bv_recoil = BV_Clamp((vlen(bv_ball.velocity) - 425) / 180, 0, 1);
+            if (player.bv_recoil > 0.25)
+            {
+                cut_direction = bv_ball.velocity;
+                cut_direction_z = 0;
+                player.velocity = player.velocity * 0.25 + normalize(cut_direction) * (player.bv_recoil * 60);
+            }
+        }
         else if (player.bv_rescue_frame)
         {
             player.bv_runout = player.velocity;
@@ -142,6 +161,12 @@ void(entity player, vector contact) BV_Contact =
                 player.bv_aim * BV_Heading(player.v_angle_y) < -0.35)
                 player.bv_rescue_frame = BV_ANIM_CHASE_BUMP;
         }
+        // A balanced first touch leaves the front leg loaded for the approach.
+        // Stretched seam saves, hard drives and diving contacts still need a brace.
+        if (player.bv_receive_contact && player.bv_pass_lane == BV_LANE_LOW &&
+            !seam && !player.bv_rescue_frame && (player.flags & FL_ONGROUND) &&
+            vlen(player.velocity) < 96 && !after_block)
+            player.bv_knee_pop = TRUE;
         if (player.bv_rescue_frame == BV_ANIM_DIG || player.bv_pass_lane == BV_LANE_LOW)
             player.bv_low_until = time + 0.65;
     }
@@ -176,6 +201,19 @@ void(entity player, vector contact) BV_Contact =
     player.bv_kind = bv_shot_kind;
     player.bv_strike_drift = '0 0 0';
     player.bv_brace_side = 0;
+    if (player.bv_pass_lane == BV_LANE_JUMP && bv_shot_kind == BV_SET)
+    {
+        // Choose the outside foot once, in model space, before the bot turns to cover.
+        cut_direction = player.velocity;
+        cut_direction_z = 0;
+        player.bv_strike_drift = normalize(cut_direction) * BV_Clamp(vlen(cut_direction), 0, 100);
+        if (vlen(cut_direction) >= 22)
+        {
+            player.bv_set_drift = BV_ANIM_DRIFT_L;
+            if (cut_direction * BV_Heading(player.angles_y + 90) < 0)
+                player.bv_set_drift = BV_ANIM_DRIFT_R;
+        }
+    }
     if (bv_shot_kind == BV_SPIKE && !(player.flags & FL_ONGROUND))
     {
         cut_direction = player.velocity;
@@ -378,6 +416,8 @@ void(entity player, float automatic) BV_Feed =
 void(entity player, float action) BV_BeginPreparation =
 {
     local vector palm;
+    local float flight, run;
+    player.bv_scoot = 0;
     player.bv_rescue_frame = 0;
     player.bv_runout = '0 0 0';
     player.bv_preparing = action;
@@ -405,18 +445,27 @@ void(entity player, float action) BV_BeginPreparation =
         palm = BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
         palm_y = palm_y * BV_HandSign(player);
         bv_toss_drift = player.bv_aim * (palm_x - 22) + BV_Heading(vectoyaw(player.bv_aim) + 90) * palm_y;
-        bv_toss_peak = BV_TossSpeed(player) / BV_Clamp(autocvar_bv_gravity, 100, 800);
+        bv_toss_end = BV_ServeTime(player);
         bv_toss_height = player.origin_z + palm_z;
-        bv_toss_drift_end = BV_Clamp(bv_toss_peak - 0.08, 0.16, 0.26);
+        bv_toss_drift_end = BV_Clamp(bv_toss_end - 0.08, 0.16, 0.26);
         bv_ball.velocity = '0 0 1' * BV_TossSpeed(player);
         if (player.bv_serve_style == BV_TOPSPIN_SERVE)
         {
-            bv_toss_drift_end = BV_Clamp(BV_TossSpeed(player) /
-                BV_Clamp(autocvar_bv_gravity, 100, 800) - 0.12, 0.26, 1);
-            bv_toss_drift = player.bv_aim * -13 + BV_Heading(vectoyaw(player.bv_aim) - 90) * (4 * BV_HandSign(player));
-            if (player.bv_isbot) bv_ball.velocity = bv_ball.velocity + player.bv_aim * BV_SERVE_RUN;
+            palm = BV_ReboundPoint(BV_ANIM_SPIKE, FALSE);
+            bv_toss_height = player.origin_z + BV_JUMP_HEIGHT + palm_z;
+            bv_toss_drift_end = bv_toss_end;
+            flight = BV_JumpSpeed() / BV_Clamp(autocvar_bv_gravity, 100, 800);
+            run = 0;
+            if (player.bv_isbot)
+            {
+                // Lead the ground approach and the remaining travel in flight.
+                run = BV_Clamp(fabs(player.origin_x) - BV_HALF_LENGTH - 18, 0,
+                    (bv_toss_end - flight) * BV_SERVE_RUN * 0.78) + flight * BV_SERVE_RUN;
+            }
             else bv_ball.velocity = bv_ball.velocity + player.bv_aim *
                 BV_Clamp(player.velocity * player.bv_aim, 0, 150);
+            bv_toss_drift = player.bv_aim * (run + palm_x - 22) +
+                BV_Heading(player.v_angle_y + 90) * (palm_y * BV_HandSign(player));
         }
         bv_ball_float = 0;
         bv_ball_phase = 0;
@@ -498,9 +547,50 @@ void(entity player, vector direction) BV_SetDiveDirection =
     if (lateral < -0.65) player.bv_slide_side = -1;
 };
 
+// Follow a small fraction of the body's vertical travel. Never rotate
+// the player's aim, change the hull or feed camera motion back into reach.
+var float autocvar_bv_body_motion = 1;
+void(entity player) BV_UpdateEyes =
+{
+    local float clip, drop, phase, target, rate;
+    clip = player.bv_anim_clip;
+    drop = 0;
+    if (clip == BV_ANIM_APPROACH)
+    {
+        phase = (player.frame - clip) / (BV_ANIM_APPROACH_COUNT - 1);
+        drop = 3.2 * BV_Smooth(phase / BV_APPROACH_CLOSE) *
+            (1 - BV_Smooth((phase - BV_APPROACH_CLOSE) / (1 - BV_APPROACH_CLOSE)));
+    }
+    else if (clip == BV_ANIM_BLOCK_LOAD)
+    {
+        phase = (player.frame - clip) / (BV_ANIM_BLOCK_LOAD_COUNT - 1);
+        drop = 4 * BV_Smooth(phase / 0.45) * (1 - BV_Smooth((phase - 0.45) / 0.55));
+    }
+    else if (clip == BV_ANIM_LAND || clip == BV_ANIM_ATTACK_LAND)
+    {
+        phase = (time - player.bv_anim_started) / 0.32;
+        drop = 2.8 * BV_Smooth(phase / 0.36) * (1 - BV_Smooth((phase - 0.36) / 0.64));
+    }
+    else if (clip == BV_ANIM_PASS_LOAD || (clip >= BV_ANIM_PASS_SWING && clip < BV_ANIM_SET_LOAD))
+    {
+        drop = 1.6;
+        if (clip == BV_ANIM_PASS_SWING_LOW || clip == BV_ANIM_PASS_LOW) drop = 3.6;
+    }
+    else if (clip == BV_ANIM_DIG && player.bv_recoil <= 0.25)
+        drop = 3.6 * (1 - BV_Smooth((player.frame - clip) / 2));
+    else if (clip == BV_ANIM_KNEE_DRIVE || clip == BV_ANIM_KNEE_SAVE || clip == BV_ANIM_DIG)
+        drop = 4.5 * (1 - BV_Smooth((player.frame - clip - 3) / 2));
+    target = 27 - drop * BV_Clamp(autocvar_bv_body_motion, 0, 1);
+    rate = 32;
+    if (player.bv_dive_until > time) target = 5;
+    if (target == 5 || player.view_ofs_z < 22) rate = 120;
+    player.view_ofs_z = player.view_ofs_z + BV_Clamp(target - player.view_ofs_z,
+        -rate * frametime, rate * frametime);
+};
+
 void() PlayerPreThink =
 {
-    local float action, pulse, speed, eye_height, blocking;
+    local float action, pulse, speed, blocking;
     local vector heading, horizontal;
     if (!self.bv_isplayer) return;
     if (cvar("bv_playtest")) BV_PlayTestInput();
@@ -628,11 +718,7 @@ void() PlayerPreThink =
         self.bv_dive_ready = time + 1.15;
     }
     self.bv_previous_dive = self.button7;
-    eye_height = 27;
-    if (self.bv_dive_until > time) eye_height = 5;
-    /* Ease the camera into a dive and back up without changing hand reach. */
-    self.view_ofs_z = self.view_ofs_z + BV_Clamp(eye_height - self.view_ofs_z,
-        -120 * frametime, 120 * frametime);
+    BV_UpdateEyes(self);
     horizontal = self.velocity;
     horizontal_z = 0;
     speed = 185;
@@ -677,8 +763,19 @@ void() PlayerPostThink =
         self.bv_dive_until <= time && bv_touch_team == BV_Team(self) &&
         (bv_touches == 1 || bv_touches == 2) && fabs(bv_ball.origin_y) > 112 &&
         fabs(self.velocity_y) > 55 && !self.bv_rescue_frame)
+    {
         self.bv_rescue_frame = BV_ChaseFrame(bv_touches,
             (bv_ball.origin - self.origin) * BV_Heading(self.v_angle_y + 90) > 0);
+        if (bv_touches == 1 && bv_ball.origin_z > self.origin_z + 44 &&
+            vlen(bv_ball.origin - self.origin) < 68)
+        {
+            if (self.bv_rescue_frame == BV_ANIM_SAVE_L) self.bv_rescue_frame = BV_ANIM_HIGH_SAVE_L;
+            else self.bv_rescue_frame = BV_ANIM_HIGH_SAVE_R;
+        }
+    }
+    if (BV_HighSave(self) && (self.bv_preparing || self.bv_armed_until > time) &&
+        bv_touches == 1 && bv_ball.origin_z < self.origin_z + 38 && bv_ball.velocity_z < 0)
+        self.bv_rescue_frame = BV_ChaseFrame(1, self.bv_rescue_frame == BV_ANIM_HIGH_SAVE_L);
     if (bv_ball_state == BV_LIVE &&
         !self.bv_contact_latched &&
         (self.bv_preparing || self.bv_armed_until > time) &&

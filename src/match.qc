@@ -3,7 +3,7 @@
 var float autocvar_bv_match_points = 7;
 entity(vector position, float side, float shirt) BV_SpawnBot;
 float bv_slap_at;
-entity bv_check_on;
+entity bv_check_on, bv_serve_blocker;
 void() BV_UpdateBots;
 
 float(entity actor) BV_Team =
@@ -25,7 +25,7 @@ void() BV_StopMatch =
     bv_feeder = world;
     bv_touch_actor = world;
     bv_touch_was_block = FALSE;
-    bv_server = bv_check_on = world;
+    bv_server = bv_check_on = bv_serve_blocker = world;
     bv_seam_owner = world;
     bv_ball_state = BV_IDLE;
     bv_sand_velocity = bv_sand_impact = '0 0 0';
@@ -73,6 +73,14 @@ void(entity actor, vector position) BV_ResetActor =
     BV_ResetAnimation(actor);
 };
 
+// The signaling teammate stays deep and leaves a lane for the server.
+void() BV_JumpServeFormation =
+{
+    setorigin(bv_server, '320 0 24');
+    setorigin(bv_opponent1, '182 -58 24');
+    bv_serve_blocker = bv_server;
+};
+
 void() BV_MatchServe =
 {
     local float rotation;
@@ -103,6 +111,9 @@ void() BV_MatchServe =
         if (bv_home_score + bv_away_score != floor((bv_home_score + bv_away_score) / 2) * 2)
             bv_server.bv_serve_style = BV_TOPSPIN_SERVE;
     }
+    bv_serve_blocker = world;
+    if (bv_server.bv_isbot && bv_server.bv_serve_style == BV_TOPSPIN_SERVE)
+        BV_JumpServeFormation();
     BV_ReadyServe(bv_server);
     bv_feeder = world;
     bv_server.bv_plan_next = time + 0.7;
@@ -244,6 +255,8 @@ float(entity player) BV_MatchContact =
             return FALSE;
         }
     }
+    if (bv_serve_blocker != world && side == bv_serving_team && !bv_serve_pending)
+        bv_serve_blocker = world;
     if (bv_touch_team != side) bv_touches = 0;
     bv_seam_owner = world;
     bv_touches = bv_touches + 1;

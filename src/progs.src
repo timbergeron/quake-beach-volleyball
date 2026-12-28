@@ -28,6 +28,7 @@ servetest.qc
 paritytest.qc
 rallytest.qc
 defensetest.qc
+transitiontest.qc
 movementtest.qc
 receivetest.qc
 playtest.qc

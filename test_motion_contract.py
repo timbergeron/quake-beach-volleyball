@@ -14,6 +14,56 @@ from motion_contract import left_variant, stroke_contract
 
 
 class StrokeContract(unittest.TestCase):
+    def test_wrist_turns_on_both_shots(self):
+        clips = {c.name: c for c in player_assets.CLIPS}
+        for kit, side in (("", ".R"), ("_left", ".L")):
+            for model_name, twist in (("hands", "forearm_mid"), ("athlete", "forearm_twist")):
+                model = load(player_assets.HERE/f"resources/models/bv_{model_name}{kit}.iqm")
+                joints = {j.name: i for i, j in enumerate(model.joints)}
+                for name in ("cut", "cut_away"):
+                    clip = clips[name]
+                    with self.subTest(model=model_name, kit=kit, shot=name):
+                        # The wrist and forearm must turn together without a
+                        # one-frame flip, including the transition to landing.
+                        frames = model.frames[clip.start:clip.start+clip.count]
+                        for bone in ("hand", twist):
+                            index = joints[bone+side]
+                            path = [f.pose[index][0] for f in frames]
+                            path.append(model.frames[clips["attack_land"].start].pose[index][0])
+                            for i, (a, b) in enumerate(zip(path, path[1:])):
+                                cosine = (sum(player_assets.dot(u, v) for u, v in zip(a, b))-1)/2
+                                self.assertGreater(cosine, math.cos(math.radians(40)), (bone, i))
+                        # The thumb moves with the hand even while the whole
+                        # arm drops. Check its direction relative to the wrist.
+                        for frame in frames[7:12]:
+                            tip = frame.pose[joints["finger1-3"+side]][1]
+                            wrist = frame.pose[joints["hand"+side]][1]
+                            if name == "cut":
+                                self.assertGreater(tip[2], wrist[2]+.5)
+                            else:
+                                self.assertLess(tip[2], wrist[2]-.5)
+
+    def test_support_foot_on_sand_through_transition(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for suffix, guide, hitting in (("", ".L", ".R"), ("_left", ".R", ".L")):
+            model = load(player_assets.HERE/f"resources/models/bv_athlete{suffix}.iqm")
+            mesh = model.meshes[0]
+            bones = [model.joints[max(w, key=w.get)].name for w in mesh.weights]
+            soles = {side: [i for i, bone in enumerate(bones) if bone == "foot"+side]
+                     for side in (guide, hitting)}
+            # The serve follows handedness. A moving set follows court
+            # direction and the knee recovery keeps the low pass's plant.
+            cases = (("drift_l", (4,), ".L", ".R"), ("drift_r", (4,), ".R", ".L"),
+                     ("serve_land", (0, 1, 2), guide, hitting), ("knee_pop", (1, 2, 3), ".L", ".R"))
+            for clip, frames, support, free in cases:
+                for frame in frames:
+                    with self.subTest(kit=suffix, clip=clip, frame=frame):
+                        points = deform(mesh, matrices(model, starts[clip]+frame))[0]
+                        floor = 24 + min(points[i][2] for i in soles[support])
+                        clearance = 24 + min(points[i][2] for i in soles[free])
+                        self.assertLess(abs(floor), .6)
+                        self.assertGreater(clearance, 1.25)
+
     def test_attack_setup_brake_and_close(self):
         clip = next(c for c in player_assets.CLIPS if c.name == "approach")
         # Identify each landing from the actual sole vertices. The first and
@@ -106,6 +156,18 @@ class StrokeContract(unittest.TestCase):
             balance = self.hand_vertices(model, frame, other)
             self.assertGreater(min(p[2] for p in balance), -5)
 
+    def test_kneeling_support_palm_meets_sand_then_lifts(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for suffix in ("", "_left"):
+            model = load(player_assets.HERE/f"resources/models/bv_athlete{suffix}.iqm")
+            for name, first in (("knee_drive", 2), ("knee_save", 3)):
+                with self.subTest(model=suffix, clip=name):
+                    for frame in range(first, 4):
+                        palm = self.hand_vertices(model, starts[name]+frame, ".R")
+                        self.assertAlmostEqual(min(p[2] for p in palm), -24, delta=.25)
+                    lifted = self.hand_vertices(model, starts[name]+4, ".R")
+                    self.assertGreater(min(p[2] for p in lifted), -17)
+
     def test_carry_and_palm_release(self):
         starts = {c.name: c.start for c in player_assets.CLIPS}
         releases = {c.name: player_assets.release_pose(c) for c in player_assets.CLIPS}
@@ -131,15 +193,64 @@ class StrokeContract(unittest.TestCase):
         for name, eye in (("hands", 27), ("athlete", 0)):
             model = load(player_assets.HERE/f"resources/models/bv_{name}.iqm")
             for side in (".L", ".R"):
-                vertices = self.hand_vertices(model, starts["carry"]+1, side)
-                gap = min(math.dist(p, (17, 0, 20-eye)) for p in vertices) - ball_assets.RADIUS
-                self.assertLess(abs(gap), .08, (name, side, gap))
+                for frame in (1, 2):
+                    vertices = self.hand_vertices(model, starts["carry"]+frame, side)
+                    gap = min(math.dist(p, (17, 0, 20-eye)) for p in vertices) - ball_assets.RADIUS
+                    self.assertLess(abs(gap), .08, (name, frame, side, gap))
         low = self.hand_vertices(model, starts["kneel"]+1, ".R")
         high = self.hand_vertices(model, starts["assist"]+1, ".L")
         # Both face inward from the real stop distance. Ignore the wrists.
         gap = min(math.dist(a, (39-x, -y, z)) for x, y, z in high if x > 17
                   for a in low if a[0] > 17)
         self.assertLess(gap, .2)
+
+    def test_walk_in_tap_and_seated_recovery(self):
+        model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        mesh = model.meshes[0]
+        bones = [model.joints[max(w, key=w.get)].name for w in mesh.weights]
+
+        def surface(clip, frame, joints):
+            pts = deform(mesh, matrices(model, starts[clip]+frame))[0]
+            return [p for p, bone in zip(pts, bones) if bone.startswith(joints)]
+
+        # Use the actual separation and target poses asserted by BV_CheckPairWalk.
+        for clip, partner, frame, distance in (("slap_up", "slap_down", 3, 39),
+                                               ("shoulder_tap", "shoulder_tap", 1, 38)):
+            palm = [p for p in self.hand_vertices(model, starts[clip]+frame, ".R") if p[0] > distance/2-2]
+            other = (self.hand_vertices(model, starts[partner]+frame, ".L") if partner == "slap_down"
+                     else surface(partner, frame, ("upperarm.L", "shoulder", "clavicle")))
+            reach = max(p[0] for p in palm)
+            gap = min(math.dist(a, (distance-x, -y, z)) for x, y, z in other
+                      if x > distance-reach-1 for a in palm)
+            self.assertLess(gap, .25, clip)
+        for i in (2, 3):
+            legs = surface("dig", i, ("upperleg", "lowerleg", "knee", "foot"))
+            self.assertGreater(min(v[2] for v in legs), -24.5)
+        brace = self.hand_vertices(model, starts["dig"]+3, ".R")
+        self.assertAlmostEqual(min(p[2] for p in brace), -24, delta=.25)
+
+    def test_sand_clearance_and_set_pop(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for kit in ("athlete", "athlete_left"):
+            model = load(player_assets.HERE/f"resources/models/bv_{kit}.iqm")
+            mesh = model.meshes[0]
+            bones = [model.joints[max(w, key=w.get)].name for w in mesh.weights]
+            def soles(name, frame):
+                pts = deform(mesh, matrices(model, starts[name]+frame))[0]
+                return [min(p[2] for p, b in zip(pts, bones) if b.startswith(("foot", "lowerleg"))
+                            and b.endswith(side)) for side in (".L", ".R")]
+            for lane, hand in (("l", ".L"), ("r", ".R")):
+                palm = self.hand_vertices(model, starts["scoot_"+lane], hand)
+                self.assertAlmostEqual(min(p[2] for p in palm), -24, delta=.35)
+                for clip in ("scoot_", "seam_"):
+                    for i in (0, 1):
+                        feet = soles(clip+lane, i)
+                        self.assertGreater(min(feet), -24.6, (kit, clip, lane, i))
+                        self.assertLess(min(feet), -22, (kit, clip, lane, i))
+            self.assertLess(min(soles("set", 0)), -23)
+            self.assertGreater(min(soles("set", 3)), -23)
+            self.assertLess(min(soles("set", 16)), -23)
 
     def test_block_contact_and_retraction(self):
         model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
@@ -159,7 +270,7 @@ class StrokeContract(unittest.TestCase):
                     else:
                         self.assertGreater(gap, 3)
             # Check the last jump age at which a full wrist fold can start.
-            for sample, age in ((2, .51), (4, .61), (6, .71)):
+            for sample, age in ((1, .51), (3, .61), (4, .71)):
                 height = 24 + age*(math.sqrt(2*313.92*20.8) - 313.92*age/2)
                 transforms = matrices(model, clip.start+sample)
                 for mesh in model.meshes:
@@ -223,7 +334,7 @@ class StrokeContract(unittest.TestCase):
                                   ("bv_hands", (13.11, 0, -1.03), (14.44, 0, -1.62))):
             model = load(root/(name+".iqm"))
             names = [j.name for j in model.joints]
-            for clip in ("set", "set_split", "back_set", "jump_set"):
+            for clip in ("set", "set_split", "back_set", "jump_set", "drift_l", "drift_r"):
                 center = split if clip == "set_split" else dish
                 pads = {}
                 transforms = matrices(model, starts[clip])
@@ -257,11 +368,11 @@ class StrokeContract(unittest.TestCase):
             # Skip the expensive mesh pass here. All landmark checks still run.
             report = check(model, contract=contract, poses=0)
             self.assertEqual([i for i in report["issues"] if i["severity"] == "error"], [], name)
-            self.assertEqual(report["motion_checks"]["transitions"], 39 if view else 38)
+            self.assertEqual(report["motion_checks"]["transitions"], 41)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
             if not view:
-                self.assertEqual(report["motion_checks"]["plants"], 10)
-                self.assertEqual(report["motion_checks"]["plant_samples"], 104)
+                self.assertEqual(report["motion_checks"]["plants"], 14)
+                self.assertEqual(report["motion_checks"]["plant_samples"], 124)
 
             # Run the mirrored constraints on the shipped left-handed bytes.
             _, mirrored = left_variant(model, contract)
@@ -291,7 +402,34 @@ class StrokeContract(unittest.TestCase):
             model.frames[starts["slide_l"]+12].pose = model.frames[starts["slide_r"]+12].pose
             model.frames[starts["save_l"]].pose = model.frames[starts["save_r"]].pose
             model.frames[starts["dig"]+1].pose = model.frames[starts["dig"]].pose
+            if not view:
+                for clip, frame in (("approach", 14), ("approach", 20), ("set", 7), ("knee_drive", 3),
+                                    ("knee_save", 3), ("cross_l", 5), ("cross_r", 5), ("peel", 0),
+                                    ("air_balance", 0), ("scoot_r", 0), ("set", 3),
+                                    ("set_load", 2), ("block_l", 9), ("cover", 3)):
+                    model.frames[starts[clip]+frame].pose = model.frames[starts["ready"]].pose
+            for clip, frame in (("chase_bump", 3),
+                                ("carry", 2), ("roof_c", 1), ("dig", 2)):
+                model.frames[starts[clip]+frame].pose = model.frames[starts[clip]].pose
+            for clip, frame in (("high_save_l", 0), ("high_save_r", 0), ("jump_serve", 15),
+                                ("seam_l", 0), ("runout_r", 2)):
+                model.frames[starts[clip]+frame].pose = model.frames[starts["ready"]].pose
             issues = check(model, contract=contract, poses=0)["issues"]
+            failed_rules = {i.get("rule") for i in issues}
+            for rule in ("overhead rescue", "open for balance", "switch support", "close block",
+                         "hands lift on recoil", "reload after toss hand.R", "joined seam",
+                         "overhead free ball hand.R"):
+                self.assertIn(rule, failed_rules)
+            if not view:
+                failed = {(i.get("clip"), i.get("rule")) for i in issues}
+                for pair in (("approach", "track set through close"), ("approach", "brake over hitting leg"),
+                             ("approach", "transfer to closing leg"), ("set", "watch release into cover"),
+                             ("knee_drive", "brace on sand"), ("knee_save", "brace on sand"),
+                             ("cross_l", "cross in front"), ("cross_r", "cross in front"), ("peel", "show block"),
+                             ("air_balance", "kick before landing .L"), ("cover", "lower hips"),
+                             ("scoot_r", "prop on sand"), ("set", "hop after release .L"),
+                             ("set_load", "adjustment step .L"), ("block_l", "opposite leg out")):
+                    self.assertIn(pair, failed)
             branches = {i["clip"] for i in issues if i["code"] == "motion.transition"
                         and i["previous_frame"] == press}
             self.assertEqual(branches, {"roof_r", "fold_r_l", "fold_r_r"})
@@ -324,10 +462,34 @@ class StrokeContract(unittest.TestCase):
                 order = reviews["Hit · brace "+label]
                 brace = order.index(clips["rise_"+lane].start)
                 self.assertEqual(order[brace-1], clips["balance"].start+i)
+                self.assertEqual(order[brace-2], clips["air_balance"].start+i)
+                self.assertIn(clips["runout_"+lane].start+2, reviews["Save · third ball "+lane.upper()])
+                self.assertIn(clips["seam_"+lane].start, reviews["Receive · seam "+lane.upper()])
+                self.assertIn(clips["scoot_"+lane].start, reviews["Save · knee shuffle "+lane.upper()])
+            self.assertIn(clips["cover"].start+3, reviews["Set · cover hitter"])
+            serve = next(s for s in stroke_reviews(manifest) if s["name"] == "Serve · jump topspin")
+            for label, shot in (("cut · thumb up", "cut"), ("wrist away · thumb down", "cut_away")):
+                order = reviews["Hit · "+label]
+                self.assertIn(clips[shot].start+9, order)
+                self.assertIn(clips["attack_land"].start, order)
+            self.assertIn(clips["serve_land"].start, serve["order"])
+            self.assertNotIn(clips["attack_land"].start, serve["order"])
+            for label, clip in (("Set · drift left", "drift_l"), ("Set · drift right", "drift_r"),
+                                ("Block · winning point", "block_win"), ("Pass · knee to approach", "knee_pop")):
+                self.assertIn(clips[clip].start+2, reviews[label])
+            release = serve["order"].index(clips["jump_serve"].start+9)
+            hit = serve["order"].index(clips["jump_serve"].start+43)
+            self.assertAlmostEqual(serve["times"][hit]-serve["times"][release], 1.04)
             for label, lane in (("center", "c"), ("left", "l"), ("right", "r")):
                 order = reviews[f"Block · {label} · two palms"]
                 self.assertIn(clips["roof_"+lane].start+1, order)
             self.assertIn(clips["chase_bump"].start+1, reviews["Set · running bump"])
+            for label, clip in (("Pass · knee to stride", "knee_drive"), ("Save · low second ball", "knee_save"),
+                                ("Defense · cross L", "cross_l"), ("Defense · cross R", "cross_r"),
+                                ("Block · pull off", "peel"), ("Defense · split and sit", "dig"),
+                                ("Save · overhead L", "high_save_l"), ("Save · overhead R", "high_save_r"),
+                                ("Block · pursue R", "cross_r")):
+                self.assertIn(clips[clip].start+3, reviews[label])
 
     def test_set_reviews_share_contact_and_release_timing(self):
         from model_review import stroke_reviews

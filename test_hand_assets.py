@@ -22,7 +22,7 @@ class HandAssets(unittest.TestCase):
 
         # Check the entire surface, including the ends of the forearms.
         # At 4:3 the bottom of the widest menu FOV is -1.30 on the X=1 plane.
-        for clip, frame in (("ready", 0), ("run", 10), ("receive_read", 0), ("split_step", 4),
+        for clip, frame in (("ready", 0), ("run", 10), ("receive_read", 0), ("receive_read", 7), ("split_step", 4),
                             ("pass_load", 3), ("set_load", 4)):
             self.assertLess(top(clip, frame), -1.30, clip)
         self.assertTrue(-.75 < top("set_load", 7) < 0)
@@ -36,6 +36,7 @@ class HandAssets(unittest.TestCase):
         # lower edge to the wrist with the hand's projected height.
         for clip, frame, side, limit in (("set", 3, "L", 2.35), ("set_split", 3, "R", 2.35),
                                          ("jump_set", 3, "L", 2.35), ("back_set", 3, "R", 1.5),
+                                         ("drift_l", 2, "L", 2.35), ("drift_r", 2, "R", 2.35),
                                          ("spike", 0, "R", 2.7), ("float_serve", 0, "R", 2.4),
                                          ("block_pike", 7, "L", 3)):
             index = starts[clip]+frame
@@ -100,11 +101,12 @@ class HandAssets(unittest.TestCase):
 
     def test_shared_frames_and_wrist_away_variant(self):
         clips = hands.hand_manifest()["clips"]
-        self.assertEqual([(c["name"], c["start"], c["count"]) for c in clips[:-1]],
+        self.assertEqual([(c["name"], c["start"], c["count"]) for c in clips],
                          [(c.name, c.start, c.count) for c in player.CLIPS])
-        self.assertLessEqual(hands.HAND_FRAME_COUNT, 1024)
-        self.assertEqual(clips[-1]["start"], player.FRAME_COUNT)
-        self.assertEqual(clips[-1]["start"]+clips[-1]["count"], hands.HAND_FRAME_COUNT)
+        self.assertEqual(clips[-1]["start"]+clips[-1]["count"], player.FRAME_COUNT)
+        cuts = [c for c in clips if c["name"] in ("cut", "cut_away")]
+        self.assertEqual(len(cuts), 2)
+        self.assertEqual(cuts[0]["count"], cuts[1]["count"])
 
     def test_both_thumbs_are_on_medial_side(self):
         for side in (1, -1):

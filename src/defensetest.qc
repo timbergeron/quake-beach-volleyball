@@ -72,6 +72,18 @@ void(entity player, float touches, float sign, float step) BV_CheckRunout =
     }
     BV_Assert("outside-foot-brakes-before-turn", (runner.origin - before) * across > 4 &&
         runner.velocity * across > 0 && runner.velocity * across < speed);
+    if (touches == 2)
+    {
+        while (i + 0.0001 < 0.28)
+        {
+            BV_MoveBot(runner);
+            time = time + step;
+            i = i + step;
+        }
+        BV_Assert("third-touch-overhead-in-stride", runner.frame == pose + 2 &&
+            runner.weaponframe == runner.frame && runner.velocity * across > 0 &&
+            (runner.origin - before) * across > 9);
+    }
     time = time + 0.2;
     BV_MoveBot(runner);
     BV_Assert("runout-releases-steering", runner.velocity * across < speed);
@@ -108,6 +120,9 @@ void(entity player) BV_CheckLowDefense =
     time = time + 0.14;
     BV_Animate(player);
     BV_Assert("dig-parts-early", player.frame == BV_ANIM_DIG + 1 && player.weaponframe == player.frame);
+    time = time + 0.12;
+    BV_Animate(player);
+    BV_Assert("manageable-drive-skips-seat", player.frame == BV_ANIM_DIG + 4 && player.bv_recoil < 0.25);
     BV_BlockTestRally(player);
     BV_ResetActor(player, '-125 0 24');
     BV_BeginPreparation(player, 1);
@@ -145,7 +160,13 @@ void(entity player) BV_CheckLowDefense =
     BV_Assert("seam-loser-withdraws", b.frame > BV_ANIM_YIELD && !b.bv_preparing);
     BV_Contact(a, a.origin + BV_Heading(a.v_angle_y) * 18 + '0 0 10');
     BV_Assert("only-caller-digs-the-seam", bv_touches == 1 && bv_last_player == a &&
-        bv_display_frame == BV_ANIM_PASS_LOW && !b.bv_contact_latched);
+        bv_display_frame == a.bv_seam_frame && !b.bv_contact_latched);
+    BV_Animate(a);
+    BV_Assert("seam-reaches-on-inside-knee", a.frame == bv_display_frame &&
+        ((a.origin_y < 0 && a.frame == BV_ANIM_SEAM_R) || (a.origin_y > 0 && a.frame == BV_ANIM_SEAM_L)));
+    time = time + 0.11;
+    BV_Animate(a);
+    BV_Assert("seam-lifts-before-recovery", a.frame == a.bv_seam_frame + 1 && a.weaponframe == a.frame);
 
     BV_MatchServe();
     BV_UpdateBots();
