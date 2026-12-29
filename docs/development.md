@@ -20,7 +20,7 @@ git clone https://github.com/timbergeron/iqmharness.git ../iqmharness
 
 Normal asset builds use the prepared source data and Python's standard library;
 Blender and Pillow are not required. Pillow is only needed to repeat the optional
-anatomical source extraction or refresh the prepared menu logo.
+anatomical source extraction.
 
 ```sh
 python3 build.py \
@@ -338,28 +338,45 @@ transform, including small windows and large HUD scales. No engine change is
 needed beyond the existing CSQC hooks; native rounded corners use the same
 optional extension as the HUD.
 
-The menu follows `newmenu.png`: a 760-pixel floating glass panel, text-only
-Play / Practice / Learn / Settings navigation, a single match card, and a quiet
-footer. The canvas is independent of the engine HUD scale. The menu header uses
-the supplied transparent arcade logo at a reduced size. Its prepared RGBA
-copy, `resources/ui/bv_logo.tga`, is staged into `gfx/bv_logo.tga` by
-`hud_assets.py`; normal builds need no image conversion dependency. The original
-`Quake Beach Volleyball Arcade Logo.png` also appears in the README and ships
-with the documentation. The header preserves the logo's aspect ratio and shares
-the menu's canvas scaling and fade.
-To refresh the prepared copy after replacing the PNG, run
-`python3 hud_assets.py --logo` with Pillow installed.
-`python3 hud_assets.py --menu` bakes the original line-icon atlas and prepares
-the native court capture used by the HUD gallery and subtle card background.
-`--font` rebuilds both regular and bold DejaVu atlases. These optional rebuilds
-use libcairo; normal builds just stage the prepared TGA files.
+There is no panel. Every page is one 480-unit column on a single left margin over
+the live court, and `bv_menu_shade.tga` darkens the beach behind it with a cosine
+falloff. White is for type, one warm yellow marks the primary action and
+whatever is switched on, and coral marks an action that ends something. Keyboard
+and controller focus raises a control on a soft shadow, and the primary action gives
+off a warm light instead; hovering only brightens the glass. Both use nine slices of
+`bv_menu_soft.tga`. Text on the margin aligns by its ink, using `BV_GlyphBearing`. `BV_CanvasBegin` gives the menu and the controls sheet a canvas 640 units
+tall and at least 800 wide. It follows the window up to 4K, not the HUD scale.
+`newmenu.png` is the earlier glass-card reference.
+
+Motion uses the real clock: the menu fades in, a new page settles upward, switches
+slide, and a dot rolls under the current page name. Closing the menu lifts the shade
+over a fifth of a second. Hit regions never move, and
+`bv_menutest` skips motion so captures are settled.
+
+Type is Inter in three faces: text, semibold, and a tighter kerned title cut. The
+engine draws CSQC pictures without mipmaps, so `hud_assets.py` bakes each face near
+the pixel sizes its seven type sizes reach from 480 to 2160 lines. `BV_FontAtlas`
+picks the smallest that needs no visible enlargement, and `BV_Glyphs` snaps the baseline to a physical pixel. The court
+HUD uses the same faces and blue surface. Its cue card is centred and keeps one
+width while a shot is held, so changing words do not move it. HUD fades follow game
+time: cues ease in and out, a figure that has just gone up glows gold, and
+`BV_HudResult` gives a finished match its own card. A few unused ASCII codes
+carry typographic marks: `'` is an apostrophe, `` ` `` a middle dot, `~` an en dash,
+`^` a chevron, and `|` an arrow.
+
+Prepared artwork lives in `resources/ui` and normal builds only copy it. To
+rebuild it, `python3 hud_assets.py --font` bakes the atlases and
+`src/hud_metrics.qc`, `--logo` trims and resizes the original
+`Quake Beach Volleyball Arcade Logo.png`, and `--menu` bakes the shade, the soft
+light, the switch and slider discs, and the gallery's court thumbnail. These need cairo; `--font`
+also needs FreeType and HarfBuzz.
 
 `beach_menu` toggles the menu. `bv_menu_auto` controls the arrival screen.
 Player options travel through `CSEv_BeachOption_ff`; session selection uses the
 normal impulses. `CSEv_BeachMenu_f` cancels preparation and blocks court actions
 while browsing; the court simulation keeps running. F12 remains available, and
 held inputs are cleared on entry. QSS-M's own menus remain available through
-**Settings → Audio & Video → Advanced video & input**. Resume is the default
+**Settings → Sound and view → Advanced video and input**. Resume is the default
 after entering play. The active match goal travels in `BV_STAT_GOAL`, so changing
 the next match's length cannot change the resume card's rules. Completed matches
 offer Play again. Confirmation

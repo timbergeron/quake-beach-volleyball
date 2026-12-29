@@ -42,13 +42,13 @@ required separately. [Release contents and notes →](docs/releases/v0.8.0.md)
 The game menu opens when you arrive:
 
 - **Learn → Try a serve** takes you from a three-step guide straight to practice.
-- **Play** offers one match card: you and three bots, first to **7, 11, or 21**,
+- **Play** starts beach doubles: you and three bots, first to **7, 11, or 21**,
   win by two. Return to a live match and **Resume** becomes the primary action,
   with its current score and rules. **New match** has its own length choice.
 - **Practice** offers serving, passing, setting, attacking, and free play.
 - **Settings** has clear switches, draggable sliders, and a visual gallery of
   **Minimal**, **Classic**, and **Competitive** HUDs. Advanced video and input
-  options live under **Audio & Video**.
+  options live under **Sound and view**.
 
 Use the mouse, **Tab / arrows** and **Enter**, or a controller's **stick / D-pad / A**;
 **Q / E** switches tabs. **B** goes back on a controller.
@@ -95,21 +95,21 @@ the hands or send a roll over an early jump.
 
 ## See the game
 
-**An easy place to begin.** One match card, quiet navigation, and the beach
-visible through dark glass. Resume keeps your live score one action away;
+**An easy place to begin.** One button, quiet navigation, and the live beach
+filling the screen behind it. Resume keeps your live score one action away;
 practice and a three-step serve guide each have their own space. The menu works
 with a mouse, keyboard, or controller, including smaller windows and large HUD scales.
 
-![The native glass menu with one Beach doubles card and Play, Practice, Learn, and Settings navigation](docs/screenshots/menu.png)
+![The menu over the live beach, with one Start match button and Play, Practice, Learn, and Settings navigation](docs/screenshots/menu.png)
 
 | Resume your match | Choose your HUD |
 | --- | --- |
-| ![The Resume match card with the live score and quiet New match and Practice actions](docs/screenshots/menu-resume.png) | ![HUD switches and the Minimal, Classic, and Competitive preview gallery](docs/screenshots/menu-settings.png) |
+| ![The Resume button with the live score and a quiet New match action](docs/screenshots/menu-resume.png) | ![The Minimal, Classic, and Competitive scoreboard gallery above the HUD switches](docs/screenshots/menu-settings.png) |
 
 **More court. Less HUD.** A compact score, a small aiming dot, and a brief cue
 when you need it. The power or timing bar appears only while preparing a shot.
 The court map, coaching tips, and shot statistics start off; enable each in
-**Settings → HUD**. The landing guide is a separate option under **Gameplay**.
+**Settings → Scoreboard**. The landing guide is a separate option under **Gameplay**.
 
 ![Serve practice with open sand, blue court lines, and a compact serve cue](docs/court.png)
 
@@ -136,11 +136,11 @@ the set and jump with the ball just ahead of your hitting shoulder. Use
 ![Top row: the approach, the bow, and the swing. Bottom row: forearm pass, float serve, and spike contact](docs/screenshots/strokes.png)
 
 **Help when you need it.** Controls are grouped by movement and shot shaping.
-The compact layout keeps them readable on a smaller viewport.
+The sheet scales with the window, so it stays readable on a smaller viewport.
 
 | Grouped controls | Compact controls · 640 × 480 |
 | --- | --- |
-| ![The grouped help panel with movement and shot controls](docs/screenshots/help.png) | ![The compact help panel fitting a 640 by 480 viewport](docs/screenshots/compact-help.png) |
+| ![The controls sheet with movement and shot controls in two columns](docs/screenshots/help.png) | ![The controls sheet fitting a 640 by 480 viewport](docs/screenshots/compact-help.png) |
 
 <details>
 <summary><strong>Look closer: hands, strokes, and equipment</strong></summary>

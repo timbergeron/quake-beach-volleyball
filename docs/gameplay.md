@@ -2,31 +2,32 @@
 
 [Back to the README](../README.md) · [Build and verification](development.md)
 
-Choose **Practice → Serve** in the arrival menu, then hold and release **LMB**
+Choose **Practice → Serving** in the arrival menu, then hold and release **LMB**
 near the top of the default float toss. Press **Escape** or **F1** to return to the menu.
 **H** shows all court controls.
 
 ## Game menu
 
 The menu opens after the court loads. **Escape** or **F1** opens it again;
-**Escape** and right-click go back a page, then return to the court. Mouse
+**Escape** and right-click go back a page, then return to the court. From the
+controls sheet, **Escape** returns to the page that opened it. Mouse
 buttons activate on release, so dragging off a button cancels it. Arrows move
 to the next item in that direction; **Tab** / **Shift + Tab** follows reading
 order. **Enter** selects, and **Q / E** changes tabs. Left/right adjusts a
 focused setting or selects an adjacent match length or HUD style. Sliders also accept a
 click or drag. Left turns a switch off; right turns it on.
 
-- **Play:** a single Beach doubles card summarizes your match before you start.
-  Choose 7, 11, or 21 points; games are win by two. After entering the court,
+- **Play:** one button starts beach doubles with three bots. Choose 7, 11, or 21
+  points beneath it; games are win by two. After entering the court,
   **Resume** becomes the default action with the live score and current rules.
   **New match** opens its own length choice; changing that choice keeps the
   active match's rules. A completed match offers **Play again**.
 - **Practice:** serving, passing, setting, attacking, or unstructured free play.
 - **Settings:** **Gameplay** groups contact assistance, the landing guide, and
-  contact camera motion. **Audio & Video** groups volume, mouse speed, and field
+  contact camera motion. **Sound and view** groups volume, mouse speed, and field
   of view. Each option explains its effect; changes appear immediately. Court
   options apply to your current player, and another session keeps them. New
-  players start with manual contact and the landing guide off. **HUD** has
+  players start with manual contact and the landing guide off. **Scoreboard** has
   separate switches for the court map, coaching tips, and shot details. All
   three start off. The **Minimal**, **Classic**, and **Competitive** gallery
   shows the actual scoreboard styles and applies your choice immediately.
@@ -39,9 +40,9 @@ Controller **stick / D-pad / A / B** follows the same navigate, select, and back
 Opening the menu cancels a prepared shot or block. The court stays live with a
 gentle camera drift while browsing; your original view returns on exit.
 Changing sessions during doubles asks before resetting the score; quitting
-also asks. Confirmations name the destination, show your current session, and
+also asks. Confirmations name what you are starting, show the live score, and
 default to **Cancel**. The quiet **Controls** footer opens the on-court guide;
-**Settings → Audio & Video → Advanced video & input** opens QSS-M's video,
+**Settings → Sound and view → Advanced video and input** opens QSS-M's video,
 audio, and binding menus. **F12** always reaches the console.
 The first-serve invitation disappears after starting three matches, and the
 navigation hints disappear after five court visits.
@@ -126,7 +127,7 @@ doubles rallies have no permanent instruction panel. Practice contact and
 landing feedback share the bottom cue and fade after 2.4 seconds; preparing
 the next shot takes priority.
 
-Open **Settings → HUD** to add information when you need it:
+Open **Settings → Scoreboard** to add information when you need it:
 
 - **Court map** shows you in white, the ball in gold, your partner in blue,
   and opponents in red. Practice target zones appear here.

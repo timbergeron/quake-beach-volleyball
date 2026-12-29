@@ -135,55 +135,70 @@
       "image": "../court.png",
       "width": 1280,
       "height": 720,
-      "sha256": "4b4a62dd1d64f03cff637fb6ec53537053cb2c1d979898f445d9d28174040832",
+      "sha256": "bab24cb932a59f505ce76aeef6f84744a284d29c9f0ff8615c3ba0733ed4af2a",
       "settings": {
         "host_framerate": 0.05,
         "bv_visualtest": 1
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "doubles",
       "image": "doubles.png",
       "width": 1280,
       "height": 720,
-      "sha256": "cd51bd6e95e3e3aaf9c12f840d48f1a63aa301b728ac383c3deb2c1926afba23",
+      "sha256": "7097e0f83feeeb1cf090b4047cdbe861b0d81869b66b0aa22fe80c6ef433c1ad",
       "settings": {
         "host_framerate": 0.02,
         "bv_matchtest": 2
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "receive",
       "image": "receive.png",
       "width": 1280,
       "height": 720,
-      "sha256": "8d129b4f434ccb5abe22c0ad47f45b35099e265d99c8642c008c768565a4f7c3",
+      "sha256": "7cb5e21f3e4ccb377418e241330bf18f54b6e89a21706250a515c1ff973065ea",
       "settings": {
         "host_framerate": 0.01,
         "bv_receivetest": 1
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "jump-serve",
       "image": "jump-serve.png",
       "width": 1280,
       "height": 720,
-      "sha256": "ebf3af839f9aceb154baa611fcafa47d09ae4322ea5a338076552d9279499d56",
+      "sha256": "7cfe3eb703fb7561d02e0e5180925a92a8846278c653ac4637c4e091a188e7e9",
       "settings": {
         "host_framerate": 0.01,
         "bv_playtest": 5
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "serve-contact",
       "image": "serve-contact.png",
       "width": 1280,
       "height": 720,
-      "sha256": "9a9f89102c1e7a76af0d60dd18431848cba631df72a0888cc74b8bcaa1316ef8",
+      "sha256": "642f5992f9d003433fba06f661474299204ec5ae049c39f7dc93043a1c13eba3",
       "settings": {
         "host_framerate": 0.01,
         "bv_playtest": 1
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "net",
@@ -214,47 +229,62 @@
       "image": "help.png",
       "width": 1280,
       "height": 720,
-      "sha256": "05d8da72543c761a8c94ede853f86c01975766462849ca4c1e4e7906e29b3daf",
+      "sha256": "e843abf0ed4a21331e30895261887a687e083944c001f2e5418bb38fd44a9cca",
       "settings": {
         "host_framerate": 0.05,
         "bv_visualtest": 1,
-        "bv_help": 1
-      }
+        "bv_help": 1,
+        "scr_sbarscale": 2
+      },
+      "captured_on": "2026-12-28",
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date.",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d"
     },
     {
       "name": "compact-help",
       "image": "compact-help.png",
       "width": 640,
       "height": 480,
-      "sha256": "dd15f4198c7f8cc16b81f3901cfaffb518c5173cd3bebb434ac9bb6c9305b89b",
+      "sha256": "f1f54e09eed86584202c2f1ba6cd5365e46218d44224aad6dad390f2050d16fc",
       "settings": {
         "host_framerate": 0.05,
-        "bv_visualtest": 2,
+        "bv_visualtest": 1,
         "bv_help": 1,
         "scr_sbarscale": 2
-      }
+      },
+      "captured_on": "2026-12-28",
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date.",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d"
     },
     {
       "name": "block",
       "image": "block.png",
       "width": 1280,
       "height": 720,
-      "sha256": "6a8ac2486f959fa84fe7569a619c14223f3bcbb6212c14077b0388c019af8acb",
+      "sha256": "344247ce7d91b2e9052dab6fd005e334ab3ae3bcbf9de0a86e2db8502d0e629d",
       "settings": {
         "host_framerate": 0.02,
         "bv_blocktest": 1
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "block-coverage",
       "image": "block-coverage.png",
       "width": 1280,
       "height": 720,
-      "sha256": "292df141436b0d2ca9dc4740a2ef45a1004aab6ed00039e76bd36d57cf2ceb42",
+      "sha256": "7577b872969843f3d1cdff918ef66aefc0cffa9579eec6eeeb2731e1e451f7b2",
       "settings": {
         "host_framerate": 0.02,
         "bv_blocktest": 3
-      }
+      },
+      "csprogs_sha256": "d3ae351e0380d5e1f173255a28142719294bfdf245deff8b86e0517ae6d7070c",
+      "progs_sha256": "8cd48453f19073cd703024a611f90ea61257eff6f42d77190f644cd10b936b3d",
+      "note": "Captured on 2026-12-28 with the redesigned HUD; scenes without this note are from the original date."
     },
     {
       "name": "player",

@@ -341,7 +341,10 @@ void() BV_MenuTestFrame =
     {
         BV_MenuAssert(!bv_menu_open && cvar("bv_help"), "full-controls-opens-court-help");
         BV_MenuTestKey(K_F1);
-        BV_MenuTestKey(101); BV_MenuTestKey(101); BV_MenuTestKey(101);
+        BV_MenuAssert(bv_menu_open && bv_menu_page == 2 && !cvar("bv_help"),
+            "leaving-controls-returns-to-the-page-that-opened-them");
+        BV_MenuAssert(bv_ui_font, "interface-typeface-is-loaded");
+        BV_MenuTestKey(101);
     }
     if (stage == 33) BV_MenuTestClick(BV_MenuTestFind(BV_MENU_CATEGORY, 2));
     if (stage == 34)

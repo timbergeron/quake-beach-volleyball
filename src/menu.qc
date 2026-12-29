@@ -5,7 +5,7 @@
 float bv_menu_open, bv_menu_page, bv_menu_focus, bv_menu_count;
 float bv_menu_pointer, bv_menu_pressed, bv_menu_drag, bv_menu_release;
 float bv_menu_shift, bv_menu_started, bv_menu_alpha, bv_menu_request;
-float bv_menu_return, bv_menu_compact;
+float bv_menu_return, bv_menu_sheet, bv_menu_closed, bv_menu_hint;
 float bv_menu_welcome;
 float bv_menu_in_session, bv_menu_settings_page;
 float bv_menu_gamepad, bv_menu_visits_recorded;
@@ -39,6 +39,24 @@ const float BV_MENU_HUD = 12;
 const float BV_MENU_START_NEW = 13;
 const float BV_MENU_NEW_SETUP = 14;
 
+// White type over the live court, and one warm colour for the thing to press.
+const vector BV_MENU_WHITE = '1 1 1';
+const vector BV_MENU_SOFT = '0.76 0.82 0.88';
+const vector BV_MENU_INK = '0.05 0.08 0.12';
+const vector BV_MENU_SUN = '1 0.78 0.24';
+const vector BV_MENU_CORAL = '1 0.45 0.4';
+const vector BV_MENU_SHADE = '0.008 0.045 0.095';
+
+// Canvas units. One column on one margin carries every page, in four text
+// sizes: 13 for detail, 15 for labels, 17 to lead, and 20 for a destination.
+const float BV_MENU_COLUMN = 480;
+const float BV_MENU_FOOTER = 566;
+float bv_menu_left;
+
+// Motion follows the real clock and never moves a hit region.
+float bv_menu_step, bv_menu_last, bv_menu_page_at, bv_menu_ball, bv_menu_reach;
+float bv_menu_glow[24], bv_menu_knob[9];
+
 void(float page) BV_MenuPage =
 {
     if (bv_menu_page < 4 && bv_menu_count > 0 && bv_menu_focus >= 4)
@@ -51,6 +69,10 @@ void(float page) BV_MenuPage =
         if (bv_menu_page_focus[page] >= 0) bv_menu_focus = bv_menu_page_focus[page];
     if (page == 0) bv_menu_focus = 4;
     if (page >= 4) bv_menu_focus = 0;
+    // Only a dialog that ends something starts on Cancel.
+    if (page == 6) bv_menu_focus = 1;
+    bv_menu_page_at = gettime();
+    bv_menu_last = 0;
     // A stationary pointer must not steal the new page's keyboard focus.
     bv_menu_pointer = FALSE;
     bv_menu_pressed = -1;
@@ -74,12 +96,18 @@ void(float enabled) BV_MenuSetOpen =
         bv_menu_shift = FALSE;
         BV_MenuPage(0);
         bv_menu_focus = 4;
+        if (bv_menu_sheet && cvar("bv_help")) BV_MenuPage(bv_menu_sheet - 1);
+        bv_menu_sheet = 0;
         cvar_set("bv_help", "0");
         // Release commands that were held before opening; consumed key-ups
         // must never leave a player running, charging, or spinning a shot.
         localcmd("-forward\n-back\n-moveleft\n-moveright\n-attack\n-button3\n-button4\n-button5\n-button7\n-button8\n-jump\n-showscores\n");
     }
-    else bv_menu_in_session = TRUE;
+    else
+    {
+        bv_menu_in_session = TRUE;
+        bv_menu_closed = gettime();
+    }
 };
 
 float(float x, float y, float width, float height) BV_MenuContains =
@@ -109,100 +137,192 @@ float(float x, float y, float width, float height, float action, float value) BV
     return i;
 };
 
-void(float x, float y, string text, float height, vector color, float width) BV_MenuText =
+// The fixtures check settled frames, so motion lands immediately for them.
+float(float value, float target, float rate) BV_MenuApproach =
 {
-    BV_Type(x, y, text, height, color, bv_menu_alpha, width);
+    if (!bv_menu_last || cvar("bv_menutest")) return target;
+    return value + (target - value) * BV_Clamp(bv_menu_step * rate, 0, 1);
 };
 
-void(float x, float y, string text, float height, vector color, float width) BV_MenuHeading =
+// Type that starts on the margin aligns by its ink, not its side bearing.
+float(float x, string text, float em, float face) BV_MenuEdge =
 {
-    bv_ui_bold = TRUE;
-    BV_MenuText(x, y, text, height, color, width);
-    bv_ui_bold = FALSE;
+    if (x != bv_menu_left) return x;
+    return x - BV_GlyphBearing(face, str2chr(text, 0)) * em;
 };
 
-// Artwork is a small original line-icon atlas, shared by cards and footer.
-void(float x, float y, float size, float icon, vector color, float alpha) BV_MenuIcon =
+void(float x, float baseline, string text, float em, vector color, float width) BV_MenuText =
 {
-    local vector position, extent, source;
-    position = '0 0 0'; position_x = x; position_y = y;
-    extent = '1 1 0' * size;
-    source = '0 0 0';
-    source_x = (icon - floor(icon / 4) * 4) / 4;
-    source_y = floor(icon / 4) / 2;
-    drawsubpic(position * bv_menu_scale, extent * bv_menu_scale, "gfx/bv_menu_icons.tga",
-        source, '0.25 0.5 0', color, alpha * bv_menu_alpha, 0);
+    BV_Glyphs(BV_MenuEdge(x, text, em, BV_FACE_TEXT), baseline, text, em, BV_FACE_TEXT, color, bv_menu_alpha, width);
 };
 
-void(float x, float y, float width, float height, string title, string detail,
-    float action, float value, float primary) BV_MenuButton =
+void(float x, float baseline, string text, float em, vector color, float width) BV_MenuStrong =
 {
-    local float i, focused, inset, text_height;
+    BV_Glyphs(BV_MenuEdge(x, text, em, BV_FACE_BOLD), baseline, text, em, BV_FACE_BOLD, color, bv_menu_alpha, width);
+};
+
+void(float baseline, string title, float em, string subtitle) BV_MenuTitle =
+{
+    BV_Glyphs(BV_MenuEdge(bv_menu_left, title, em, BV_FACE_TITLE), baseline, title, em,
+        BV_FACE_TITLE, BV_MENU_WHITE, bv_menu_alpha, 640);
+    if (subtitle != "") BV_MenuText(bv_menu_left, baseline + 20 + em * 0.25, subtitle, 17, BV_MENU_SOFT, 560);
+};
+
+// A hairline is exactly one physical pixel at every window size.
+void(float x, float y, float width, float strength) BV_MenuRule =
+{
+    local float pixels;
+    pixels = bv_ui_scale * bv_ui_density;
+    BV_Box(x, BV_Round((y + bv_ui_shift_y) * pixels) / pixels - bv_ui_shift_y, width, 1 / pixels,
+        BV_MENU_WHITE, bv_menu_alpha * 0.16 * strength);
+};
+
+// One soft spot in nine slices: a shadow or a light that fits any control.
+void(float x, float y, float width, float height, float reach, vector color, float alpha) BV_MenuSoft =
+{
+    local vector position, size, source, extent;
+    local float column, row;
+    if (alpha <= 0) return;
+    x = x - reach + bv_ui_shift_x; y = y - reach + bv_ui_shift_y;
+    width = width + reach * 2; height = height + reach * 2;
+    reach = height * 0.5; if (reach > 44) reach = 44;
+    position = '0 0 0'; size = '0 0 0'; source = '0 0 0'; extent = '0 0 0';
+    for (row = 0; row < 3; row = row + 1)
+    {
+        position_y = y; size_y = reach; source_y = 0.02; extent_y = 0.48;
+        if (row == 1) { position_y = y + reach; size_y = height - reach * 2; source_y = 0.5; extent_y = 0; }
+        if (row == 2) { position_y = y + height - reach; source_y = 0.5; }
+        if (size_y <= 0) continue;
+        for (column = 0; column < 3; column = column + 1)
+        {
+            position_x = x; size_x = reach; source_x = 0.02; extent_x = 0.48;
+            if (column == 1) { position_x = x + reach; size_x = width - reach * 2; source_x = 0.5; extent_x = 0; }
+            if (column == 2) { position_x = x + width - reach; source_x = 0.5; }
+            if (size_x > 0) drawsubpic(position * bv_ui_scale, size * bv_ui_scale, "gfx/bv_menu_soft.tga",
+                source, extent, color, alpha * bv_menu_alpha, 0);
+        }
+    }
+};
+
+// Keyboard and controller focus lifts a control to solid white. The pointer
+// already shows where it is, so hovering only brightens the glass.
+float(float index) BV_MenuGlow =
+{
+    local float target;
+    target = 0;
+    if (index == bv_menu_focus)
+    {
+        target = 1;
+        if (bv_menu_pointer) target = 0.2;
+    }
+    bv_menu_glow[index] = BV_MenuApproach(bv_menu_glow[index], target, 18);
+    return bv_menu_glow[index];
+};
+
+vector(vector rest, float glow) BV_MenuInk =
+{
+    glow = BV_Clamp((glow - 0.3) * 2.5, 0, 1);
+    return rest + (BV_MENU_INK - rest) * glow;
+};
+
+// Focus raises a control toward the player; pressing sets it back down.
+float(float index, float glow) BV_MenuLift =
+{
+    if (bv_menu_pressed == index) return -1;
+    return glow * 2;
+};
+
+void(float index, float x, float y, float width, float height, float radius, float rest, float glow) BV_MenuGlass =
+{
+    local float lift;
+    lift = 0;
+    if (rest > 0) lift = BV_MenuLift(index, glow);
+    if (lift > 1) BV_MenuSoft(x, y + 6, width, height, 18, '0 0.01 0.03', 0.5 * glow);
+    rest = rest + (0.97 - rest) * glow;
+    if (bv_menu_pressed == index) rest = rest * 0.8;
+    BV_RoundBox(x - lift, y - lift, width + lift * 2, height + lift * 2, radius + lift, BV_MENU_WHITE, bv_menu_alpha * rest);
+};
+
+// Buttons: 1 is the page's one primary action, -1 ends something, 0 is glass.
+void(float x, float y, float width, float height, string title,
+    float action, float value, float kind) BV_MenuButton =
+{
+    local float i, glow, lift;
     local vector fill, text;
     i = BV_MenuWidget(x, y, width, height, action, value);
-    focused = (bv_menu_focus == i);
-    fill = '0.11 0.15 0.17'; text = BV_UI_TEXT;
-    if (focused) fill = '0.15 0.22 0.24';
-    if (primary > 0) { fill = BV_UI_ACCENT; text = '0.025 0.08 0.09'; }
-    if (primary < 0) { fill = '0.25 0.105 0.115'; text = '1 0.74 0.7'; }
-    if (focused && !bv_menu_pointer)
-        BV_RoundBox(x - 1, y - 1, width + 2, height + 2, 9, BV_UI_ACCENT, bv_menu_alpha * 0.65);
-    if (bv_menu_pressed == i) fill = fill * 0.8;
-    BV_RoundBox(x, y, width, height, 8, fill, bv_menu_alpha * 0.85);
-    inset = 16;
-    text_height = 16;
-    if (detail != "" && height >= 55)
+    glow = BV_MenuGlow(i);
+    if (kind > 0)
     {
-        BV_MenuText(x + inset, y + height * 0.5 - 19, title, 20, text, width - inset * 2 - 20);
-        BV_MenuText(x + inset, y + height * 0.5 + 11, detail, 12, BV_UI_MUTED, width - inset * 2);
+        // The primary action gives off light instead of changing colour.
+        lift = BV_MenuLift(i, glow);
+        BV_MenuSoft(x, y, width, height, 30, BV_MENU_SUN, 0.34 * glow);
+        fill = BV_MENU_SUN + ('1 0.88 0.56' - BV_MENU_SUN) * BV_Clamp(glow, 0, 0.5);
+        if (bv_menu_pressed == i) fill = BV_MENU_SUN * 0.88;
+        BV_RoundBox(x - lift, y - lift, width + lift * 2, height + lift * 2, height * 0.5 + lift, fill, bv_menu_alpha);
+        text = BV_MENU_INK;
     }
-    else BV_MenuText(x + inset, y + (height - text_height) * 0.5,
-        title, text_height, text, width - inset * 2 - 20);
-    BV_MenuIcon(x + width - 34, y + (height - 18) * 0.5, 18, 1, text, 1);
+    else
+    {
+        BV_MenuGlass(i, x, y, width, height, height * 0.5, 0.16, glow);
+        text = BV_MENU_WHITE;
+        if (kind < 0) text = BV_MENU_CORAL;
+        if (kind < 0) text = text + ('0.76 0.12 0.1' - text) * BV_Clamp((glow - 0.3) * 2.5, 0, 1);
+        else text = BV_MenuInk(text, glow);
+    }
+    BV_MenuStrong(x + (width - BV_GlyphsWidth(title, 17, BV_FACE_BOLD)) * 0.5,
+        y + height * 0.5 + 6.2, title, 17, text, width - 16);
 };
 
-// Text navigation has no permanent boxes. Focus softly lights its hit region.
-void(float x, float y, float width, float height, string title,
-    float action, float value, float selected) BV_MenuChoice =
+// A quiet text action. Its label, not its padding, sits on the margin.
+float(float x, float y, string title, float em, float action, float value) BV_MenuLink =
 {
-    local float i, text_height;
+    local float i, glow, width;
     local vector color;
-    i = BV_MenuWidget(x, y, width, height, action, value);
-    color = BV_UI_MUTED; text_height = 15;
-    if (selected) color = BV_UI_ACCENT;
-    if (i == bv_menu_focus)
-    {
-        if (!selected) color = BV_UI_TEXT;
-        BV_RoundBox(x, y, width, height, height * 0.5, '0.35 0.58 0.61', bv_menu_alpha * 0.10);
-    }
-    if (selected && action != BV_MENU_PAGE)
-    {
-        BV_RoundBox(x, y, width, height, height * 0.5, BV_UI_ACCENT, bv_menu_alpha * 0.85);
-        BV_RoundBox(x + 1, y + 1, width - 2, height - 2, height * 0.5 - 1,
-            '0.12 0.32 0.34', bv_menu_alpha * 0.9);
-    }
-    BV_MenuText(x + (width - BV_TextWidth(title, text_height)) * 0.5,
-        y + (height - text_height) * 0.5, title, text_height, color, width - 8);
-    if (selected && action == BV_MENU_PAGE)
-        BV_RoundBox(x + width * 0.2, y + height - 2, width * 0.6, 2, 1, BV_UI_ACCENT, bv_menu_alpha);
+    width = BV_GlyphsWidth(title, em, BV_FACE_TEXT) + 28;
+    i = BV_MenuWidget(x - 14, y, width, 34, action, value);
+    glow = BV_MenuGlow(i);
+    BV_MenuGlass(i, x - 14, y, width, 34, 17, 0, glow);
+    color = BV_MENU_SOFT + (BV_MENU_WHITE - BV_MENU_SOFT) * BV_Clamp(glow * 5, 0, 1);
+    BV_MenuText(x, y + 17 + em * 0.364, title, em, BV_MenuInk(color, glow), width);
+    return x + width + 2;
 };
 
-void(float x, float y, float width, float height, string title, float icon,
-    float action, float value) BV_MenuLink =
+// Page names. A small ball rolls beneath the current one.
+void(float x, float y) BV_MenuTabs =
 {
-    local float i, text_width, left;
+    local float i, page, glow, width, target;
+    local string label;
     local vector color;
-    i = BV_MenuWidget(x, y, width, height, action, value);
-    color = BV_UI_TEXT;
-    if (bv_menu_focus == i)
+    target = 0;
+    for (page = 0; page < 4; page = page + 1)
     {
-        color = BV_UI_ACCENT;
-        BV_RoundBox(x, y, width, height, 7, '0.32 0.5 0.54', bv_menu_alpha * 0.12);
+        label = "Play"; if (page == 1) label = "Practice"; if (page == 2) label = "Learn"; if (page == 3) label = "Settings";
+        width = BV_GlyphsWidth(label, 15, BV_FACE_BOLD) + 28;
+        i = BV_MenuWidget(x, y, width, 34, BV_MENU_PAGE, page);
+        glow = BV_MenuGlow(i);
+        BV_MenuGlass(i, x, y, width, 34, 17, 0, glow);
+        color = BV_MENU_SOFT;
+        if (page == bv_menu_page) { color = BV_MENU_WHITE; target = x + width * 0.5; }
+        BV_MenuStrong(x + 14, y + 22.5, label, 15, BV_MenuInk(color, glow), width);
+        x = x + width + 4;
     }
-    text_width = BV_TextWidth(title, 14);
-    left = x + (width - text_width - 35) * 0.5;
-    BV_MenuIcon(left, y + (height - 23) * 0.5, 23, icon, color, 1);
-    BV_MenuText(left + 35, y + (height - 14) * 0.5, title, 14, color, width - 42);
+    if (!bv_menu_ball) bv_menu_ball = target;
+    bv_menu_ball = BV_MenuApproach(bv_menu_ball, target, 14);
+    BV_Disc(bv_menu_ball, y + 42, 7, BV_MENU_SUN, bv_menu_alpha);
+};
+
+// Equal choices in one glass track; the chosen one is the raised segment.
+void(float x, float y, float width, string title, float action, float value, float selected) BV_MenuSegment =
+{
+    local float i, glow;
+    local vector color;
+    i = BV_MenuWidget(x, y, width, 36, action, value);
+    glow = BV_MenuGlow(i);
+    BV_MenuGlass(i, x + 3, y + 3, width - 6, 30, 15, selected * 0.24, glow);
+    color = BV_MENU_SOFT;
+    if (selected) color = BV_MENU_WHITE;
+    BV_MenuStrong(x + (width - BV_GlyphsWidth(title, 15, BV_FACE_BOLD)) * 0.5, y + 23.5,
+        title, 15, BV_MenuInk(color, glow), width - 8);
 };
 
 float(float setting) BV_MenuSettingToggle =
@@ -333,6 +453,8 @@ void(float index, float direction) BV_MenuActivate =
     if (action == BV_MENU_CLOSE) BV_MenuSetOpen(FALSE);
     if (action == BV_MENU_HELP)
     {
+        // Escape from the sheet returns to the page that opened it.
+        bv_menu_sheet = bv_menu_page + 1;
         BV_MenuSetOpen(FALSE);
         cvar_set("bv_help", "1");
     }
@@ -366,216 +488,250 @@ void(float index, float direction) BV_MenuActivate =
     }
 };
 
-void(float x, float y, float width, float height, string title, string detail, float setting) BV_MenuSetting =
+void(float x, float y, float width, float height, string title, string detail,
+    float setting, float divider) BV_MenuSetting =
 {
-    local float i, value, track, length, fraction, toggle, switch_h, thumb;
+    local float i, value, track, length, fraction, middle;
     local string label;
     i = BV_MenuWidget(x, y, width, height, BV_MENU_SETTING, setting);
-    if (i == bv_menu_focus)
-        BV_RoundBox(x, y, width, height, 7, '0.24 0.4 0.43', bv_menu_alpha * 0.18);
-    if (height < 44)
-    {
-        // A short row has no space for a second line.
-        BV_MenuText(x + 4, y + height * 0.5 - 8, title, 15, BV_UI_TEXT, 150);
-        BV_MenuText(x + 160, y + height * 0.5 - 6, detail, 12, BV_UI_MUTED, width * 0.60 - 12);
-    }
-    else
-    {
-        BV_MenuText(x + 4, y + height * 0.5 - 17, title, 15, BV_UI_TEXT, width * 0.60 - 12);
-        BV_MenuText(x + 4, y + height * 0.5 + 6, detail, 11, BV_UI_MUTED, width * 0.60 - 12);
-    }
-    BV_Box(x + 4, y + height - 1, width - 8, 0.6, '0.55 0.65 0.69', bv_menu_alpha * 0.15);
+    middle = y + height * 0.5;
+    fraction = BV_Clamp(BV_MenuGlow(i) * 2, 0, 1);
+    BV_RoundBox(x - 14, y + 2, width + 28, height - 4, 14, BV_MENU_WHITE, bv_menu_alpha * 0.16 * fraction);
+    // A line only separates two rows, and steps aside for the focused one.
+    if (divider) BV_MenuRule(x, y, width, 1 - BV_Clamp((bv_menu_glow[i] + bv_menu_glow[i - 1]) * 2.5, 0, 1));
+    BV_MenuStrong(x, middle - 3, title, 15, BV_MENU_WHITE, 250);
+    BV_MenuText(x, middle + 14, detail, 13, BV_MENU_SOFT, 250);
     value = BV_MenuSettingValue(setting);
     if (BV_MenuSettingToggle(setting))
     {
-        toggle = x + width - 47; switch_h = 22; thumb = 16;
-        BV_RoundBox(toggle, y + (height - switch_h) * 0.5, 40, switch_h, 11,
-            '0.32 0.37 0.40', bv_menu_alpha);
-        if (value) BV_RoundBox(toggle, y + (height - switch_h) * 0.5, 40, switch_h, 11,
-            BV_UI_ACCENT, bv_menu_alpha);
-        BV_RoundBox(toggle + 3 + 18 * (value != 0), y + (height - thumb) * 0.5,
-            thumb, thumb, 8, BV_UI_TEXT, bv_menu_alpha);
+        bv_menu_knob[setting] = BV_MenuApproach(bv_menu_knob[setting], value != 0, 20);
+        fraction = bv_menu_knob[setting];
+        // A dark bed keeps the track even over the bright sand and ball.
+        BV_RoundBox(x + width - 46, middle - 13, 46, 26, 13, '0.24 0.29 0.35', bv_menu_alpha * 0.92 * (1 - fraction));
+        BV_RoundBox(x + width - 46, middle - 13, 46, 26, 13, BV_MENU_SUN, bv_menu_alpha * fraction);
+        BV_Disc(x + width - 33 + 20 * fraction, middle, 22, BV_MENU_WHITE, bv_menu_alpha);
     }
     else
     {
-        track = x + width * 0.63; length = width * 0.37 - 54;
+        track = x + width * 0.56; length = width * 0.44 - 56;
         bv_menu_track_x[i] = track; bv_menu_track_w[i] = length;
         fraction = value;
         label = strcat(ftos(BV_Round(value * 100)), "%");
         if (setting == 4) { fraction = (value - 0.5) / 9.5; label = BV_Decimal(value); }
         if (setting == 5) { fraction = (value - 80) / 40; label = ftos(BV_Round(value)); }
         fraction = BV_Clamp(fraction, 0, 1);
-        BV_RoundBox(track, y + height * 0.5 - 2, length, 4, 2, '0.2 0.28 0.3', bv_menu_alpha);
-        BV_RoundBox(track, y + height * 0.5 - 2, length * fraction, 4, 2, BV_UI_ACCENT, bv_menu_alpha);
-        BV_RoundBox(track + length * fraction - 5, y + height * 0.5 - 5, 10, 10, 5,
-            BV_UI_TEXT, bv_menu_alpha);
-        BV_MenuText(x + width - 43, y + (height - 12) * 0.5, label, 12, BV_UI_TEXT, 40);
+        BV_RoundBox(track, middle - 2, length, 4, 2, '0.36 0.42 0.49', bv_menu_alpha);
+        BV_RoundBox(track, middle - 2, length * fraction, 4, 2, BV_MENU_SUN, bv_menu_alpha);
+        BV_Disc(track + length * fraction, middle, 18, BV_MENU_WHITE, bv_menu_alpha);
+        BV_MenuText(x + width - BV_GlyphsWidth(label, 15, BV_FACE_TEXT), middle + 5.5, label, 15, BV_MENU_WHITE, 48);
     }
 };
 
 string(float impulse) BV_MenuSessionName =
 {
-    if (impulse == 34) return "doubles";
-    if (impulse == 31) return "receive";
-    if (impulse == 32) return "set";
-    if (impulse == 33) return "attack";
+    if (impulse == 31) return "passing";
+    if (impulse == 32) return "setting";
+    if (impulse == 33) return "attacking";
     if (impulse == 35) return "free play";
-    return "serve";
+    return "serving";
 };
 
 string() BV_MenuScore =
 {
-    return strcat("Blue ", ftos(getstatf(BV_STAT_HOME_SCORE)), "  -  ",
+    return strcat("Blue ", ftos(getstatf(BV_STAT_HOME_SCORE)), " ~ ",
         ftos(getstatf(BV_STAT_AWAY_SCORE)), " Red");
 };
 
-void(vector viewport) BV_MenuConfirmation =
+// Only these two actions exist in a confirmation. No tabs or footer can
+// replace its destination or evade the decision it is asking about.
+void() BV_MenuConfirmation =
 {
-    local float x, y, width, pad, column;
-    local string title, detail, action, session;
-    width = BV_Clamp(viewport_x - 32, 0, 440);
-    pad = 22; column = (width - pad * 2 - 10) * 0.5;
-    x = (viewport_x - width) * 0.5;
-    y = (viewport_y - 214) * 0.5;
-    title = "Restart doubles?"; action = "Restart match";
+    local string title, detail, action;
+    title = "Start over?"; action = "New match";
     if (bv_menu_request != 34)
     {
-        title = strcat("Start ", BV_MenuSessionName(bv_menu_request), " practice?");
-        action = strcat("Start ", BV_MenuSessionName(bv_menu_request));
+        title = strcat("Start ", BV_MenuSessionName(bv_menu_request), "?");
+        action = "Start practice";
     }
-    detail = "Your current doubles match will end.";
-    if (bv_menu_page == 5) { title = "Quit game?"; action = "Quit game"; detail = "Your current session will end."; }
-    session = BV_ModeLabel(getstatf(BV_STAT_MODE));
-    if (getstatf(BV_STAT_MATCH)) session = BV_MenuScore();
-    BV_Panel(x, y, width, 214, bv_menu_alpha);
-    BV_MenuText(x + pad, y + 23, title, 22 - bv_menu_compact * 2, BV_UI_TEXT, width - pad * 2);
-    BV_MenuText(x + pad, y + 55, detail, 11, BV_UI_MUTED, width - pad * 2);
-    BV_RoundBox(x + pad, y + 84, width - pad * 2, 40, 6, '0.085 0.13 0.16', bv_menu_alpha);
-    BV_MenuText(x + pad + 12, y + 90, "CURRENT SESSION", 8, BV_UI_MUTED, width - pad * 2 - 24);
-    BV_MenuText(x + pad + 12, y + 103, session, 12, BV_UI_TEXT, width - pad * 2 - 24);
-    // Only these two actions exist in a confirmation. No tabs or footer can
-    // replace its destination or evade the decision it is asking about.
-    BV_MenuButton(x + pad, y + 145, column, 34, "Cancel", "", BV_MENU_BACK, 0, FALSE);
-    BV_MenuButton(x + pad + column + 10, y + 145, column, 34, action, "", BV_MENU_ACCEPT, 0, -1);
-    BV_MenuText(x + pad, y + 192, "Esc  Cancel", 9, BV_UI_MUTED, width - pad * 2);
+    detail = strcat("Your match ends here. ", BV_MenuScore(), ".");
+    if (bv_menu_page == 5)
+    {
+        title = "Quit the game?"; action = "Quit";
+        detail = "Your practice session ends here.";
+        if (getstatf(BV_STAT_MATCH)) detail = strcat("Your match ends here. ", BV_MenuScore(), ".");
+        if (!bv_menu_in_session && !getstatf(BV_STAT_MATCH)) detail = "The beach will be here.";
+    }
+    BV_MenuTitle(292, title, 44, detail);
+    BV_MenuButton(bv_menu_left, 358, 150, 48, "Cancel", BV_MENU_BACK, 0, 0);
+    BV_MenuButton(bv_menu_left + 162, 358, 170, 48, action, BV_MENU_ACCEPT, 0, -1);
 };
 
-void(float x, float y, float width) BV_MenuPoints =
+void(float x, float y) BV_MenuPoints =
 {
-    local float start, segment, i, points;
-    start = 126; segment = (width - start) / 3;
-    if (segment > 90) segment = 90;
-    BV_MenuText(x, y + 11, "Match length", 14, BV_UI_TEXT, start - 8);
-    BV_RoundBox(x + start, y, segment * 3, 36, 18, '0.55 0.65 0.69', bv_menu_alpha * 0.24);
-    BV_RoundBox(x + start + 0.8, y + 0.8, segment * 3 - 1.6, 34.4, 17.2,
-        '0.09 0.12 0.14', bv_menu_alpha * 0.78);
+    local float i, points;
+    BV_MenuText(x, y + 23.5, "First to", 15, BV_MENU_SOFT, 70);
+    x = x + 72;
+    BV_RoundBox(x, y, 192, 36, 18, BV_MENU_WHITE, bv_menu_alpha * 0.12);
     for (i = 0; i < 3; i = i + 1)
     {
         points = 7; if (i == 1) points = 11; if (i == 2) points = 21;
-        if (i) BV_Box(x + start + segment * i, y + 6, 0.5, 24, BV_UI_MUTED, bv_menu_alpha * 0.2);
-        BV_MenuChoice(x + start + segment * i, y, segment, 36,
-            ftos(points), BV_MENU_POINTS, points, cvar("bv_match_points") == points);
+        BV_MenuSegment(x + 64 * i, y, 64, ftos(points), BV_MENU_POINTS, points, cvar("bv_match_points") == points);
     }
 };
 
-void(vector viewport) BV_MenuNewMatch =
+void() BV_MenuNewMatch =
 {
-    local float x, y, width;
-    width = 520;
-    x = (viewport_x - width) * 0.5; y = (viewport_y - 260) * 0.5;
-    BV_Panel(x, y, width, 260, bv_menu_alpha);
-    BV_MenuText(x + 28, y + 26, "A fresh match", 28, BV_UI_TEXT, width - 56);
-    BV_MenuText(x + 28, y + 70, "You + 3 bots. First to your target. Win by 2.", 14, BV_UI_MUTED, width - 56);
+    BV_MenuTitle(260, "New match", 44, "You and three bots. Win by two.");
     // Keep Cancel first in the reading order; the length choices follow.
-    BV_MenuButton(x + 28, y + 178, 186, 42, "Cancel", "", BV_MENU_BACK, 0, 0);
-    BV_MenuButton(x + 226, y + 178, width - 254, 42, "Start match", "", BV_MENU_START_NEW, 0, 1);
-    BV_MenuPoints(x + 28, y + 112, width - 56);
+    BV_MenuButton(bv_menu_left + 182, 390, 130, 48, "Cancel", BV_MENU_BACK, 0, 0);
+    BV_MenuButton(bv_menu_left, 390, 170, 48, "Start match", BV_MENU_START_NEW, 0, 1);
+    BV_MenuPoints(bv_menu_left, 326);
 };
 
-void(float x, float y, float width, float height, string number, string title, string detail) BV_MenuStep =
+void(float resume, float finished) BV_MenuHome =
 {
-    BV_RoundBox(x, y + (height - 29) * 0.5, 29, 29, 14.5, '0.13 0.21 0.24', bv_menu_alpha);
-    BV_MenuText(x + 10, y + (height - 15) * 0.5, number, 15, BV_UI_ACCENT, 19);
-    BV_MenuText(x + 44, y + height * 0.5 - 19, title, 18, BV_UI_TEXT, width - 44);
-    BV_MenuText(x + 44, y + height * 0.5 + 9, detail, 12, BV_UI_MUTED, width - 44);
-};
-
-void(float x, float y, float width, float resume, float finished) BV_MenuHero =
-{
-    local float i, cta_x, cta_w, text_x, goal;
-    local string title, detail, rules, action;
-    local vector border, position, size;
-    i = BV_MenuWidget(x, y, width, 112, BV_MENU_PLAY, 34);
-    if (resume) bv_menu_action[i] = BV_MENU_CLOSE;
-    border = '0.32 0.64 0.66';
-    if (bv_menu_focus == i) border = BV_UI_ACCENT;
-    BV_RoundBox(x, y, width, 112, 10, border, bv_menu_alpha * 0.85);
-    BV_RoundBox(x + 1, y + 1, width - 2, 110, 9, '0.07 0.16 0.19', bv_menu_alpha * 0.9);
-    // Barely visible court geometry gives the glass depth without more content.
-    position = '0 0 0'; position_x = x + width - 221; position_y = y + 3;
-    size = '218 106 0';
-    drawsubpic(position * bv_menu_scale, size * bv_menu_scale, "gfx/bv_menu_card.tga",
-        '0 0 0', '1 1 0', '0.55 0.8 0.8', bv_menu_alpha * 0.07, 0);
-    BV_MenuIcon(x + 23, y + 34, 45, 0, '0.6 0.94 0.94', 1);
-    BV_Box(x + 88, y + 20, 0.8, 72, '0.64 0.76 0.79', bv_menu_alpha * 0.45);
-    text_x = x + 111; cta_w = 178; cta_x = x + width - cta_w - 21;
-    title = "Beach doubles"; detail = "You + 3 bots"; action = "Start match";
-    goal = cvar("bv_match_points");
-    if (goal != 11 && goal != 21) goal = 7;
+    local float action, value, live;
+    local string title, detail, label;
+    live = getstatf(BV_STAT_MATCH);
+    title = "Your serve."; detail = "Beach doubles. You and three bots.";
+    label = "Start match"; action = BV_MENU_PLAY; value = 34;
     if (resume)
     {
-        title = "Resume practice"; detail = BV_ModeLabel(getstatf(BV_STAT_MODE)); action = "Resume";
-        if (getstatf(BV_STAT_MATCH))
-        {
-            title = "Resume match"; detail = BV_MenuScore();
-            goal = getstatf(BV_STAT_GOAL);
-        }
+        title = "Welcome back."; label = "Resume"; action = BV_MENU_CLOSE;
+        detail = strcat(BV_ModeLabel(getstatf(BV_STAT_MODE)), ", right where you left it.");
+        if (live) detail = strcat(BV_MenuScore(), "  `  First to ", ftos(getstatf(BV_STAT_GOAL)));
     }
-    if (finished) { title = "Play again"; detail = BV_MenuScore(); action = "New match"; }
-    rules = strcat("First to ", ftos(goal), "  -  Win by 2");
-    if (resume && !getstatf(BV_STAT_MATCH)) rules = "Your court is ready";
-    BV_MenuHeading(text_x, y + 19, title, 23, BV_UI_TEXT, cta_x - text_x - 10);
-    BV_MenuText(text_x, y + 54, detail, 14, '0.77 0.83 0.85', cta_x - text_x - 10);
-    BV_MenuText(text_x, y + 77, rules, 13, BV_UI_MUTED, cta_x - text_x - 10);
-    if (bv_menu_focus == i && !bv_menu_pointer)
-        BV_RoundBox(cta_x - 3, y + 32, cta_w + 6, 48, 24, BV_UI_ACCENT, bv_menu_alpha * 0.12);
-    border = BV_UI_ACCENT;
-    if (bv_menu_pressed == i) border = border * 0.8;
-    BV_RoundBox(cta_x, y + 35, cta_w, 42, 21, border, bv_menu_alpha);
-    BV_MenuText(cta_x + 23, y + 48, action, 16, '0.025 0.08 0.09', cta_w - 62);
-    BV_MenuIcon(cta_x + cta_w - 36, y + 46, 19, 1, '0.025 0.08 0.09', 1);
+    if (finished)
+    {
+        title = "Good game.";
+        if (getstatf(BV_STAT_HOME_SCORE) > getstatf(BV_STAT_AWAY_SCORE)) title = "You won.";
+        detail = BV_MenuScore(); label = "Play again";
+    }
+    BV_MenuTitle(282, title, 64, detail);
+    BV_MenuButton(bv_menu_left, 354, 184, 52, label, action, value, 1);
+    if (resume) BV_MenuButton(bv_menu_left + 196, 354, 144, 52, "New match", BV_MENU_NEW_SETUP, 0, 0);
+    else BV_MenuPoints(bv_menu_left, 434);
+    if (!resume && !finished && autocvar_bv_matches_started < 3)
+        BV_MenuLink(bv_menu_left, 488, "New here? Learn your first serve  ^", 15, BV_MENU_PAGE, 2);
 };
 
-void(float x, float y, float width) BV_MenuHudGallery =
+void(float x, float y, string title, string detail, float value) BV_MenuTile =
 {
-    local float i, index, column, selected, old_scale;
+    local float i, glow;
+    i = BV_MenuWidget(x, y, 234, 88, BV_MENU_PLAY, value);
+    glow = BV_MenuGlow(i);
+    BV_MenuGlass(i, x, y, 234, 88, 16, 0.13, glow);
+    BV_MenuStrong(x + 20, y + 41, title, 20, BV_MenuInk(BV_MENU_WHITE, glow), 194);
+    BV_MenuText(x + 20, y + 62, detail, 13, BV_MenuInk(BV_MENU_SOFT, glow), 194);
+};
+
+void() BV_MenuPractice =
+{
+    BV_MenuTitle(204, "Practice", 44, "Pick one thing. Make it better.");
+    BV_MenuTile(bv_menu_left, 268, "Serving", "Placement and power", 30);
+    BV_MenuTile(bv_menu_left + 246, 268, "Passing", "Read and receive", 31);
+    BV_MenuTile(bv_menu_left, 368, "Setting", "Put it where it belongs", 32);
+    BV_MenuTile(bv_menu_left + 246, 368, "Attacking", "Timing, then choice", 33);
+    BV_MenuLink(bv_menu_left, 476, "Free play. Just you and the court  ^", 15, BV_MENU_PLAY, 35);
+};
+
+void(float y, string number, string title, string detail) BV_MenuStep =
+{
+    BV_Glyphs(BV_MenuEdge(bv_menu_left, number, 34, BV_FACE_TITLE), y + 33, number, 34, BV_FACE_TITLE, BV_MENU_SUN, bv_menu_alpha, 40);
+    BV_MenuStrong(bv_menu_left + 44, y + 17, title, 17, BV_MENU_WHITE, 430);
+    BV_MenuText(bv_menu_left + 44, y + 39, detail, 15, BV_MENU_SOFT, 430);
+};
+
+void() BV_MenuLearn =
+{
+    BV_MenuTitle(204, "Your first serve", 44, "Three steps. Then make it yours.");
+    BV_MenuStep(276, "1", "Aim across the net", "Move with WASD. Look with the mouse.");
+    BV_MenuStep(340, "2", "Hold left click to toss", "Settle your feet while you wait.");
+    BV_MenuStep(404, "3", "Release near the top", "Meet the ball with your hands.");
+    BV_MenuButton(bv_menu_left, 484, 150, 48, "Try a serve", BV_MENU_PLAY, 30, 1);
+    BV_MenuButton(bv_menu_left + 162, 484, 144, 48, "All controls", BV_MENU_HELP, 0, 0);
+};
+
+void(float x, float y) BV_MenuHudGallery =
+{
+    local float i, index, glow, selected, old_scale;
     local vector position, size;
-    local string label;
-    column = (width - 24) / 3;
-    BV_MenuText(x, y, "HUD style", 13, BV_UI_TEXT, width);
+    local string label, picture;
+    picture = "gfx/bv_menu_court176.tga";
+    if (bv_ui_scale * bv_ui_density > 1.3) picture = "gfx/bv_menu_court352.tga";
     for (i = 0; i < 3; i = i + 1)
     {
-        position = '0 0 0'; position_x = x + i * (column + 12); position_y = y + 24;
-        index = BV_MenuWidget(position_x, position_y, column, 72, BV_MENU_HUD, i);
+        index = BV_MenuWidget(x, y, 152, 100, BV_MENU_HUD, i);
+        glow = BV_MenuGlow(index);
         selected = (autocvar_bv_hud_style == i);
-        BV_RoundBox(position_x, position_y, column, 56, 6,
-            BV_UI_MUTED, bv_menu_alpha * 0.3);
-        if (selected || index == bv_menu_focus)
-            BV_RoundBox(position_x, position_y, column, 56, 6,
-                BV_UI_ACCENT, bv_menu_alpha * (0.4 + selected * 0.6));
-        size = '0 0 0'; size_x = column - 4; size_y = 52;
-        position_x = position_x + 2; position_y = position_y + 2;
-        drawsubpic(position * bv_menu_scale, size * bv_menu_scale, "gfx/bv_menu_court.tga",
-            '0.14 0.17 0', '0.72 0.6 0', '0.8 0.85 0.87', bv_menu_alpha, 0);
+        if (index == bv_menu_focus) BV_MenuSoft(x, y + 4, 152, 72, 18, '0 0.01 0.03', 0.5 * glow);
+        if (selected) BV_RoundBox(x - 3, y - 3, 158, 78, 13, BV_MENU_SUN, bv_menu_alpha);
+        if (index == bv_menu_focus)
+            BV_RoundBox(x - 3, y - 3, 158, 78, 13, BV_MENU_WHITE, bv_menu_alpha * BV_Clamp(glow * 2.5, 0, 1) * (1 - selected * 0.4));
+        position = '0 0 0'; position_x = x + bv_ui_shift_x; position_y = y + bv_ui_shift_y;
+        size = '152 72 0';
+        drawsubpic(position * bv_ui_scale, size * bv_ui_scale, picture,
+            '0 0 0', '1 1 0', '1 1 1', bv_menu_alpha, 0);
         // The thumbnails use the same scoreboard renderer as live gameplay.
         old_scale = bv_ui_scale;
-        bv_ui_scale = old_scale * 0.55;
-        BV_HudMatchScore((position_x + 8) / 0.55, (position_y + 6) / 0.55, i, 7, 7, -1, bv_menu_alpha);
+        bv_ui_scale = old_scale * 0.8;
+        position = bv_ui_shift; bv_ui_shift = bv_ui_shift * (1 / 0.8);
+        BV_HudMatchScore((x + 8) / 0.8, (y + 8) / 0.8, i, 7, 5, -1, bv_menu_alpha);
+        bv_ui_shift = position;
         bv_ui_scale = old_scale;
         label = "Minimal"; if (i == 1) label = "Classic"; if (i == 2) label = "Competitive";
-        BV_MenuText(position_x + (column - BV_TextWidth(label, 12)) * 0.5,
-            position_y + 54, label, 12, BV_UI_TEXT, column - 4);
+        position_x = BV_GlyphsWidth(label, 13, BV_FACE_BOLD);
+        size = BV_MENU_SOFT; if (selected || index == bv_menu_focus) size = BV_MENU_WHITE;
+        BV_MenuStrong(x + (152 - position_x) * 0.5, y + 93, label, 13, size, 150);
+        x = x + 164;
     }
+};
+
+void(vector viewport) BV_MenuSettings =
+{
+    local float x, i;
+    local string label;
+    x = bv_menu_left;
+    BV_MenuTitle(204, "Settings", 44, "");
+    BV_RoundBox(x, 230, BV_MENU_COLUMN, 36, 18, BV_MENU_WHITE, bv_menu_alpha * 0.12);
+    for (i = 0; i < 3; i = i + 1)
+    {
+        label = "Gameplay"; if (i == 1) label = "Sound and view"; if (i == 2) label = "Scoreboard";
+        BV_MenuSegment(x + 160 * i, 230, 160, label, BV_MENU_CATEGORY, i, bv_menu_settings_page == i);
+    }
+    if (!bv_menu_settings_page)
+    {
+        BV_MenuSetting(x, 278, BV_MENU_COLUMN, 66, "Contact assist", "Hits for you while you hold a shot", 0, 0);
+        BV_MenuSetting(x, 344, BV_MENU_COLUMN, 66, "Landing guide", "Shows where your shot will land", 1, 1);
+        BV_MenuSetting(x, 410, BV_MENU_COLUMN, 66, "Contact motion", "A small camera pulse on contact", 2, 1);
+    }
+    else if (bv_menu_settings_page == 1)
+    {
+        BV_MenuSetting(x, 278, BV_MENU_COLUMN, 66, "Volume", "Everything you hear", 3, 0);
+        BV_MenuSetting(x, 344, BV_MENU_COLUMN, 66, "Mouse speed", "How quickly you turn", 4, 1);
+        BV_MenuSetting(x, 410, BV_MENU_COLUMN, 66, "Field of view", "How much court you see", 5, 1);
+        BV_MenuLink(x, 492, "Advanced video and input  ^", 15, BV_MENU_ENGINE, 0);
+    }
+    else
+    {
+        BV_MenuHudGallery(x, 288);
+        BV_MenuSetting(x, 398, BV_MENU_COLUMN, 54, "Court map", "Where everyone is", 6, 0);
+        BV_MenuSetting(x, 452, BV_MENU_COLUMN, 54, "Coaching tips", "What to do next", 7, 1);
+        BV_MenuSetting(x, 506, BV_MENU_COLUMN, 54, "Shot details", "Serve speed and hit stats", 8, 1);
+        // Preview the chosen live score on the unobscured court as well.
+        if (viewport_x > x + BV_MENU_COLUMN + 260)
+            BV_HudMatchScore(viewport_x - 214, 48, autocvar_bv_hud_style, getstatf(BV_STAT_HOME_SCORE),
+                getstatf(BV_STAT_AWAY_SCORE), getstatf(BV_STAT_SERVE_TEAM), bv_menu_alpha);
+    }
+};
+
+string(float pixels) BV_MenuLogo =
+{
+    if (pixels <= 69) return "gfx/bv_logo66.tga";
+    if (pixels <= 102) return "gfx/bv_logo97.tga";
+    if (pixels <= 153) return "gfx/bv_logo146.tga";
+    if (pixels <= 204) return "gfx/bv_logo194.tga";
+    return "gfx/bv_logo292.tga";
 };
 
 void() BV_MenuStickFrame =
@@ -614,159 +770,113 @@ void() BV_MenuStickFrame =
     }
 };
 
+// The beach stays the picture; the shade falls away with it.
+void(vector viewport, float reach, float alpha) BV_MenuShade =
+{
+    local vector size;
+    BV_Box(0, 0, viewport_x, viewport_y, BV_MENU_SHADE, 0.18 * alpha);
+    size = '0 0 0'; size_x = reach; size_y = viewport_y;
+    // Sample inside the outer texels: the engine wraps pictures at their edges.
+    drawsubpic('0 0 0', size * bv_ui_scale, "gfx/bv_menu_shade.tga",
+        '0.004 0.02 0', '0.992 0.96 0', BV_MENU_SHADE, 0.88 * alpha, 0);
+};
+
 float(vector viewport) BV_MenuDraw =
 {
-    local float x, y, width, height, pad, inner, column, gap, top, i, tab, footer, resume, finished;
-    local vector logo_position, logo_size, physical;
-    local string title, subtitle, label;
+    local float x, i, low, resume, finished, open, settle, now;
+    local vector position, size;
+    local string label;
     if (bv_menu_welcome && getstatf(BV_STAT_STATE) > 0)
     {
         bv_menu_welcome = FALSE;
         BV_MenuSetOpen(TRUE);
     }
-    if (!bv_menu_open) return FALSE;
-    // Independent of the engine's on-court HUD scale. All pointer coordinates
-    // use this same transform, including controller-sized and compact windows.
-    physical = viewport;
-    if (checkbuiltin(getproperty)) physical = getproperty(205);
-    if (physical_x <= 0 || physical_y <= 0) physical = viewport;
-    bv_menu_scale = BV_Clamp(physical_y / 588, 0.1, 1);
-    bv_menu_scale = BV_Clamp(physical_x / 808, 0.1, bv_menu_scale) * viewport_y / physical_y;
-    viewport = viewport / bv_menu_scale;
-    bv_ui_scale = bv_menu_scale;
-    bv_menu_viewport = viewport;
-    bv_menu_compact = physical_x < 800 || physical_y < 560;
-    width = 760; height = 548; pad = 46; gap = 12;
-    inner = width - pad * 2; column = (inner - gap) * 0.5;
-    x = (viewport_x - width) * 0.5; y = (viewport_y - height) * 0.5;
-    bv_menu_alpha = BV_Clamp((gettime() - bv_menu_started) * 10, 0, 1);
-    // Fixture captures run faster than real time and would catch the fade.
-    if (cvar("bv_menutest")) bv_menu_alpha = 1;
-    bv_menu_count = 0;
-    BV_Box(0, 0, viewport_x, viewport_y, '0.012 0.025 0.035', 0.18 * bv_menu_alpha);
-    if (bv_menu_page >= 4)
+    if (!bv_menu_open)
     {
-        if (bv_menu_page == 6) BV_MenuNewMatch(viewport);
-        else BV_MenuConfirmation(viewport);
-        BV_MenuStickFrame();
+        // Daylight returns over a moment instead of a single frame.
+        x = 1 - (gettime() - bv_menu_closed) * 4.5;
+        if (!bv_menu_closed || x <= 0 || x > 1 || cvar("bv_menutest")) return FALSE;
+        viewport = BV_CanvasBegin(viewport);
+        BV_MenuShade(viewport, bv_menu_reach, x * x);
         bv_ui_scale = 1;
-        return TRUE;
+        return FALSE;
     }
-    // Dark glass leaves the real court visible through the panel.
-    BV_RoundBox(x, y + 5, width, height, 17, '0 0 0', 0.14 * bv_menu_alpha);
-    BV_RoundBox(x, y, width, height, 16, '0.52 0.65 0.7', 0.32 * bv_menu_alpha);
-    BV_RoundBox(x + 0.8, y + 0.8, width - 1.6, height - 1.6, 15.2,
-        '0.027 0.046 0.058', 0.78 * bv_menu_alpha);
-    logo_position = '0 0 0'; logo_position_x = x + (width - 112) * 0.5; logo_position_y = y + 6;
-    logo_size = '112 84 0';
-    drawsubpic(logo_position * bv_menu_scale, logo_size * bv_menu_scale,
-        "gfx/bv_logo.tga", '0 0 0', '1 1 0', '1 1 1', bv_menu_alpha, 0);
-    BV_RoundBox(x + width - pad - 80, y + 23, 5, 5, 2.5, BV_UI_ACCENT, bv_menu_alpha);
-    BV_MenuText(x + width - pad - 67, y + 21, "COURT LIVE", 10, BV_UI_MUTED, 69);
-    tab = 122;
-    for (i = 0; i < 4; i = i + 1)
+    // Independent of the engine's on-court HUD scale. Pointer coordinates use
+    // the same transform, from small windows to 4K.
+    viewport = BV_CanvasBegin(viewport);
+    bv_menu_scale = bv_ui_scale;
+    bv_menu_viewport = viewport;
+    bv_menu_left = 64;
+    if (viewport_x < 900) bv_menu_left = 44;
+    now = gettime();
+    bv_menu_step = BV_Clamp(now - bv_menu_last, 0, 0.1);
+    open = 1; settle = 1;
+    // Fixture captures run faster than real time and would catch the fade.
+    if (!cvar("bv_menutest"))
     {
-        label = "Play"; if (i == 1) label = "Practice"; if (i == 2) label = "Learn"; if (i == 3) label = "Settings";
-        BV_MenuChoice(x + (width - tab * 4) * 0.5 + i * tab, y + 98, tab, 34,
-            label, BV_MENU_PAGE, i, bv_menu_page == i);
-        if (i < 3) BV_Box(x + (width - tab * 4) * 0.5 + (i + 1) * tab, y + 108,
-            0.6, 14, BV_UI_MUTED, bv_menu_alpha * 0.3);
+        open = 1 - BV_Clamp((now - bv_menu_started) * 5, 0, 1);
+        open = 1 - open * open * open;
+        settle = 1 - BV_Clamp((now - bv_menu_page_at) * 3.6, 0, 1);
+        settle = 1 - settle * settle * settle;
     }
+    if (!bv_menu_last)
+        for (i = 0; i < 24; i = i + 1) bv_menu_glow[i] = 0;
+    bv_menu_alpha = open;
+    bv_menu_count = 0;
+
+    // Pages with controls along the right of the column carry it further.
+    i = 1080; if (bv_menu_page && bv_menu_page < 4) i = 1380;
+    if (!bv_menu_reach) bv_menu_reach = i;
+    bv_menu_reach = BV_MenuApproach(bv_menu_reach, i, 8);
+    BV_MenuShade(viewport, bv_menu_reach, open);
+    position = '0 0 0';
+    position_x = bv_menu_left - 1; position_y = 46; size = '86.2 78.2 0';
+    drawsubpic(position * bv_ui_scale, size * bv_ui_scale, BV_MenuLogo(86.2 * bv_ui_scale * bv_ui_density),
+        '0 0 0', '1 1 0', '1 1 1', open, 0);
+
+    if (bv_menu_page < 4) BV_MenuTabs(bv_menu_left + 104, 68);
+    bv_menu_alpha = open * settle;
+    bv_ui_shift_y = (1 - settle) * 14;
     resume = (bv_menu_in_session || getstatf(BV_STAT_MATCH));
     finished = FALSE;
     if (getstatf(BV_STAT_MATCH))
         if (getstatf(BV_STAT_PHASE) == BV_MATCH_OVER) finished = TRUE;
     if (finished) resume = FALSE;
-    title = "Ready to play?"; subtitle = "Beach volleyball. You and three bots.";
-    if (resume) { title = "Welcome back"; subtitle = "Your court is ready to continue."; }
-    if (resume && getstatf(BV_STAT_MATCH)) subtitle = "Your match is ready to continue.";
-    if (finished) { title = "Good game."; subtitle = "Same beach. A fresh score."; }
-    if (bv_menu_page == 1) { title = "What do you want to work on?"; subtitle = "A little practice. A better next rally."; }
-    if (bv_menu_page == 2) { title = "Your first serve"; subtitle = "Three simple steps. Then make it yours."; }
-    if (bv_menu_page == 3) { title = "Settings"; subtitle = "Make yourself comfortable."; }
-    BV_MenuHeading(x + pad, y + 157, title, 32, BV_UI_TEXT, inner);
-    BV_MenuText(x + pad, y + 202, subtitle, 15, BV_UI_MUTED, inner);
-    top = y + 239;
-    if (bv_menu_page == 0)
+    if (bv_menu_page == 0) BV_MenuHome(resume, finished);
+    if (bv_menu_page == 1) BV_MenuPractice();
+    if (bv_menu_page == 2) BV_MenuLearn();
+    if (bv_menu_page == 3) BV_MenuSettings(viewport);
+    if (bv_menu_page == 6) BV_MenuNewMatch();
+    else if (bv_menu_page >= 4) BV_MenuConfirmation();
+    bv_ui_shift = '0 0 0';
+    bv_menu_alpha = open;
+
+    if (bv_menu_page < 4)
     {
-        BV_MenuHero(x + pad, top, inner, resume, finished);
-        if (resume)
+        // Resume already leads back to the court from the first page.
+        // Windows taller than the canvas keep the footer at their foot.
+        x = bv_menu_left; low = viewport_y - 640;
+        label = "Look around"; if (resume) label = "Back to court";
+        if (!resume || bv_menu_page) x = BV_MenuLink(x, BV_MENU_FOOTER + low, label, 15, BV_MENU_CLOSE, 0);
+        x = BV_MenuLink(x, BV_MENU_FOOTER + low, "Controls", 15, BV_MENU_HELP, 0);
+        BV_MenuLink(x, BV_MENU_FOOTER + low, "Quit", 15, BV_MENU_QUIT, 0);
+        if (autocvar_bv_menu_visits < 5)
         {
-            BV_MenuLink(x + pad, top + 128, column, 40, "New match", 6, BV_MENU_NEW_SETUP, 0);
-            BV_MenuLink(x + pad + column + gap, top + 128, column, 40, "Practice", 7, BV_MENU_PAGE, 1);
+            label = "Arrows to move   `   Enter to select   `   Esc to go back";
+            if (bv_menu_gamepad) label = "Stick to move   `   A to select   `   B to go back";
+            // The pointer needs no instructions, so they step aside for it.
+            i = 1; if (bv_menu_pointer) i = 0;
+            bv_menu_hint = BV_MenuApproach(bv_menu_hint, i, 6);
+            bv_menu_alpha = open * bv_menu_hint;
+            BV_MenuText(bv_menu_left, 616 + low, label, 13, BV_MENU_SOFT * 0.8, BV_MENU_COLUMN);
+            bv_menu_alpha = open;
         }
-        else BV_MenuPoints(x + pad, top + 133, inner);
-        if (!resume && !finished && autocvar_bv_matches_started < 3)
-        {
-            BV_Box(x + pad, y + 428, inner, 0.6, BV_UI_MUTED, bv_menu_alpha * 0.3);
-            BV_MenuLink(x + pad, y + 433, inner, 38, "New to the game? Learn the basics", 5, BV_MENU_PAGE, 2);
-        }
+        if (bv_menu_focus >= bv_menu_count) bv_menu_focus = 4;
     }
-    if (bv_menu_page == 1)
-    {
-        BV_MenuButton(x + pad, top, column, 88, "Serving", "Placement, power and consistency", BV_MENU_PLAY, 30, 0);
-        BV_MenuButton(x + pad + column + gap, top, column, 88, "Passing", "Receive controlled serves", BV_MENU_PLAY, 31, 0);
-        BV_MenuButton(x + pad, top + 100, column, 88, "Setting", "Put the ball where it belongs", BV_MENU_PLAY, 32, 0);
-        BV_MenuButton(x + pad + column + gap, top + 100, column, 88, "Attacking", "Timing and shot selection", BV_MENU_PLAY, 33, 0);
-        BV_MenuLink(x + pad, y + 438, inner, 32, "Free play - just you and the court", 2, BV_MENU_PLAY, 35);
-    }
-    if (bv_menu_page == 2)
-    {
-        BV_MenuStep(x + pad, top - 8, inner, 59, "1", "Aim across the net", "Move with WASD. Look with the mouse.");
-        BV_MenuStep(x + pad, top + 51, inner, 59, "2", "Hold left click to toss", "Settle your feet while preparing.");
-        BV_MenuStep(x + pad, top + 110, inner, 59, "3", "Release near the top", "Meet the ball with your hands.");
-        BV_MenuButton(x + pad, y + 428, column, 40, "Try a serve", "", BV_MENU_PLAY, 30, 1);
-        BV_MenuLink(x + pad + column + gap, y + 428, column, 40, "All controls", 3, BV_MENU_HELP, 0);
-    }
-    if (bv_menu_page == 3)
-    {
-        top = y + 232; tab = inner / 3;
-        BV_RoundBox(x + pad, top, inner, 30, 15, '0.28 0.34 0.36', bv_menu_alpha * 0.45);
-        BV_MenuChoice(x + pad, top, tab, 30, "Gameplay", BV_MENU_CATEGORY, 0, bv_menu_settings_page == 0);
-        BV_MenuChoice(x + pad + tab, top, tab, 30, "Audio & Video", BV_MENU_CATEGORY, 1, bv_menu_settings_page == 1);
-        BV_MenuChoice(x + pad + tab * 2, top, tab, 30, "HUD", BV_MENU_CATEGORY, 2, bv_menu_settings_page == 2);
-        top = top + 37;
-        if (!bv_menu_settings_page)
-        {
-            BV_MenuSetting(x + pad, top, inner, 62, "Contact assist", "Auto contact while holding a shot", 0);
-            BV_MenuSetting(x + pad, top + 62, inner, 62, "Landing guide", "See where your shot will land", 1);
-            BV_MenuSetting(x + pad, top + 124, inner, 62, "Contact motion", "A gentle camera pulse on contact", 2);
-        }
-        else if (bv_menu_settings_page == 1)
-        {
-            BV_MenuSetting(x + pad, top, inner, 50, "Sound volume", "Set the mood on court", 3);
-            BV_MenuSetting(x + pad, top + 50, inner, 50, "Mouse speed", "How quickly your view turns", 4);
-            BV_MenuSetting(x + pad, top + 100, inner, 50, "Field of view", "See more of the court", 5);
-            BV_MenuLink(x + pad, top + 157, inner, 32, "Advanced video & input", 3, BV_MENU_ENGINE, 0);
-        }
-        else
-        {
-            BV_MenuSetting(x + pad, top, inner, 35, "Court map", "Show player positions", 6);
-            BV_MenuSetting(x + pad, top + 35, inner, 35, "Coaching tips", "Guidance during court play", 7);
-            BV_MenuSetting(x + pad, top + 70, inner, 35, "Shot details", "Serve speed and hit stats", 8);
-            BV_MenuHudGallery(x + pad, top + 115, inner);
-            // Preview the chosen live score on the unobscured court as well.
-            if (viewport_x > width + 240)
-                BV_HudMatchScore(20, 20, autocvar_bv_hud_style, getstatf(BV_STAT_HOME_SCORE),
-                    getstatf(BV_STAT_AWAY_SCORE), getstatf(BV_STAT_SERVE_TEAM), bv_menu_alpha);
-        }
-    }
-    footer = y + 490; column = inner / 3;
-    BV_Box(x + pad, footer - 11, inner, 0.6, BV_UI_MUTED, bv_menu_alpha * 0.3);
-    BV_MenuLink(x + pad, footer, column, 32, "Explore", 2, BV_MENU_CLOSE, 0);
-    BV_MenuLink(x + pad + column, footer, column, 32, "Controls", 3, BV_MENU_HELP, 0);
-    BV_MenuLink(x + pad + column * 2, footer, column, 32, "Quit", 4, BV_MENU_QUIT, 0);
-    BV_Box(x + pad + column, footer + 7, 0.6, 18, BV_UI_MUTED, bv_menu_alpha * 0.3);
-    BV_Box(x + pad + column * 2, footer + 7, 0.6, 18, BV_UI_MUTED, bv_menu_alpha * 0.3);
-    if (autocvar_bv_menu_visits < 5)
-    {
-        label = "Arrows  Navigate     Enter  Select     Esc  Back";
-        if (bv_menu_gamepad) label = "Stick / D-pad  Navigate     A  Select     B  Back";
-        BV_MenuText(x + 18, y + height - 12, label, 9, BV_UI_MUTED, inner);
-    }
-    if (bv_menu_focus >= bv_menu_count) bv_menu_focus = 4;
     BV_MenuStickFrame();
-    if (bv_menu_focus >= 4) bv_menu_page_focus[bv_menu_page] = bv_menu_focus;
+    if (bv_menu_page < 4)
+        if (bv_menu_focus >= 4) bv_menu_page_focus[bv_menu_page] = bv_menu_focus;
+    bv_menu_last = now;
     bv_ui_scale = 1;
     return TRUE;
 };
@@ -999,10 +1109,7 @@ void() BV_MenuInit =
 {
     local float i;
     registercommand("beach_menu");
-    precache_pic("gfx/bv_logo.tga", 0);
-    precache_pic("gfx/bv_menu_icons.tga", 0);
-    precache_pic("gfx/bv_menu_court.tga", 0);
-    precache_pic("gfx/bv_menu_card.tga", 0);
+    precache_pic("gfx/bv_menu_shade.tga", 0);
     if (!bv_menu_visits_recorded)
     {
         bv_menu_visits_recorded = TRUE;
