@@ -40,7 +40,7 @@ The court uses the supplied sand and water artwork, resized from 1254×1254 to
 1024×1024 with Lanczos resampling. Ready-to-use uncompressed RGBA TGA files live
 in `resources/textures`: `bv_sand.tga` for sand and `#bv_sea.tga` for the ocean.
 The build grades these into `textures/beach`, paints the dry sand over the
-artwork's grain, adds blue boundary and center lines, and embeds matching
+artwork's grain, adds 5-centimetre blue boundary lines, and embeds matching
 Quake-palette fallbacks in the BSP.
 The `#` filename is Quake's external replacement for the `*bv_sea` water material;
 the sea keeps its animated water surface. No additional image tools are needed

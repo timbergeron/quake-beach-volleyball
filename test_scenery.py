@@ -64,6 +64,27 @@ class Sand(unittest.TestCase):
                 solid = assets.solid_surface(x, y)
                 self.assertGreater(z, assets.FLOOR if solid < .01 else solid-.01, (x, y))
 
+    def test_court_lines_are_regulation(self):
+        # The tape is cut to follow the sand, so join each line's pieces again.
+        width, seen = .05*32, set()
+        for block in assets.court_lines():
+            self.assertIn(" bv_line ", block)
+            points = [tuple(map(float, p.split())) for p in re.findall(r"\( ([^()]*) \)", block)]
+            xs, ys = ([p[axis] for p in points] for axis in (0, 1))
+            for name, low, high in (("west", min(xs), max(xs)), ("east", -max(xs), -min(xs))):
+                if abs(low+256) < 1e-3 and abs(high+256-width) < 1e-3:
+                    seen.add(name)
+                    break
+            else:
+                for name, low, high in (("south", min(ys), max(ys)), ("north", -max(ys), -min(ys))):
+                    if abs(low+128) < 1e-3 and abs(high+128-width) < 1e-3:
+                        seen.add(name)
+                        break
+                else:
+                    self.fail(f"not a 5 cm boundary line: x {min(xs)}..{max(xs)}, y {min(ys)}..{max(ys)}")
+        # Two end lines and two side lines, with no center line.
+        self.assertEqual(seen, {"west", "east", "south", "north"})
+
     def test_every_picture_meets_the_next_without_a_seam(self):
         tile = sand.trampled(77)
         light, size = sand.daylight(tile), sand.GRID

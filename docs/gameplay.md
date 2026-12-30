@@ -180,13 +180,14 @@ and then attack. You can hold a shot early while waiting for an automatic feed;
 the feed preserves your preparation and aim. R and manual feeds clear the old
 contact window. A flight that lasts longer than eight seconds expires so a ball
 caught on the tape cannot stall practice. Expired flights count as misses.
-No targets are drawn on the sand inside the blue boundary, only a center line
-under the net. Practice target zones appear on the optional court map instead
+No targets are drawn on the sand inside the blue boundary. Its lines are 5
+centimetres wide and lie inside the 16×8-metre court; beach courts have no
+center line. Practice target zones appear on the optional court map instead
 of being painted on the court. Brief feedback reports target hits, in/out,
 misses, and under-net faults; optional shot details show speed in metres per
 second. Consecutive self contacts are allowed for practice.
 
-![Clear sand inside the blue court boundary and a center line under the net in QSS-M](court.png)
+![Clear sand inside the blue court boundary in QSS-M](court.png)
 
 ## Doubles rallies
 

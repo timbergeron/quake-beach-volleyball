@@ -18,7 +18,7 @@ from ball_assets import generate_ball
 from athlete_model import generate_athlete
 from hand_assets import generate_hands
 from net_assets import (BAND, BOTTOM, HALF_LENGTH, POST_HEIGHT, POST_RADIUS,
-                        POST_Y, TOP, generate_net)
+                        POST_Y, SIDE_BAND, TOP, generate_net)
 from prints import generate_prints
 from sand import COURT, PICTURES, SPAN, paint as paint_sand
 from scenery import (HALF_WIDTH, HORIZON, LAND, RELIEF_HIGH, RELIEF_LOW, SEA, SHORE,
@@ -244,11 +244,13 @@ def court_lines():
             ring = [(x, y, mesh_height(x, y) + .3) for x, y in ring]
             for i, j, k in ((0, 1, 2), (0, 2, 3)):
                 result.append(ground_prism([ring[i], ring[j], ring[k]], -4, "bv_line", 1))
-    tape(-256, -128, -254, 128)
-    tape(254, -128, 256, 128)
-    tape(-254, -128, 254, -126)
-    tape(-254, 126, 254, 128)
-    tape(-1, -126, 1, 126)
+    # Beach courts have 5 cm lines, as wide as the net's side bands, laid inside
+    # the 16 x 8 m boundary, and no center line.
+    x, y = 256 - SIDE_BAND, 128 - SIDE_BAND
+    tape(-256, -128, -x, 128)
+    tape(x, -128, 256, 128)
+    tape(-x, -128, x, -y)
+    tape(-x, y, x, 128)
     return result
 
 
