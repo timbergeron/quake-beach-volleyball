@@ -51,8 +51,8 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("cut-away", at("cut_away", .25)),
             ("pass-joined", clips["pass_load"].start+clips["pass_load"].count-1),
             ("pass-contact", clips["pass"].start),
-            ("pass-left", clips["pass_l"].start+5),
-            ("pass-right", clips["pass_r"].start+5),
+            ("pass-left", clips["pass_l"].start+3),
+            ("pass-right", clips["pass_r"].start+3),
             ("attack-lift", clips["approach"].start+clips["approach"].count-1),
             ("attack-bow", clips["attack_load"].start),
             ("attack-swing", at("attack_swing", .9)),
@@ -86,7 +86,26 @@ def capture(binary, basedir, game, output, selected=None, timeout=120):
             ("pass-impact", clips["pass"].start),
             ("serve-impact", clips["float_serve"].start),
             ("spike-impact", clips["spike"].start),
-            ("roll-impact", clips["roll"].start)]
+            ("roll-impact", clips["roll"].start),
+            ("jump-back", clips["jump_back_l"].start+2),
+            ("solo-left", clips["solo_l"].start+3),
+            ("solo-right", clips["solo_r"].start+3),
+            ("brush", clips["roll"].start+2),
+            ("pancake", clips["pancake"].start+2),
+            ("overhead", clips["overhead_dig"].start+2),
+            ("hop", at("hop_serve", 1)),
+            ("redirect", clips["redirect"].start+2), ("fold-down", clips["redirect"].start+3),
+            ("scoop", clips["hop_serve"].start), ("skid", clips["skid"].start+1),
+            ("step-set", clips["step_set"].start+2), ("lateral-bump", clips["running_bump"].start+1),
+            ("outside-brace", clips["rise_l"].start),
+            ("chest-bump", clips["chest_bump"].start), ("twist-left", clips["twist_l"].start),
+            ("twist-right", clips["twist_r"].start), ("joust", clips["joust"].start),
+            ("spill-left", clips["spill_l"].start), ("spill-right", clips["spill_r"].start),
+            ("open-load", clips["approach"].start+14), ("joust-give", clips["joust"].start+1),
+            ("double-knee", clips["double_knee"].start), ("challenge", clips["challenge"].start),
+            ("fly-left", clips["fly_l"].start), ("fly-right", clips["fly_r"].start),
+            ("compress", clips["counterpress"].start), ("push", clips["counterpress"].start+1),
+            ("bump-slide", clips["bump_slide"].start), ("wide-land", clips["wide_land_l"].start)]
     review = dict(engine_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
         ball_sha256=hashlib.sha256((game/"progs/bv_ball.iqm").read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((game/"progs/bv_hands.iqm").read_bytes()).hexdigest(),
@@ -146,7 +165,11 @@ if __name__ == "__main__":
         "run", "set-wait", "set-lift", "set-recover", "pass-wait",
         "carry", "receive-read", "split-step", "fold-left", "fold-right",
         "slide-left", "slide-right", "slide-brace", "set-pocket", "split-pocket",
-        "pass-impact", "serve-impact", "spike-impact", "roll-impact"), help="capture selected views; repeat to select several")
+        "pass-impact", "serve-impact", "spike-impact", "roll-impact", "jump-back", "solo-left",
+        "solo-right", "brush", "pancake", "overhead", "hop", "redirect", "fold-down", "scoop",
+        "skid", "step-set", "lateral-bump", "outside-brace", "chest-bump", "twist-left", "twist-right",
+        "joust", "spill-left", "spill-right", "open-load", "joust-give", "double-knee",
+        "challenge", "fly-left", "fly-right", "compress", "push", "bump-slide", "wide-land"), help="capture selected views; repeat to select several")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")

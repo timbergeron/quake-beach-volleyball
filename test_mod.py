@@ -20,6 +20,93 @@ from pathlib import Path
 from run import HERE, stage_runtime
 
 
+# The 15–25 minute replays must complete on both the 50 and 100 Hz passes.
+OSTRAVA_REPLAYS = (
+    "stay-low-between-threats",
+    "hedge-ignores-hidden-swing",
+    "visible-swing-draws-block",
+    "open-off-missed-block",
+    "retreat-before-approach",
+    "close-from-behind-dig",
+    "transition-attacks-on-two",
+    "long-bump-keeps-platform",
+    "bump-glides-across-line",
+    "knee-slide-brakes",
+    "two-knee-bot-selection",
+    "two-knee-forearm-contact",
+    "kneeling-lift-stays-joined",
+    "kneeling-lift-opens",
+    "graze-only-on-upper-edge",
+    "brush-carries-behind-block",
+    "above-graze-clears",
+    "palm-clears-graze",
+    "palm-still-stuffs",
+    "raise-one-hand-on-chase",
+    "raised-dive-rejects-miss",
+    "raised-dive-meets-palm",
+    "flying-dig-heel-kick",
+    "flying-dig-lands-prone",
+    "flying-dig-no-second-kick",
+    "defender-dives-after-deep-brush",
+    "missed-brush-trails-leg",
+    "missed-brush-lands-flat",
+    "late-block-keeps-lane",
+    "outside-leg-counterbalances",
+    "wide-plant-then-square",
+    "hard-side-drift-commits-fall",
+    "fall-slides-onto-palm",
+    "attack-fall-rolls-to-forearm",
+    "attack-fall-gathers-before-rise",
+    "late-hand-no-counterpress",
+    "one-against-two-at-tape",
+    "counterpress-wins-once",
+    "challenge-shows-shared-ball",
+    "elbows-give-with-ball",
+    "press-extends-on-exit",
+    "drive-meets-high-platform",
+    "turn-starts-joined",
+    "turn-releases-on-one-knee",
+    "flinch-is-not-a-touch",
+    "flinch-turns-toward-drive",
+    "level-bump-second-touch",
+    "level-bump-lifts-and-opens",
+    "balanced-bot-bumps-high",
+    "spill-waits-until-miss",
+    "miss-takes-forearm",
+    "miss-gathers-leg",
+    "miss-finishes-on-palm",
+    "save-still-braces-on-palm",
+    "no-unopposed-joust",
+    "late-press-does-not-contest",
+    "no-contest-under-tape",
+    "separated-hands-miss",
+    "opposed-palms-at-tape",
+    "one-joust-exit",
+    "joust-contact-on-camera",
+    "no-joust-double-bounce",
+    "joust-wrists-yield-in-order",
+    "joust-pulls-clear",
+    "jump-set-draws-one-hand",
+    "cover-reads-jumping-setter",
+    "read-ignores-private-choice",
+    "read-follows-lateral-plant",
+    "no-early-read-on-ground",
+    "first-block-holds-its-lane",
+    "no-second-jump-after-touch",
+    "replant-absorbs-first-landing",
+    "cross-before-second-plant",
+    "late-close-stays-down",
+    "jump-again-in-new-lane",
+    "no-crowding-grounded-setter",
+    "dig-to-inside-cover",
+    "scramble-keeps-recovery",
+    "cover-through-contact-on-two",
+    "release-quick-cover",
+    "both-sides-go-to-tape",
+    "live-drop-meets-both-presses",
+)
+
+
 def stage_asset(source, destination):
     # Immutable assets may be large. Each test still has independent configs.
     if Path(source).suffix in (".dat", ".md3", ".iqm", ".mdl", ".wav", ".bsp", ".lit", ".png", ".tga", ".json"):
@@ -60,22 +147,27 @@ def check_rebounds(log, game, *, live_dive=False):
             centers[int(frame), int(view)] = tuple(map(float, xyz))
     clips = {c.name: c.start for c in player_assets.CLIPS}
     clips["dive"] += 8
+    clips["pancake"] += 2
+    clips["overhead_dig"] += 2
+    clips["hop_serve"] += next(c.count-1 for c in player_assets.CLIPS if c.name == "hop_serve")
     for slide in ("slide_l", "slide_r"):
         clips[slide] += 6
     platforms = ("pass", "pass_l", "pass_r", "pass_low", "bump_set", "chase_bump", "knee_save", "dig",
-                 "runout_l", "runout_r", "seam_l", "seam_r", "dive", "slide_l", "slide_r")
+                 "runout_l", "runout_r", "seam_l", "seam_r", "dive", "slide_l", "slide_r",
+                 "twist_l", "twist_r", "chest_bump", "joust", "double_knee")
     if live_dive:
         # The observed frame and physical ball at velocity reversal, before
         # another substep moves it. Never substitute the fitted display center.
         samples = [line.split()[2:] for line in log.splitlines() if line.startswith("BEACH DIVE ")]
-        if len(samples) != 1 or int(samples[0][0]) != clips["dive"]:
+        shot = "pancake" if str(live_dive).startswith("bot-pancake") else "dive"
+        if len(samples) != 1 or int(samples[0][0]) != clips[shot]:
             raise RuntimeError(f"missing or wrong dive contact frame: {samples}")
-        centers[clips["dive"], 0] = tuple(map(float, samples[0][1:]))
+        centers[clips[shot], 0] = tuple(map(float, samples[0][1:]))
     for view, name in enumerate(("athlete", "hands")):
         model = load(game / f"progs/bv_{name}.iqm")
-        shots = platforms + ("save_l", "save_r", "high_save_l", "high_save_r", "float_serve", "spike", "cut", "cut_away", "roll")
+        shots = platforms + ("challenge", "fly_l", "fly_r", "pancake", "overhead_dig", "hop_serve", "save_l", "save_r", "high_save_l", "high_save_r", "float_serve", "spike", "cut", "cut_away", "roll")
         if live_dive:
-            shots = ("dive",)
+            shots = (shot,)
         for shot in shots:
             frame = clips[shot]
             if (frame, view) not in centers:
@@ -83,7 +175,7 @@ def check_rebounds(log, game, *, live_dive=False):
             center = centers[frame, view]
             pose = matrices(model, frame)
             gaps = {".L": math.inf, ".R": math.inf} if shot in platforms else {"palm": math.inf}
-            palm = "hand.L" if shot in ("save_l", "high_save_l") else "hand.R"
+            palm = "hand.L" if shot in ("save_l", "high_save_l", "fly_l") else "hand.R"
             clearance = math.inf
             for mesh in model.meshes:
                 for p, weights in zip(deform(mesh, pose)[0], mesh.weights):
@@ -92,7 +184,11 @@ def check_rebounds(log, game, *, live_dive=False):
                         continue
                     gap = math.dist(p, center) - ball_assets.RADIUS
                     clearance = min(clearance, gap)
-                    if shot in platforms and joint.startswith(("forearm", "lowerarm")):
+                    if shot == "joust" and joint.startswith(("hand", "finger")):
+                        gaps[joint[-2:]] = min(gaps[joint[-2:]], gap)
+                    elif shot == "challenge" and joint.endswith(".R") and joint.startswith(("hand", "finger")):
+                        gaps["palm"] = min(gaps["palm"], gap)
+                    elif shot in platforms and joint.startswith(("forearm", "lowerarm")):
                         gaps[joint[-2:]] = min(gaps[joint[-2:]], gap)
                     elif shot not in platforms and joint == palm:
                         gaps["palm"] = min(gaps["palm"], gap)
@@ -217,8 +313,8 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
     runtime = workspace / name
     runtime.mkdir()
     shutil.copytree(game, runtime / "beachvolley", copy_function=stage_asset)
-    match = profile in ("match", "match-set", "match-topspin", "match-fast", "match-seam", "match-drive", "match-left", "match-left-bot")
-    bot = profile in ("bot-dive", "bot-dive-fast")
+    match = profile in ("match", "match-set", "match-topspin", "match-hop", "match-ends", "match-fast", "match-seam", "match-drive", "match-left", "match-left-bot")
+    bot = profile in ("bot-dive", "bot-dive-fast", "bot-pancake", "bot-pancake-fast")
     block = profile in ("block", "block-roll", "block-bot", "block-fast")
     receive = profile in ("receive-float", "receive-topspin", "receive-early", "receive-late")
     netview = {"net-hero": 1, "net-opposite": 2, "net-close": 3, "net-post": 4,
@@ -233,11 +329,11 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         "bv_selftest": int(not (visual or play or match or bot or receive or block)),
         "bv_visualtest": 2 if profile == "compact" else int(visual),
         "bv_playtest": {"opposite": 2, "sweet": 3, "late": 4, "jump-serve": 5}.get(profile, 1) if play else 0,
-        "bv_matchtest": {"match-topspin": 3, "match-set": 2, "match-fast": 2, "match-seam": 4, "match-drive": 5,
+        "bv_matchtest": {"match-topspin": 3, "match-hop": 6, "match-ends": 7, "match-set": 2, "match-fast": 2, "match-seam": 4, "match-drive": 5,
                          "match-left": 5, "match-left-bot": 2}.get(profile, int(match)),
         "bv_left_handed": int(profile == "match-left"),
         "bv_left_bot": int(profile == "match-left-bot"),
-        "bv_bottest": int(bot),
+        "bv_bottest": 2 if profile.startswith("bot-pancake") else int(bot),
         "bv_blocktest": {"block": 1, "block-roll": 2, "block-bot": 3, "block-fast": 1}.get(profile, 0),
         "bv_receivetest": {"receive-float": 1, "receive-topspin": 2,
                            "receive-early": 3, "receive-late": 4}.get(profile, 0),
@@ -254,7 +350,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         # button hold. Variable server rates are checked separately in QC.
         settings.update(host_timescale=0,
                         host_framerate=0.02 if visual or (match and profile != "match-fast") or
-                        profile in ("bot-dive", "block", "block-roll", "block-bot") else 0.01,
+                        profile in ("bot-dive", "bot-pancake", "block", "block-roll", "block-bot") else 0.01,
                         host_maxfps=100)
         if block:
             settings.update(scr_conspeed=100000, con_notifytime=0, con_notifylines=0,
@@ -318,7 +414,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             shutil.copyfile(images[0], artifacts / screenshot)
             shutil.copyfile(images[-1], artifacts / f"{name}-contact.tga")
     elif bot:
-        dive = check_rebounds(result.stdout, game, live_dive=True)
+        dive = check_rebounds(result.stdout, game, live_dive=profile)
         for marker in ("BEACH BOT PASS physical-dive-and-pose", "BEACH BOT PASS live-emergency-dig",
                        "BEACH BOT PASS grounded-getup", "BEACH BOT PASS dig-recovery", "BEACH BOT DONE"):
             if marker not in result.stdout:
@@ -330,6 +426,18 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
             screenshot = f"{name}.tga"
             shutil.copyfile(images[0], artifacts / screenshot)
             shutil.copyfile(images[-1], artifacts / f"{name}-contact.tga")
+    elif profile == "match-ends":
+        strikes = []
+        for marker in ("PASS duck-under-dead-net", "HUD change-ends", "PASS serve-after-change-of-ends", "DONE"):
+            if "BEACH MATCH "+marker not in result.stdout:
+                errors.append("missing court change "+marker)
+        images = sorted((runtime / "beachvolley/screenshots").glob("*.tga"))
+        if len(images) != 2:
+            errors.append("missing change of ends captures")
+        else:
+            screenshot = f"{name}.tga"
+            shutil.copyfile(images[0], artifacts / screenshot)
+            shutil.copyfile(images[1], artifacts / f"{name}-serve.tga")
     elif match:
         try:
             strikes = check_strikes(result.stdout, game)
@@ -356,6 +464,10 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                        "BEACH MATCH DONE"):
             if marker not in result.stdout:
                 errors.append(f"missing {marker}")
+        if profile == "match-hop":
+            gap = re.search(r"BEACH HOP gap=([0-9.]+)", result.stdout)
+            if not gap or float(gap[1]) >= 2 or "BEACH MATCH PASS airborne-float-at-palm" not in result.stdout:
+                errors.append("jump float missed the physical or displayed palm")
         if profile == "match-topspin" and "BEACH MATCH PASS opponent-jump-topspin" not in result.stdout:
             errors.append("missing physical opponent jump serve")
         if profile == "match-topspin" and "BEACH MATCH PASS forward-plant-and-flight" not in result.stdout:
@@ -419,8 +531,12 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         check_press(result.stdout, game)
         check_plant(result.stdout, game)
         completed = re.search(r"BEACH DONE pass=(\d+) fail=(\d+)", result.stdout)
-        if not completed or int(completed[2]) or int(completed[1]) < 854:
+        if not completed or int(completed[2]) or int(completed[1]) < 1157:
             errors.append("missing or failed gameplay completion marker")
+        lines = result.stdout.splitlines()
+        for marker in OSTRAVA_REPLAYS:
+            if lines.count(f"BEACH PASS {marker}") != 2:
+                errors.append(f"expected two gameplay passes for {marker}")
         for marker in ("wrist-away-shares-body-and-hand-turn", "wrist-away-keeps-thumb-down-after-turn",
                        "left-cut-turns-thumb-up", "left-wrist-away-turns-thumb-down",
                        "animation-short-angled-contact-selects-cut", "animation-cut-persists-after-looking-away",
@@ -494,6 +610,36 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
                        "late-hitter-gets-higher-deeper-set", "running-set-starts-in-dish",
                        "running-set-carries-through-release", "running-set-lands-staggered",
                        "block-winner-clenches-before-tap", "block-win-releases-pair",
+                       "drive-kicks-without-hand-brace", "soft-brush-stays-high",
+                       "one-hand-reaches-before-contact", "extended-hand-blocks-roll",
+                       "withdrawn-hand-cannot-block", "trail-leg-sweeps-on-descent",
+                       "lateral-block-lands-staggered", "bot-cut-thumb-up", "bot-away-thumb-down",
+                       "deep-angle-keeps-drive", "straight-drive-keeps-neutral-wrist",
+                       "airborne-back-set-keeps-dish", "back-set-catches-drift",
+                       "hop-short-toss", "hop-lifts-before-strike", "hop-firm-hand-at-contact",
+                       "hop-server-defends-deep", "retreat-reads-overhead", "retreat-reaches-high",
+                       "overhead-physical-contact", "overhead-miss-no-touch",
+                       "retreat-recovers-after-reach", "one-arm-dive-at-sand",
+                       "pancake-palm-meets-ball", "heels-lift-on-slide", "jump-float-selectable",
+                       "jump-float-short-human-hop", "jump-float-waits-for-human-input",
+                       "jump-float-cycles-to-standing",
+                       "distal-forearm-sweep", "gap-between-wrists-stays-open",
+                       "outside-wrist-misses", "lowered-wrist-cannot-block",
+                       "read-falling-overpass", "no-overpass-steal",
+                       "no-rising-overpass", "meet-overpass-at-fingertips",
+                       "overpass-camera-contact", "overpass-wrists-turn-down",
+                       "wide-receive-joined-through-touch",
+                       "outside-hand-braces", "outside-leg-gathers",
+                       "retreat-keeps-dish", "retreat-steps-through",
+                       "deep-dig-starts-on-platform", "slide-carries-beyond-end",
+                       "corner-save-recovers", "moving-on-two-shows-swing",
+                       "lateral-bump-in-stride", "hitter-loops-behind-runner",
+                       "bump-continues-through-release", "end-change-is-dead",
+                       "separate-crossing-lanes", "walk-into-serve-marks", "walk-back-into-serve-marks",
+                       "same-server-opposite-baseline",
+                       "reversed-receiver-and-eligibility", "score-stays-with-shirts",
+                       "second-switch-restores-formation", "no-switch-after-winning-point",
+                       "hop-two-hand-release",
                        "manual-reverse-bump-keeps-aim"):
             if f"BEACH PASS {marker}" not in result.stdout:
                 errors.append(f"missing gameplay regression {marker}")
@@ -519,8 +665,8 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--skip-visual", action="store_true")
     selection.add_argument("--case", action="append", choices=("gameplay", "visual", "play", "opposite",
-        "sweet", "late", "compact", "match", "match-set", "bot-dive", "bot-dive-fast", "jump-serve",
-        "receive-float", "receive-topspin", "receive-early", "receive-late", "match-topspin", "match-fast", "match-seam", "match-drive", "match-left", "match-left-bot",
+        "sweet", "late", "compact", "match", "match-set", "bot-dive", "bot-dive-fast", "bot-pancake", "bot-pancake-fast", "jump-serve",
+        "receive-float", "receive-topspin", "receive-early", "receive-late", "match-topspin", "match-hop", "match-ends", "match-fast", "match-seam", "match-drive", "match-left", "match-left-bot",
         "block", "block-roll", "block-bot", "block-fast",
         "net-hero", "net-opposite", "net-close", "net-post", "net-hit", "net-antenna", "net-hardware"),
         help="run a selected case; repeat to select several")
@@ -557,12 +703,16 @@ def main():
                  ("compact", True, False, "compact"), ("match", False, False, "match"),
                  ("match-set", False, False, "match-set"), ("bot-dive", False, False, "bot-dive"),
                  ("bot-dive-fast", False, False, "bot-dive-fast"),
+                 ("bot-pancake", False, False, "bot-pancake"),
+                 ("bot-pancake-fast", False, False, "bot-pancake-fast"),
                  ("jump-serve", False, True, "jump-serve"),
                  ("receive-float", False, False, "receive-float"),
                  ("receive-topspin", False, False, "receive-topspin"),
                  ("receive-early", False, False, "receive-early"),
                  ("receive-late", False, False, "receive-late"),
                  ("match-topspin", False, False, "match-topspin"),
+                 ("match-hop", False, False, "match-hop"),
+                 ("match-ends", False, False, "match-ends"),
                  ("match-fast", False, False, "match-fast"),
                  ("match-seam", False, False, "match-seam"),
                  ("match-drive", False, False, "match-drive"),

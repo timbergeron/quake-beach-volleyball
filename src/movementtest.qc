@@ -427,7 +427,8 @@ void(entity player, float step) BV_CheckDefenseRead =
     time = time + 0.29;
     BV_PlanDefense(-1);
     BV_Animate(front);
-    BV_Assert("pull-does-not-restart", front.frame >= BV_ANIM_PEEL + 3 &&
+    BV_Assert("pull-does-not-restart", front.bv_anim_clip == BV_ANIM_PEEL &&
+        front.frame >= BV_ANIM_PEEL + (BV_ANIM_PEEL_COUNT - 1) * 0.5 &&
         !BV_FindBlock('30 0 94', '-30 0 94'));
     setorigin(bv_ball, '65 0 140');
     BV_PlanDefense(-1);

@@ -28,6 +28,7 @@ float(entity player) BV_ServeTime =
     gravity = BV_Clamp(autocvar_bv_gravity, 100, 800);
     if (player.bv_serve_style == BV_TOPSPIN_SERVE)
         return 0.1 + 1.04 * sqrt(BV_GRAVITY / gravity);
+    if (player.bv_serve_style == BV_JUMP_FLOAT) return 0.1 + 0.43 * sqrt(BV_GRAVITY / gravity);
     return BV_TossSpeed(player) / gravity;
 };
 

@@ -14,13 +14,41 @@ const float BV_SWING_CATCH_UP = 0.045;
 // underside behind the joined wrists. Attacks meet the open striking palm.
 vector(float frame, float view) BV_ReboundPoint =
 {
+    // Resting ball centers measured on the two skinned rigs.
+    if (view)
+    {
+        if (frame == BV_ANIM_DOUBLE_KNEE) return '12.68 0.17 -2.49';
+        if (frame == BV_ANIM_CHALLENGE) return '18.6 0.69 4.84';
+        if (frame == BV_ANIM_FLY_L) return '17.34 4.24 6.59';
+        if (frame == BV_ANIM_FLY_R) return '17.34 -4.24 6.59';
+        if (frame == BV_ANIM_CHEST_BUMP) return '12.67 0.17 0.51';
+        if (frame == BV_ANIM_TWIST_L) return '11.93 5.6 2.57';
+        if (frame == BV_ANIM_TWIST_R) return '11.97 -5.2 2.57';
+        if (frame == BV_ANIM_JOUST) return '18.8 0 4.36';
+    }
+    if (frame == BV_ANIM_DOUBLE_KNEE) return '20.27 -0.25 13.10';
+    if (frame == BV_ANIM_CHALLENGE) return '21.8 0 47.79';
+    if (frame == BV_ANIM_FLY_L) return '30.08 8.28 12.98';
+    if (frame == BV_ANIM_FLY_R) return '30.08 -8.28 12.98';
+    if (frame == BV_ANIM_CHEST_BUMP) return '18.21 -0.39 27';
+    if (frame == BV_ANIM_TWIST_L) return '14.06 5.24 25.65';
+    if (frame == BV_ANIM_TWIST_R) return '13.73 -5.82 25.52';
+    if (frame == BV_ANIM_JOUST) return '21.8 0 47.79';
+    if (frame == BV_ANIM_REDIRECT + 2)
+    {
+        if (view) return '14 0 9';
+        return '9.5 0 57.2';
+    }
     if (frame == BV_ANIM_SEAM_L || frame == BV_ANIM_SEAM_R) frame = BV_ANIM_PASS_LOW;
+    if (frame == BV_ANIM_HOP_SERVE + BV_ANIM_HOP_SERVE_COUNT - 1) frame = BV_ANIM_FLOAT_SERVE;
     if (frame == BV_ANIM_CHASE_BUMP) frame = BV_ANIM_BUMP_SET;
     if (frame == BV_ANIM_DIG || frame == BV_ANIM_KNEE_SAVE) frame = BV_ANIM_PASS_LOW;
     if (frame == BV_ANIM_RUNOUT_L) frame = BV_ANIM_PASS_L;
     if (frame == BV_ANIM_RUNOUT_R) frame = BV_ANIM_PASS_R;
     if (view)
     {
+        if (frame == BV_ANIM_PANCAKE + 2) return '21.32 -4.80 -6.63';
+        if (frame == BV_ANIM_OVERHEAD_DIG + 2) return '14.41 -4.67 4.55';
         if (frame == BV_ANIM_HIGH_SAVE_L) return '17.34 4.24 6.59';
         if (frame == BV_ANIM_HIGH_SAVE_R) return '17.34 -4.24 6.59';
         if (frame == BV_ANIM_SAVE_L) return '17.99 4.84 -3.07';
@@ -36,6 +64,8 @@ vector(float frame, float view) BV_ReboundPoint =
         // Every jumping hit comes out of the same swing.
         return '22.01 -4.72 1.25';
     }
+    if (frame == BV_ANIM_PANCAKE + 2) return '34.42 -4.21 -15.88';
+    if (frame == BV_ANIM_OVERHEAD_DIG + 2) return '-1.36 -4.37 48.70';
     if (frame == BV_ANIM_HIGH_SAVE_L) return '21.49 6.38 43.89';
     if (frame == BV_ANIM_HIGH_SAVE_R) return '21.49 -6.38 43.89';
     if (frame == BV_ANIM_SAVE_L) return '32.38 7.14 13.8';
@@ -144,12 +174,20 @@ void(entity player, vector contact) BV_BeginContactDisplay =
     bv_display_actor = player;
     bv_display_kind = player.bv_kind;
     bv_display_lane = player.bv_pass_lane;
+    if (bv_display_kind == BV_SET && (player.bv_set_drift == BV_ANIM_JUMP_BACK_L ||
+        player.bv_set_drift == BV_ANIM_JUMP_BACK_R)) bv_display_lane = BV_LANE_BACK;
     bv_display_frame = BV_PlatformFrame(bv_display_lane);
     if (bv_display_kind == BV_PASS && player.bv_seam_frame)
         bv_display_frame = player.bv_seam_frame;
     if (bv_display_kind == BV_PASS && player.bv_rescue_frame)
         bv_display_frame = player.bv_rescue_frame;
-    if (bv_display_kind != BV_PASS && bv_display_kind != BV_SET)
+    if (bv_display_kind == BV_BLOCK)
+    {
+        bv_display_frame = BV_ANIM_REDIRECT + 2;
+        if (player.bv_joust_at) bv_display_frame = BV_ANIM_JOUST;
+        if (player.bv_challenge) bv_display_frame = BV_ANIM_CHALLENGE;
+    }
+    else if (bv_display_kind != BV_PASS && bv_display_kind != BV_SET)
         bv_display_frame = BV_HitFrame(player, !(player.flags & FL_ONGROUND) &&
             (bv_display_kind != BV_SERVE || player.bv_serve_style == BV_TOPSPIN_SERVE));
     bv_display_entry = contact;
@@ -185,7 +223,7 @@ vector(float view, float lift) BV_ContactPoint =
     pocket = BV_ReboundPoint(bv_display_frame, view);
     if (bv_display_frame == BV_ANIM_SPIKE || bv_display_frame == BV_ANIM_ROLL ||
         bv_display_frame == BV_ANIM_CUT || bv_display_frame == BV_ANIM_CUT_AWAY ||
-        bv_display_frame == BV_ANIM_FLOAT_SERVE)
+        bv_display_frame == BV_ANIM_FLOAT_SERVE || bv_display_frame == BV_ANIM_CHALLENGE || bv_display_frame == BV_ANIM_PANCAKE + 2)
         pocket_y = pocket_y * BV_HandSign(bv_display_actor);
     return pocket;
 };
@@ -193,6 +231,13 @@ vector(float view, float lift) BV_ContactPoint =
 vector(vector entry, vector pocket, vector flight, float age, float view) BV_ContactPath =
 {
     local float t, contact_at, release_at, leave_at, lag;
+    // The redirect already intersects the raised hands on court. Only
+    // the shorter view rig needs to blend back to the outgoing flight.
+    if (bv_display_kind == BV_BLOCK)
+    {
+        if (!view) return flight;
+        return pocket + (flight - pocket) * BV_Smooth(age / 0.10);
+    }
     if (bv_display_kind != BV_SET)
     {
         if (bv_display_kind == BV_SERVE && bv_display_frame == BV_ANIM_FLOAT_SERVE)
@@ -268,7 +313,8 @@ void() BV_DrawContact =
     local vector pocket, eye, entry, flight, axis, up;
     if (bv_display_actor == world) return;
     age = time - bv_display_actor.bv_last_contact;
-    if (bv_ball_state != BV_LIVE || bv_last_player != bv_display_actor ||
+    if (bv_ball_state != BV_LIVE || (bv_last_player != bv_display_actor && bv_display_frame != BV_ANIM_JOUST &&
+        bv_display_frame != BV_ANIM_CHALLENGE) ||
         bv_display_actor.bv_kind != bv_display_kind || age >= 0.32 || age < 0 ||
         (bv_display_kind != BV_SET && age >= 0.21) ||
         (bv_display_kind == BV_SPIKE && age >= 0.105))

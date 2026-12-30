@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
 const float BV_SERVE_RUN = 72;
+const float BV_HOP_HEIGHT = 8;
+const float BV_HOP_RUN = 54;
+float() BV_HopFlight =
+{
+    return sqrt(2 * BV_HOP_HEIGHT / BV_Clamp(autocvar_bv_gravity, 100, 800));
+};
 // Lead the float swing into contact at the apex. The jump serve uses a
 // separate descending crossing and approach clock.
 const float BV_SERVE_EARLY = 0.08;

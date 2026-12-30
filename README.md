@@ -172,7 +172,7 @@ sponsor tapes, roped posts, and red pads.
 | --- | --- |
 | ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the net sign, post ropes, and red padding](docs/screenshots/net-detail.png) |
 
-The body and first-person hands each have **94 clips / 1024 poses**.
+The body and first-person hands each have **122 clips / 1024 poses**.
 [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·
 [Model detail and budgets](docs/model-detail.md)
 

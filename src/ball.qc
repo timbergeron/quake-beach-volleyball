@@ -45,8 +45,18 @@ var float autocvar_bv_left_bot = 0;
 .vector bv_runout, bv_strike_drift;
 .float bv_brace_side, bv_brake_at, bv_brake_side, bv_signal_until;
 .float bv_chase_bump, bv_open_side;
+.float bv_early_swing, bv_wide_receive, bv_step_set, bv_running_bump, bv_bump_lane;
+.float bv_skid_at, bv_redirect, bv_step_set_until;
+.float bv_flinch_at, bv_flinch_frame, bv_spill, bv_replant_at, bv_scramble_until;
+.float bv_challenge, bv_counterpress, bv_flying, bv_bump_slide, bv_fall;
+.float bv_wide_land, bv_hedge, bv_open_until, bv_transition;
+.float bv_joust_at, bv_give_delay, bv_first_block;
+float(entity player) BV_HardDrive;
+float(vector start, vector finish) BV_TryJoust;
+.vector bv_slide_velocity;
 .float bv_pass_lane, bv_finish_started, bv_folding;
 .float bv_knee_pop, bv_set_drift;
+.float bv_scissor, bv_block_step, bv_pancake, bv_overhead_at;
 .vector bv_swing_aim;
 .float bv_fold_clip, bv_split_until, bv_on_two;
 .float bv_block_jump_at, bv_peel_until, bv_cross_until;
@@ -60,6 +70,9 @@ entity bv_seam_owner, bv_home_receiver, bv_away_receiver;
 float bv_seam_until;
 entity bv_match_owner, bv_partner, bv_opponent1, bv_opponent2, bv_server;
 float bv_match, bv_home_score, bv_away_score, bv_match_phase;
+// Team signs are physical court ends. Scoreboard signs stay with the shirts.
+float bv_ends_reversed, bv_change_at, bv_score_server, bv_score_touch;
+.vector bv_change_start;
 float bv_serving_team, bv_touch_team, bv_touches, bv_serve_pending;
 float bv_match_next, bv_match_goal;
 float bv_point_reason;
@@ -86,7 +99,7 @@ void(entity player) BV_ResetBlock;
 float(entity player) BV_BlockInput;
 float(vector start, vector finish) BV_FindBlock;
 void(vector incoming) BV_BlockContact;
-entity bv_block_actor;
+entity bv_block_actor, bv_serve_blocker;
 vector bv_block_point;
 void() BV_BlockTestInput;
 void() BV_BlockTestObserve;
@@ -260,8 +273,10 @@ const float BV_STRIKE_REACH = 6;
 vector(float frame, float view) BV_ReboundPoint;
 float(entity player) BV_DiveFrame =
 {
+    if (player.bv_flying) return player.bv_flying;
     if (player.bv_slide_side > 0) return BV_ANIM_SLIDE_L + 6;
     if (player.bv_slide_side < 0) return BV_ANIM_SLIDE_R + 6;
+    if (player.bv_pancake) return BV_ANIM_PANCAKE + 2;
     return BV_ANIM_DIVE + 8;
 };
 
@@ -295,11 +310,53 @@ float(float touches, float left) BV_ChaseFrame =
     return BV_ANIM_RUNOUT_R;
 };
 
+// Predict the height at the front of the platform. A falling drive
+// can be chest high now and still reach the low dig by the time it arrives.
+float(entity player) BV_HighPlatform =
+{
+    local vector delta, forward, incoming;
+    local float speed, arrival, lateral, yaw;
+    if (player.bv_action != 1 || !(player.flags & FL_ONGROUND) || player.bv_serve_contact ||
+        player.bv_rescue_frame || player.bv_dive_until > time || bv_ball_state != BV_LIVE) return 0;
+    delta = bv_ball.origin - player.origin;
+    incoming = bv_ball.velocity - player.velocity;
+    if (!BV_HardDrive(player))
+    {
+        if (!player.bv_isbot && bv_match && bv_touch_team == BV_Team(player) && bv_touches == 1 &&
+            bv_touch_actor != player && !bv_touch_was_block && vlen(player.velocity) < 45 &&
+            delta_z >= 23 && delta_z < 41 && incoming_z < 0 &&
+            fabs(delta * BV_Heading(player.v_angle_y + 90)) < 8)
+            return BV_ANIM_CHEST_BUMP;
+        if (!player.bv_isbot && bv_match && bv_touch_team == BV_Team(player) && bv_touches == 1 &&
+            bv_touch_actor != player && !bv_touch_was_block && vlen(player.velocity) < 45 &&
+            delta_z >= 12 && delta_z < 23 && incoming_z < 0 &&
+            fabs(delta * BV_Heading(player.v_angle_y) - 20.27) < 4 &&
+            fabs(delta * BV_Heading(player.v_angle_y + 90)) < 4)
+            return BV_ANIM_DOUBLE_KNEE;
+        return 0;
+    }
+    yaw = player.v_angle_y;
+    if (player.bv_isbot) yaw = player.angles_y;
+    forward = BV_Heading(yaw);
+    speed = -(incoming * forward);
+    if (speed < 150 || delta * forward < 6) return 0;
+    arrival = BV_Clamp((delta * forward - 14) / speed, 0, 0.25);
+    delta = delta + incoming * arrival;
+    delta_z = delta_z - 0.5 * BV_Clamp(autocvar_bv_gravity, 100, 800) * arrival * arrival;
+    lateral = delta * BV_Heading(yaw + 90);
+    if (delta_z < 22 || delta_z > 33 || fabs(lateral) < 2 || fabs(lateral) > 17) return 0;
+    if (lateral > 0) return BV_ANIM_TWIST_L;
+    return BV_ANIM_TWIST_R;
+};
+
 float(entity player) BV_ReachFrame =
 {
     if (player.bv_dive_until > time) return BV_DiveFrame(player);
     if (player.bv_action != 1 || (!player.bv_preparing && player.bv_armed_until <= time)) return 0;
-    return player.bv_rescue_frame;
+    if (player.bv_overhead_at > 0 && time < player.bv_overhead_at + 0.3)
+        return BV_ANIM_OVERHEAD_DIG + 2;
+    if (player.bv_rescue_frame) return player.bv_rescue_frame;
+    return BV_HighPlatform(player);
 };
 
 void(entity player, vector ball) BV_ContactZone =
@@ -312,11 +369,16 @@ void(entity player, vector ball) BV_ContactZone =
         yaw = player.v_angle_y;
         if (player.bv_isbot) yaw = player.angles_y;
         offset = BV_ReboundPoint(pose, FALSE);
+        if (pose == BV_ANIM_PANCAKE + 2) offset_y = offset_y * BV_HandSign(player);
         // The fitted point is the center of a resting ball. Sweep against
         // the tissue immediately beneath it, including the ball radius.
         bv_hand_radius = BV_RADIUS + 1;
         bv_hand_position = player.origin + BV_Heading(yaw) * offset_x +
             BV_Heading(yaw + 90) * offset_y + '0 0 1' * (offset_z - bv_hand_radius);
+        if (pose == BV_ANIM_TWIST_L || pose == BV_ANIM_TWIST_R)
+            bv_hand_position = bv_hand_position + ('0 0 1' - BV_Heading(yaw)) * bv_hand_radius;
+        if (pose == BV_ANIM_OVERHEAD_DIG + 2)
+            bv_hand_position = bv_hand_position + ('0 0 1' - BV_Heading(yaw)) * bv_hand_radius;
         return;
     }
     height = 20;
@@ -345,7 +407,7 @@ void(entity player, vector ball) BV_ContactZone =
     if (player.bv_serve_contact)
     {
         // Serve reach at the standing or airborne strike.
-        if (player.bv_serve_style == BV_FLOAT_SERVE)
+        if (player.bv_serve_style != BV_TOPSPIN_SERVE)
         {
             offset = BV_ReboundPoint(BV_ANIM_FLOAT_SERVE, FALSE);
             offset_y = offset_y * BV_HandSign(player);
@@ -489,7 +551,7 @@ float(vector start, vector finish) BV_TryContacts =
 {
     local entity player;
     local vector closest;
-    local float ready, radius, entry;
+    local float ready, radius, entry, platform;
     player = find(world, classname, "player");
     while (player != world)
     {
@@ -505,8 +567,12 @@ float(vector start, vector finish) BV_TryContacts =
             ready = FALSE;
         if (player.bv_serve_contact && player.bv_preparing &&
             BV_ServeTiming(player) < 0.92) ready = FALSE;
+        if (player.bv_overhead_at > 0 && time < player.bv_overhead_at + 0.3 &&
+            fabs(time - player.bv_overhead_at) > 0.09) ready = FALSE;
+        if (player.bv_pancake && player.bv_dive_until > time &&
+            (player.bv_dive_until - time > 0.32 || player.bv_dive_until - time < 0.1)) ready = FALSE;
         // The high toss also passes the contact zone on its way up.
-        if (player.bv_serve_contact && player.bv_serve_style == BV_TOPSPIN_SERVE &&
+        if (player.bv_serve_contact && player.bv_serve_style != BV_FLOAT_SERVE &&
             bv_live_time < bv_toss_end - 0.015) ready = FALSE;
         if (player.bv_isplayer && ready && !player.bv_contact_latched &&
             time >= player.bv_recover_until &&
@@ -514,11 +580,21 @@ float(vector start, vector finish) BV_TryContacts =
         {
             BV_ContactZone(player, start);
             entry = 0;
-            if (BV_ReachFrame(player))
+            platform = BV_ReachFrame(player);
+            if (platform)
             {
                 entry = BV_HandEntry(start - bv_hand_position, finish - start, bv_hand_radius);
                 closest = start + (finish - start) * entry;
                 bv_hand_radius = bv_hand_radius + 0.001;
+                // A high ball that slips by still draws a shoulder turn.
+                if ((platform == BV_ANIM_TWIST_L || platform == BV_ANIM_TWIST_R) &&
+                    entry < 0 && vlen(start - bv_hand_position) < 12 &&
+                    (start - bv_hand_position) * (finish - start) >= 0 &&
+                    time >= player.bv_flinch_at + 0.4)
+                {
+                    player.bv_flinch_at = time;
+                    player.bv_flinch_frame = platform;
+                }
             }
             else if (BV_IsJumpAttack(player))
             {
@@ -571,6 +647,22 @@ void(float dt) BV_BallStep =
         BV_FinishRally(bv_ball.origin);
         return;
     }
+    // A two-hand counterpress yields toward the blocker, then extends.
+    // The exit velocity is chosen once. Keep other touches out of this
+    // short shared interval and advance it on the fixed physics clock.
+    if (bv_last_player != world && bv_last_player.bv_counterpress &&
+        bv_last_player.bv_kind == BV_BLOCK && bv_live_time <= 0.12)
+    {
+        fraction = bv_live_time / 0.12;
+        position = bv_last_player.origin + bv_last_player.bv_latch_offset;
+        position_x = position_x + BV_Team(bv_last_player) * 2 * sin(BV_PI * fraction);
+        position_z = position_z - 1.5 * sin(BV_PI * fraction);
+        if (position_z > BV_NET_HEIGHT + BV_RADIUS)
+        {
+            setorigin(bv_ball, position);
+            return;
+        }
+    }
     old = bv_ball.origin;
     BV_IntegrateFlight(old, bv_ball.velocity, bv_ball_spin, dt, bv_ball_float, bv_ball_phase);
     bv_ball_phase = bv_step_phase;
@@ -584,7 +676,7 @@ void(float dt) BV_BallStep =
         fraction = BV_TossDriftFraction(bv_live_time);
         position = position + bv_toss_drift * (fraction -
             BV_TossDriftFraction(bv_live_time - dt));
-        if (bv_toss_actor.bv_serve_style == BV_FLOAT_SERVE)
+        if (bv_toss_actor.bv_serve_style != BV_TOPSPIN_SERVE)
         {
             // The height left to climb on a parabola scales with time
             // remaining squared. Fit the release to the standing palm at
@@ -649,6 +741,7 @@ void(float dt) BV_BallStep =
     /* A hand contact before an obstacle consumes the shot without recording
      * a future net/floor event. Never search beyond the first obstacle.
      */
+    if (BV_TryJoust(old, impact)) return;
     if (BV_FindBlock(old, impact))
     {
         if (BV_TryContacts(old, bv_block_point)) return;

@@ -326,15 +326,15 @@ APPROACH_STEP = ready(hip=(.6, 0, -2.6), torso=(15, 0, -4), chest=(5, 0, -4), he
 BACKSWING = pose(APPROACH_STEP, hip=(-4.2, -1.2, -6.8), torso=(17, 0, -10), chest=(2, 0, -12), head=(-46, 0, 20),
                  left=(-17.6, 10.7, 18.6), right=(-22.1, -9.6, 15.2),
                  lf=(-12.0, 5.2, -19.0), rf=(10.5, -5.2, -21.6), feet=(38, -12), foot_yaw=(6, -24),
-                 lh=(183, 0, 0), rh=(171, 0, 0), fingers=.18)
+                 lh=(183, 0, 0), rh=(171, 0, 0), fingers=.07, spread=9, thumb_fan=11)
 # Both feet down, the left just ahead: the deepest point, with the arms still behind.
 LOADED = pose(BACKSWING, hip=(-2.7, .8, -9.8), torso=(14, 0, -10), chest=(-2, 0, -14), head=(-48, 0, 22),
               left=(-17.5, 10.6, 15.4), right=(-22, -9, 12.1),
               lf=(6.0, 6.2, -22.5), rf=(.5, -5.4, -22.5), feet=(0, 0), foot_yaw=(-14, -26),
-              lh=(175, 0, 0), rh=(164, 0, 0))
+              lh=(175, 0, 0), rh=(164, 0, 0), spread=6, thumb_fan=8)
 DRIVE = pose(LOADED, hip=(-.5, .5, -5.4), torso=(11, 0, -8), chest=(-2, 0, -6), head=(-46, 0, 12),
              left=(10.0, 7.6, 3.6), right=(9.0, -8.2, 2.0), lp=(0, 1, -.6), rp=(0, -1, -.6),
-             feet=(10, 12), hands=(52, -10, 0), fingers=.2)
+             feet=(10, 12), hands=(52, -10, 0), fingers=.2, spread=1, thumb_fan=0)
 LIFT = pose(DRIVE, hip=(.4, 0, 4.9), torso=(-1, 0, -8), chest=(-5, 0, -6), head=(-30, 0, 12),
             left=(8.4, 3.8, 49.5), right=(6.6, -4.4, 48.5), lp=(.3, 1, 0), rp=(.3, -1, 0),
             lf=(3.2, 5.2, -19.4), rf=(-1.4, -5.0, -19.6), feet=(36, 36),
@@ -1042,7 +1042,7 @@ def transition_clips():
                  (1, pose(sink, hip=(0, 0, -13), left=(20, 6, -4), right=(20, -6, -4)))], fps=8)
 
 
-def moving_set(side):
+def moving_set(side, back=False):
     """Keep the contact window fixed and catch the drift on the outside foot."""
     label = "l" if side > 0 else "r"
     lead, trail = ("lf", "rf") if side > 0 else ("rf", "lf")
@@ -1050,9 +1050,10 @@ def moving_set(side):
         return pose(base, **{lead: (front[0], side*9, front[1]),
                              trail: (rear[0], -side*6, rear[1])},
                     feet=pitch if side > 0 else pitch[::-1])
-    return Clip("drift_"+label, .46, [
-        (0, SET), (.2, stride(SET_RELEASE, (4, -18), (-8, -14), (20, 46))),
-        (.6, stride(SET_RELEASE, (6, -20), (-10, -15), (14, 48))),
+    release = BACK_RELEASE if back else SET_RELEASE
+    return Clip(("jump_back_" if back else "drift_")+label, .46, [
+        (0, SET), (.2, stride(release, (4, -18), (-8, -14), (20, 46))),
+        (.6, stride(release, (6, -20), (-10, -15), (14, 48))),
         (.8, stride(SET_FOLD, (4, -22.5), (-7, -17), (0, 38))), (1, LAND)],
         contact=0, fps=11, note="Split the legs through a traveling jump set and land on the leading foot.")
 
@@ -1119,6 +1120,170 @@ def angled_hit(away):
                 note="Thumb down to the hitting side." if away else "Thumb up across the body.")
 
 
+BACK_RELEASE = pose(SET_RELEASE, torso=(-8, 0, 0), chest=(-14, 0, 0),
+                    left=(-4, 5.2, 52), right=(-4, -5.2, 52), hands=SET_BACK_ANGLES)
+
+
+def net_recovery(side):
+    label = "l" if side > 0 else "r"
+    lead, trail = ("lf", "rf") if side > 0 else ("rf", "lf")
+    far = "right" if side > 0 else "left"
+    # Open the trailing arm while the near hand keeps pressing.
+    reach = pose(block_press(side), **{far: (8, -side*20, 16)},
+                 chest=(5, -side*8, -side*4))
+    yield Clip("solo_"+label, .62, [(0, BLOCK_GUARD), (.19, BLOCK), (.5, reach),
+               (2/3, reach), (.85, BLOCK_RETRACT), (1, LAND)], contact=.5, fps=10)
+    sweep = pose(BLOCK_RETRACT, **{lead: (5, side*6, -21), trail: (7, -side*19, -9)},
+                 feet=(24, 24), chest=(7, side*12, 0))
+    plant = pose(LAND, **{lead: (5, side*6, -22.5), trail: (6, -side*14, -15)},
+                 feet=(0, 42) if side > 0 else (42, 0), left=(4, 18, 17), right=(4, -18, 17))
+    yield Clip("block_step_"+label, .3, [(0, sweep), (1/3, plant),
+               (2/3, pose(LAND, lf=(5, 8, -22.5), rf=(5, -8, -22.5))), (1, READ)], fps=10)
+
+
+def brush_release(t, state):
+    # Keep the high palm under the ball and let the elbow descend later.
+    state = swing_arm(state, .36*t, (0, .09))
+    pitch = flow([(0, -100), (.13, -120), (.31, -86), (.55, -38), (1, 35)], t)
+    return state | dict(rh=(pitch, *state["rh"][1:]))
+
+
+def rally_clips():
+    # Meet a steep overpass above the head before both wrists turn down.
+    narrow = pose(BLOCK, left=(11, 3.9, 49), right=(11, -3.9, 49),
+                  hands=(-96, 20, -30), fingers=.13, spread=7, thumb_fan=15)
+    close = pose(narrow, left=(18, 3.8, 47), right=(18, -3.8, 47),
+                 torso=(10, 0, 0), hands=(-12, 6, -12), fingers=.33)
+    yield Clip("redirect", .5, [(0, BLOCK_GUARD), (.2, BLOCK), (.4, narrow),
+               (.6, close), (.8, fold(0, 0)), (1, BLOCK_RETRACT)], fps=10, contact=.4)
+    # Keep the same fitted contact as a normal bump or set. Travel comes
+    # from the entity, while the feet continue through the release.
+    yield Clip("running_bump", .5, [(0, PASS), (.25, pose(BUMP_REACH,
+               lf=(9, 6, -22), rf=(-10, -5, -13), feet=(5, 55))),
+               (.5, pose(BUMP_OPEN, lf=(1, 6, -22), rf=(6, -5, -14), feet=(8, 22))),
+               (.75, pose(SET_FOLD, rf=(9, -5, -22), lf=(-9, 5, -19))), (1, READ)], fps=8, contact=0)
+    yield Clip("step_set", .5, [(0, SET), (.25, pose(SET_RELEASE,
+               lf=(1, 5, -20), rf=(-2, -5, -19), feet=(28, 36))),
+               (.5, pose(SET_RELEASE, lf=(6, 5, -22), rf=(-6, -5, -18), feet=(4, 44))),
+               (.75, pose(SET_FOLD, lf=(6, 5, -22.5), rf=(-4, -6, -21))), (1, READ)], fps=8, contact=0)
+    # Fold under the bottom cord without lowering the collision origin.
+    duck = pose(BLOCK_SIT, torso=(54, 0, 0), chest=(12, 0, 0), head=(-18, 0, 0),
+                left=(13, 9, -13), right=(13, -9, -13))
+    yield Clip("duck", .56, [(0, pose(duck, lf=(7, 5, -22), rf=(-7, -5, -22))),
+               (.25, pose(duck, rf=(1, -5, -17))), (.5, pose(duck, lf=(-7, 5, -22), rf=(7, -5, -22))),
+               (.75, pose(duck, lf=(1, 5, -17))), (1, pose(duck, lf=(7, 5, -22), rf=(-7, -5, -22)))],
+               True, fps=4/.56)
+    yield Clip("skid", .3, [(0, platform(PRONE, 31)), (1/3, pose(PRONE, left=(28, 10, -8),
+               right=(28, -10, -8), lf=(-17, 7, -5), rf=(-19, -6, -9), feet=(60, 50))),
+               (2/3, pose(PRONE, lf=(-17, 7, -7), rf=(-18, -6, -12))), (1, PRONE)], fps=10)
+
+
+def contest_clips():
+    # A balanced second ball can be taken flat across the chest.
+    chest = platform(pose(PASS_STANCE, torso=(7, 0, 0), hip=(0, 0, -2),
+                          chest=(2, 0, 0), head=(-21, 0, 0)), -3)
+    yield Clip("chest_bump", .2, [(0, chest), (.5, BUMP_REACH), (1, BUMP_OPEN)], fps=10, contact=0,
+               note="Lift a high platform onto the toes before the hands part.")
+    # Opposing hands yield at different times, then pull clear of the tape.
+    meet = pose(PIKE, torso=(13, 0, 0), chest=(3, 0, 0), left=(17, 4, 47),
+                right=(17, -4, 47), hands=(-74, 12, -16), spread=9)
+    give = pose(meet, left=(13, 7, 46), right=(16, -4, 46), lh=(-98, 12, -10), fingers=.17)
+    yield Clip("joust", .2, [(0, meet), (.5, give), (1, BLOCK_RETRACT)], fps=10, contact=0,
+               note="Press above the tape, give at one wrist and withdraw.")
+    for label, side in (("l", 1), ("r", -1)):
+        lead, other = ("left", "right") if side > 0 else ("right", "left")
+        foot, trail = ("lf", "rf") if side > 0 else ("rf", "lf")
+        legs = {foot: (11, side*8, -22.5), trail: (-9, -side*8, -21)}
+        turn = platform(pose(PASS_STANCE, hip=(-2, side*2, -5), torso=(2, side*6, side*15),
+                             chest=(0, 0, side*9), head=(-8, 0, -side*12)), -9, side*21)
+        slip = platform(pose(turn, **legs, hip=(-3, -side*2, -11), torso=(-14, side*9, side*24),
+                             feet=(0, 40) if side > 0 else (40, 0)), -24, side*39)
+        brace = ready(**legs, hip=(-4, -side*4, -14), torso=(-17, side*12, side*24),
+                      chest=(-4, 0, side*8), head=(1, 0, -side*17),
+                      **{lead: (12, side*15, 19), other: (-6, -side*16, -6)})
+        yield Clip("twist_"+label, .3, [(0, turn), (1/3, slip), (2/3, brace), (1, LAND)],
+                   fps=10, contact=0, note="Turn a high drive past one shoulder and sink over a bent knee.")
+        # A missed slide takes weight along the forearm before planting the palm.
+        low = pose(PRONE, hip=(-2, 0, -17.7), elbows=.8, lp=(0, 1, -.9), rp=(0, -1, -.9), torso=(68, -side*26, side*28),
+                   chest=(-8, -side*7, 0), head=(-34, side*12, -side*16),
+                   **{lead: (19, side*18, -21.8), other: (19, side*3, -12),
+                      foot: (-6, side*11, -19.2), trail: (-20, -side*9, -19.2)},
+                   hands=(0, 0, 0), fingers=.25, spread=4)
+        gather = pose(low, **{trail: (-11, -side*11, -19.2), lead: (15, side*17, -22)},
+                      torso=(55, -side*28, side*17), hip=(-2, side*2, -17.7))
+        plant = slide_clips(side)[1].keys[0][1]
+        yield Clip("spill_"+label, .2, [(0, low), (.5, gather), (1, plant)], fps=10,
+                   note="Slide over the outside forearm. Gather the trailing knee before the palm takes weight.")
+
+
+def broken_play_clips():
+    # The shins stay down through the lift. Only the hips and shoulders rise.
+    kneel = ready(hip=(0, 0, -13.4), torso=(6, 0, 0), head=(-17, 0, 0),
+                  lf=(-12, 6, -19.2), rf=(-12, -6, -19.2), feet=(35, 35),
+                  lknee=(1, .25, -.9), rknee=(1, -.25, -.9))
+    lift = platform(pose(kneel, torso=(-3, 0, 0)), -16)
+    yield Clip("double_knee", .6, [(0, platform(kneel, 6)), (1/3, lift),
+               (2/3, pose(kneel, left=(11, 10, 9), right=(11, -10, 9))), (1, LAND)],
+               fps=5, contact=0, note="Bump off both knees before stepping up.")
+    # Carry a long running bump past the contact without blocking the approach.
+    glide = pose(kneel, hip=(2, 0, -13.4), torso=(-9, 0, 0), head=(-16, 0, 0),
+                 left=(17, 8, 24), right=(17, -8, 24))
+    yield Clip("bump_slide", .4, [(0, glide), (.5, pose(kneel, torso=(32, 0, 0),
+               left=(17, 11, -9), right=(17, -11, -9))), (1, LAND)], fps=5)
+    # Same shared ball as the paired press. The free arm provides balance.
+    single = pose(PIKE, torso=(8, 0, 12), head=(-22, 0, -12), chest=(2, 0, 12),
+                  left=(-7, 15, 2), right=(17.35, -1, 47), rh=(-74, -10, 12),
+                  lh=(44, 14, 0), fingers=.14, spread=7)
+    yield Clip("challenge", .2, [(0, single), (.5, pose(single, right=(14, -2, 44),
+               rh=(-114, -18, 10), torso=(-2, 0, 12))), (1, BLOCK_RETRACT)], fps=10, contact=0)
+    press = pose(PIKE, left=(16, 4, 44), right=(16, -4, 44), elbows=.88, hands=(-89, 10, -10))
+    yield Clip("counterpress", .1, [(0, press), (1, pose(PIKE, left=(23, 4, 46),
+               right=(23, -4, 46), hands=(-35, 8, -7)))], fps=10)
+    for label, side in (("l", 1), ("r", -1)):
+        lead, free = ("left", "right") if side > 0 else ("right", "left")
+        foot, trail = ("lf", "rf") if side > 0 else ("rf", "lf")
+        # At full stretch the arm on the ball is still above the shoulders.
+        # The other arm takes weight as the trailing heel whips up.
+        reach = pose(PRONE, hip=(0, 0, -10), torso=(59, -side*12, side*8),
+                     chest=(-12, 0, 0), head=(-40, 0, 0), hands=(-5, -145, -5),
+                     **{lead: (31, side*7, 9), free: (13, -side*12, -16),
+                        foot: (-18, side*7, -14), trail: (-15, -side*6, -2)})
+        kick = pose(PRONE, torso=(75, -side*18, side*11), head=(-25, 0, 0),
+                    **{lead: (29, side*9, -5), free: (15, -side*11, -21),
+                       foot: (-18, side*9, -17), trail: (-12, -side*8, 3)})
+        yield Clip("fly_"+label, .2, [(0, reach), (.5, kick), (1, PRONE)], fps=10, contact=0)
+        wide = pose(BLOCK_RETRACT, feet=(0, 0), torso=(8, -side*22, 0), head=(-19, side*13, 0),
+                    **{lead: (11, side*17, 31), free: (11, side*4, 39),
+                       foot: (4, side*9, -22.5), trail: (5, -side*18, -12)})
+        yield Clip("wide_land_"+label, .12, [(0, wide), (1, pose(LAND,
+                   lf=(4, 13, -22.5), rf=(2, -13, -22.5)))], fps=8)
+
+
+def match_clips():
+    yield from rally_clips()
+    for side in (1, -1):
+        yield moving_set(side, True)
+        yield from net_recovery(side)
+    # A forward swing folds over the rising leg without a hand brace.
+    kick = pose(FOLLOW, torso=(31, -4, 13), chest=(12, -2, 18), head=(-32, 0, -17),
+                lf=(20, 5, -8), rf=(-6, -6, -17), feet=(12, 44), aim=AIM_DRAWN,
+                right=(15, 10, 9), left=(13, 6, 14))
+    yield Clip("scissor", .28, [(0, FOLLOW), (.4, kick), (.72, HANG), (1, DESCEND)], fps=15)
+    # Lean back through the reach. Catch the fall on the rear foot.
+    stretch = pose(BLOCK, torso=(-14, 0, 0), chest=(-10, 0, 0), head=(-14, 0, 0),
+                   left=(-6, 3.8, 46), right=(-6, -3.8, 46), lf=(7, 6, -20),
+                   rf=(-7, -6, -22.5), feet=(16, 0), hands=(-70, 6, -6))
+    yield Clip("overhead_dig", .5, [(0, READ), (.2, SET_WAIT), (.4, stretch),
+               (.6, pose(stretch, left=(-9, 7, 42), right=(-9, -7, 42), lf=(4, 6, -15))),
+               (.8, pose(READY, rf=(-12, -6, -21), left=(2, 15, 16))), (1, READ)], contact=.4, fps=10)
+    # Start from the float release and use its firm striking hand.
+    scoop = pose(FLOAT_TOSS, torso=(0, 0, 0), chest=(0, 0, 0), head=(-12, 0, 0),
+                 right=(17, -2.5, 32.4), rp=(0, -1, -1), rh=(8, 175, 8), rfingers=.22)
+    yield Clip("hop_serve", .35, [(0, scoop), (.25, pose(FLOAT, hip=(0, 0, -4))),
+               (.5, pose(FLOAT_DRIVE, feet=(24, 35))), (1, pose(FLOAT_CONTACT,
+                   lf=(3, 5, -21), rf=(-6, -5, -18), feet=(28, 46)))], contact=1, fps=14)
+
+
 def clips():
     result = [Clip("ready", 1.2, [(0, READY),
                                  (.5, pose(READY, hip=(0, 0, -.7), chest=(3, 0, 0),
@@ -1137,7 +1302,7 @@ def clips():
              note="Sink into a wide stance; join the wrists low with long arms."),
         *(Clip("pass_swing"+name, .17, [(0, PASS_LOW), (1, contact)],
                note="Swing the locked platform up "+note) for name, contact, _, note in PASS_LANES),
-        *(Clip("pass"+name, PASS_SECONDS, pass_follow(contact, lift), contact=0, fps=16,
+        *(Clip("pass"+name, PASS_SECONDS, pass_follow(contact, lift), contact=0, fps=8/PASS_SECONDS,
                note="Hold the joined finish "+note)
           for name, contact, lift, note in PASS_LANES),
         Clip("set_load", .42, [(0, READY), (.24, pose(SET_GATHER, lf=(-3, 7, -19), feet=(22, 0))),
@@ -1151,9 +1316,7 @@ def clips():
           for name, contact, release, note in SET_FEET),
         Clip("bump_set", PASS_SECONDS, [(0, PASS), (.18, BUMP_REACH), (.36, BUMP_OPEN), (.5, BUMP_OPEN), (.74, SET_FOLD), (.87, SET_TUCK), (1, READY)], contact=0,
              note="Carry the platform overhead for a forearm set, then open the arms high."),
-        Clip("back_set", SET_SECONDS, set_follow(SET, pose(SET_RELEASE, torso=(-8, 0, 0), chest=(-14, 0, 0),
-                                                           left=(-4, 5.2, 52), right=(-4, -5.2, 52),
-                                                           hands=SET_BACK_ANGLES)), contact=0,
+        Clip("back_set", SET_SECONDS, set_follow(SET, BACK_RELEASE), contact=0,
              note="From the same dish, open the chest and push up behind the head."),
         Clip("jump_set", .46, [(0, SET),
                                (.24, pose(SET_RELEASE, lf=(-3, 4.2, -18.5), rf=(-3, -4.2, -18.5), feet=(26, 26))),
@@ -1172,11 +1335,11 @@ def clips():
              note="Hips and trunk turn first, the elbow leads past the ear, and the long arm meets the ball at eleven o'clock."),
         Clip("spike", contact=0, **stroke(SPIKE, 0, ATTACK_SECONDS),
              note="Drive through the ball and snap the wrist; the arm crosses to the left hip while both legs hang long."),
-        Clip("roll", contact=0, **stroke(HIT + [(.144, pose(SNAP, torso=(5, -2, 8), chest=(4, 0, 8), head=(-14, 2, -14), right=(19.5, -2.0, 37.0),
+        Clip("roll", contact=0, **stroke(HIT + [(.144, pose(SNAP, torso=(5, -2, 8), chest=(4, 0, 8), head=(-14, 2, -14), right=(17, -3.0, 43.0),
                                                             rh=(-18, 12, 16), aim=AIM_DRAWN)),
                                                 (.36, pose(SNAP, hip=(0, 0, 2.0), torso=(8, 0, 6), chest=(4, 0, 6), head=(-14, 0, -10), right=(15.0, -3.0, 19.0), rh=(10, 12, 12),
                                                            lf=(1.5, 5.0, -21.6), rf=(-1.0, -5.0, -21.4), feet=(20, 20), aim=AIM_DRAWN))],
-                                         0, .36, (.02, .13)),
+                                         0, .36) | dict(path=brush_release),
              note="The same reach with a softer push over the ball; lands on both feet."),
         angled_hit(False), angled_hit(True),
         Clip("jump_serve", contact=1, **stroke([(t-JUMP_TOSS_SECONDS, state) for t, state in (
@@ -1192,7 +1355,8 @@ def clips():
              note="Right-hand toss off loaded legs, then the attack's own lift, bow and swing."),
         Clip("float_load", FLOAT_TOSS_SECONDS, [(0, CARRY), (PALM_RELEASE/FLOAT_TOSS_SECONDS, FLOAT_TOSS), (.5, FLOAT), (.76, FLOAT_DRIVE), (1, FLOAT_CONTACT), (1.23, FLOAT_STOP)],
              fps=SMOOTH_FPS, note="Left-hand toss, elbow leads up, firm right palm meets the ball."),
-        Clip("float_serve", .45, [(-.24, FLOAT_DRIVE), (0, FLOAT_CONTACT), (.23, FLOAT_STOP), (.46, FLOAT_STOP), (1, READY)], contact=0,
+        Clip("float_serve", .45, [(-.24, FLOAT_DRIVE), (0, FLOAT_CONTACT), (.23, FLOAT_STOP), (.46, FLOAT_STOP),
+              (.73, pose(mix_pose(FLOAT_STOP, READY, .5), right=(22, -6, 23), rp=(0, -1, -1))), (1, READY)], contact=0,
              fps=SMOOTH_FPS, note="Stop the palm behind the ball before lowering the arm."),
         Clip("attack_land", .5, [(0, LAND_LEFT), (.2, pose(LAND_LEFT, hip=(-1.2, .6, -5.8), rf=(3.4, -5.6, -22.5), feet=(0, 0))),
                                  (.55, LAND_CLOSE), (1, READY)], fps=16,
@@ -1210,11 +1374,12 @@ def clips():
                            (.45, ready(torso=(12, 0, 22), chest=(6, 0, 14), lf=(-8, 6, -22.5), rf=(6, -6, -21), foot_yaw=(24, -10))),
                            (1, READ)], fps=11, note="Show the block, open a hip and retreat into a low defensive read."),
         Clip("dive", .48, [(0, PASS), (.28, pose(PRONE, hip=(-1, 0, -8), torso=(50, 0, 0), chest=(-8, 0, 0))), (.48, platform(PRONE, 31)), (.85, platform(PRONE, 31)), (1, PRONE)]),
-        Clip("pancake", .48, [(0, PASS), (.45, PRONE),
-                              (.7, pose(PRONE, left=(32, 6, -21), right=(27, -8, -16), lh=(4, 0, 0), rh=(18, 25, 0), lfingers=0, rfingers=.3)),
-                              (1, PRONE)], contact=.7, fps=8),
+        Clip("pancake", .48, [(0, PASS), (.25, pose(PRONE, torso=(48, 0, 0))),
+              (.5, pose(PRONE, right=(32, -4, -20), left=(16, 10, -21), rh=(5, 0, 0), rfingers=0)),
+              (.75, pose(PRONE, right=(27, -6, -20), left=(12, 9, -21), lf=(-16, 6, -6),
+                         rf=(-15, -5, -4), feet=(70, 75))), (1, PRONE)], contact=.5, fps=8),
         Clip("getup", .67, [(0, PRONE),
-            (.31, pose(PRONE, hip=(-1, 0, -17), torso=(58, 0, 0), chest=(-10, 0, 0),
+            (.30, pose(PRONE, hip=(-1, 0, -17), torso=(58, 0, 0), chest=(-10, 0, 0),
                        left=(16, 9, -22.1), right=(16, -9, -22.1), hands=(0, 0, 0),
                        lf=(5, 7, -22.5), rf=(-14, -5, -18), feet=(0, 28), fingers=.09)),
             (.52, pose(LAND, hip=(-1, 0, -14), torso=(36, 0, 0), head=(-31, 0, 0),
@@ -1242,8 +1407,19 @@ def clips():
         Clip("shoulder_tap", .32, [(0, ACK), (.5, pose(ACK, torso=(12, 0, 7),
              right=(27, -7, 21), rh=(5, 84, 6), left=(4, 12, 7), fingers=.18)), (1, ACK)], fps=6),
     ]
+    result.extend(match_clips())
+    result.extend(contest_clips())
+    result.extend(broken_play_clips())
+    # Keep contact clocks and gait duration unchanged within the 1024-frame limit.
+    rates = {"set_split": 16, "back_set": 16, "rise_l": 9, "rise_r": 9,
+             "land": 14, "roll": 44, "jog": 26/.64, "backpedal": 18/.64,
+             "shuffle_l": 24/.64, "shuffle_r": 24/.64,
+             "float_load": 40, "float_serve": 40, "ready": 2.5, "getup": 10/.67,
+             "bump_set": 8/.75, "attack_land": 12, "peel": 4/.55, "pump": 4/.65,
+             "ack": 2/.6, "poke": 2/.34}
     start = 0
     for clip in result:
+        clip.fps = rates.get(clip.name, clip.fps)
         clip.start = start
         start += clip.count
     return result

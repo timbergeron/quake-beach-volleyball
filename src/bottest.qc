@@ -172,6 +172,12 @@ void() BV_BotTestInput =
         bv_ball_state = BV_LIVE;
         bv_bot_plan_at = 0;
         setorigin(bv_ball, '165 -58 65');
+        if (cvar("bv_bottest") == 2)
+        {
+            // A shorter, lower ball in front of the defender needs one hand.
+            setorigin(bv_opponent1, '198 -58 24');
+            setorigin(bv_ball, '138 -58 41');
+        }
         bv_ball.velocity = '0 0 -85';
         bv_ball_spin = '0 0 0';
         /* Start after the attack is already descending into the receiver's
@@ -192,13 +198,18 @@ void() BV_BotTestInput =
 
 void() BV_BotTestObserve =
 {
+    local float pancake, target;
     if (!self.bv_bot_test_started) return;
+    pancake = cvar("bv_bottest") == 2;
+    target = 135.36;
+    if (pancake) target = 172.68;
     if (bv_opponent1.bv_dive_until > time && !self.bv_bot_test_capture &&
         time > self.bv_bot_test_started + 0.12)
     {
         self.bv_bot_test_capture = TRUE;
-        if (bv_opponent1.frame >= BV_ANIM_DIVE &&
-            bv_opponent1.frame < BV_ANIM_DIVE + BV_ANIM_DIVE_COUNT && bv_opponent1.origin_x > 98)
+        if ((pancake && bv_opponent1.bv_anim_clip == BV_ANIM_PANCAKE && bv_opponent1.origin_x < 178) ||
+            (!pancake && bv_opponent1.frame >= BV_ANIM_DIVE &&
+            bv_opponent1.frame < BV_ANIM_DIVE + BV_ANIM_DIVE_COUNT && bv_opponent1.origin_x > 98))
             dprint("BEACH BOT PASS physical-dive-and-pose\n");
         else dprint("BEACH BOT FAIL dive-movement\n");
         localcmd("screenshot tga\n");
@@ -219,9 +230,11 @@ void() BV_BotTestObserve =
     if (bv_bot_test_contact && !bv_bot_test_recovery && time > bv_bot_test_contact + 0.5)
     {
         bv_bot_test_recovery = TRUE;
-        if (bv_opponent1.frame >= BV_ANIM_GETUP + 4 &&
+        // Quarter of the get-up, sampled at the current clip density.
+        if (bv_opponent1.bv_getup_at && time + 0.05 >= bv_opponent1.bv_getup_at + 0.67 * 0.25 &&
+            bv_opponent1.frame >= BV_ANIM_GETUP + floor((BV_ANIM_GETUP_COUNT - 1) * 0.25) &&
             bv_opponent1.frame < BV_ANIM_GETUP + BV_ANIM_GETUP_COUNT &&
-            fabs(bv_opponent1.origin_x - 135.36) < 3)
+            fabs(bv_opponent1.origin_x - target) < 3)
             dprint("BEACH BOT PASS grounded-getup\n");
         else dprint("BEACH BOT FAIL grounded-getup\n");
         if (!bv_opponent1.bv_preparing && bv_opponent1.bv_recover_until > time &&

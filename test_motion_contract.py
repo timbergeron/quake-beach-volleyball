@@ -14,6 +14,101 @@ from motion_contract import left_variant, stroke_contract
 
 
 class StrokeContract(unittest.TestCase):
+    def test_ostrava_replays(self):
+        from model_review import stroke_reviews
+        clips = {c.name: c for c in player_assets.CLIPS}
+        for manifest in (player_assets.animation_manifest(), hand_assets.hand_manifest()):
+            reviews = {r["name"]: r["order"] for r in stroke_reviews(manifest)}
+            for label, name, sample in (("Hit · soft brush", "roll", 2),
+                                        ("Hit · scissor", "scissor", 2),
+                                        ("Serve · short hop", "hop_serve", 5),
+                                        ("Serve · short hop", "hop_serve", 0),
+                                        ("Block · overpass", "redirect", 2),
+                                        ("Dive · through end line", "skid", 1),
+                                        ("Set · lateral bump", "running_bump", 1),
+                                        ("Set · retreat", "step_set", 1),
+                                        ("Walk · change ends", "duck", 2),
+                                        ("Receive · outside R", "rise_r", 1),
+                                        ("Dive · one hand", "pancake", 2),
+                                        ("Dig · retreat", "overhead_dig", 2),
+                                        ("Block · moving right", "block_step_r", 1),
+                                        ("Block · one hand left", "solo_l", 3),
+                                        ("Set · jump back right", "jump_back_r", 2),
+                                        ("Dig · high L", "twist_l", 2),
+                                        ("Dig · high R", "twist_r", 2),
+                                        ("Set · chest height", "chest_bump", 1),
+                                        ("Block · second jump L", "solo_l", 2),
+                                        ("Block · second jump R", "cross_r", 1),
+                                        ("Block · contest", "joust", 1),
+                                        ("Dive · miss L", "spill_l", 1),
+                                        ("Dive · miss R", "spill_r", 1),
+                                        ("Block · wait and close", "shuffle_l", 1),
+                                        ("Set · sliding finish", "bump_slide", 1),
+                                        ("Block · open and hit", "backpedal", 1),
+                                        ("Set · both knees", "double_knee", 1),
+                                        ("Block · challenge", "challenge", 1),
+                                        ("Block · counterpress", "counterpress", 1),
+                                        ("Dive · raised L", "fly_l", 1),
+                                        ("Hit · fall L", "spill_l", 1),
+                                        ("Block · wide landing L", "wide_land_l", 1),
+                                        ("Dive · raised R", "fly_r", 1),
+                                        ("Hit · fall R", "spill_r", 1),
+                                        ("Block · wide landing R", "wide_land_r", 1),
+                                        ("Dive · recover to cover", "cover", 0)):
+                self.assertIn(clips[name].start + sample, reviews[label])
+            for label in ("Hit · soft brush", "Hit · cut · thumb up", "Hit · wrist away · thumb down"):
+                end = reviews[label].index(clips["attack_swing"].start + clips["attack_swing"].count - 1)
+                self.assertEqual(reviews[label][:end+1], reviews["Hit · spike"][:end+1])
+
+    def test_kneeling_support_and_flying_contact(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for suffix, dominant in (("", ".R"), ("_left", ".L")):
+            model = load(player_assets.HERE/f"resources/models/bv_athlete{suffix}.iqm")
+            for sample in range(3):
+                pose = matrices(model, starts["double_knee"] + sample)
+                floor = {"knee.L": math.inf, "knee.R": math.inf}
+                for mesh in model.meshes:
+                    for p, weights in zip(deform(mesh, pose)[0], mesh.weights):
+                        bone = model.joints[max(weights, key=weights.get)].name
+                        if bone in floor:
+                            floor[bone] = min(floor[bone], p[2])
+                for z in floor.values():
+                    self.assertAlmostEqual(z, -24, delta=0.55)
+            for clip, hand, ball in (("challenge", dominant, (21.8, 0, 47.79)),
+                                     ("fly_l", ".L", (30.08, 8.28, 12.98)),
+                                     ("fly_r", ".R", (30.08, -8.28, 12.98))):
+                for side in (".L", ".R"):
+                    with self.subTest(suffix=suffix, clip=clip, side=side):
+                        vertices = self.hand_vertices(model, starts[clip], side)
+                        gap = min(math.dist(p, ball) for p in vertices)
+                        if side == hand:
+                            self.assertAlmostEqual(gap, 3.4, delta=0.08)
+                        else:
+                            self.assertGreater(gap, 12)
+
+    def test_backswing_fans_and_missed_dive_braces(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for suffix in ("", "_left"):
+            for rig in ("hands", "athlete"):
+                model = load(player_assets.HERE/f"resources/models/bv_{rig}{suffix}.iqm")
+                joints = {j.name: i for i, j in enumerate(model.joints)}
+                for side in (".L", ".R"):
+                    with self.subTest(kit=suffix, model=rig, side=side):
+                        def span(frame):
+                            pose = model.frames[starts["approach"]+frame].pose
+                            return math.dist(pose[joints["finger2-2"+side]][1],
+                                             pose[joints["finger5-2"+side]][1])
+                        self.assertGreater(min(span(i) for i in range(14, 21)), span(0)+.15)
+                        if rig == "athlete":
+                            start = starts["spill_"+side[-1].lower()]
+                            pose = matrices(model, start)
+                            forearm = [p for mesh in model.meshes
+                                       for p, w in zip(deform(mesh, pose)[0], mesh.weights)
+                                       if model.joints[max(w, key=w.get)].name == "lowerarm"+side]
+                            self.assertAlmostEqual(min(p[2] for p in forearm), -24, delta=.75)
+                            palm = self.hand_vertices(model, start+2, side)
+                            self.assertAlmostEqual(min(p[2] for p in palm), -24, delta=.3)
+
     def test_wrist_turns_on_both_shots(self):
         clips = {c.name: c for c in player_assets.CLIPS}
         for kit, side in (("", ".R"), ("_left", ".L")):
@@ -145,12 +240,35 @@ class StrokeContract(unittest.TestCase):
                     result.append(point)
         return result
 
+    def test_overpass_fingertips_and_distal_forearm(self):
+        starts = {c.name: c.start for c in player_assets.CLIPS}
+        for suffix in ("", "_left"):
+            for rig, center in (("athlete", (9.5, 0, 57.2)), ("hands", (14, 0, 9))):
+                model = load(player_assets.HERE/f"resources/models/bv_{rig}{suffix}.iqm")
+                for side in (".L", ".R"):
+                    surface = self.hand_vertices(model, starts["redirect"]+2, side)
+                    self.assertAlmostEqual(min(math.dist(center, p) for p in surface), ball_assets.RADIUS, delta=.08)
+                if rig == "hands":
+                    continue
+                for lane, offset in (("block_pike", 0), ("block_l", 5.5), ("block_r", -5.5)):
+                    pose = matrices(model, starts[lane]+8)
+                    points = [(p, model.joints[max(w, key=w.get)].name) for mesh in model.meshes
+                              for p, w in zip(deform(mesh, pose)[0], mesh.weights)]
+                    for side in (1, -1):
+                        center = (26.05, offset + side*6.5, 41.5)
+                        distance, joint = min((math.dist(p, center), j) for p, j in points)
+                        self.assertAlmostEqual(distance, ball_assets.RADIUS, delta=.08)
+                        self.assertTrue(joint.startswith("forearm"))
+                for i in range(4):
+                    pose = matrices(model, starts["duck"]+i)
+                    self.assertLess(max(p[2] for mesh in model.meshes for p in deform(mesh, pose)[0])+24, 45.76)
+
     def test_sand_brace_and_getup(self):
         model = load(player_assets.HERE/"resources/models/bv_athlete.iqm")
         starts = {c.name: c.start for c in player_assets.CLIPS}
         for side, other in ((".L", ".R"), (".R", ".L")):
             frame = starts["slide_"+side[-1].lower()]+12
-            for pose in (frame, starts["getup"]+5):
+            for pose in (frame, starts["getup"]+3):
                 palm = self.hand_vertices(model, pose, side)
                 self.assertAlmostEqual(min(p[2] for p in palm), -24, delta=.25)
             balance = self.hand_vertices(model, frame, other)
@@ -174,7 +292,8 @@ class StrokeContract(unittest.TestCase):
         for name, eye in (("bv_athlete", 0), ("bv_hands", 27)):
             model = load(player_assets.HERE/"resources/models"/(name+".iqm"))
             x, y, z = player_assets.CARRY_CENTER
-            for clip, side, sample, speed in (("float_load", ".L", releases["float_load"], 140),
+            for clip, side, sample, speed in (("hop_serve", ".L", 0, 140), ("hop_serve", ".R", 0, 140),
+                                              ("float_load", ".L", releases["float_load"], 140),
                                               ("jump_serve", ".R", releases["jump_serve"], 150)):
                 held = self.hand_vertices(model, starts["carry"], side)
                 release = self.hand_vertices(model, starts[clip]+sample, side)
@@ -368,11 +487,11 @@ class StrokeContract(unittest.TestCase):
             # Skip the expensive mesh pass here. All landmark checks still run.
             report = check(model, contract=contract, poses=0)
             self.assertEqual([i for i in report["issues"] if i["severity"] == "error"], [], name)
-            self.assertEqual(report["motion_checks"]["transitions"], 41)
+            self.assertEqual(report["motion_checks"]["transitions"], 45)
             self.assertGreater(report["motion_checks"]["measurements"], 400)
             if not view:
                 self.assertEqual(report["motion_checks"]["plants"], 14)
-                self.assertEqual(report["motion_checks"]["plant_samples"], 124)
+                self.assertEqual(report["motion_checks"]["plant_samples"], 104)
 
             # Run the mirrored constraints on the shipped left-handed bytes.
             _, mirrored = left_variant(model, contract)

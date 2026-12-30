@@ -82,6 +82,19 @@ void() BV_MatchTestInput =
         bv_accumulator = 0;
         self.bv_match_test_started = time;
         BV_StartMatch(self);
+        if (cvar("bv_matchtest") == 7)
+        {
+            bv_match_goal = 21;
+            bv_home_score = 13;
+            bv_away_score = 14;
+            BV_MatchPoint(1, "BALL DOWN");
+        }
+        if (cvar("bv_matchtest") == 6)
+        {
+            bv_home_score = 2;
+            BV_MatchServe();
+            bv_home_score = 0;
+        }
         if (cvar("bv_matchtest") == 2) bv_server.bv_shot_target = '-78 58 44';
         if (cvar("bv_matchtest") == 3)
         {
@@ -90,6 +103,43 @@ void() BV_MatchTestInput =
         }
         if (cvar("bv_matchtest") == 4) bv_server.bv_shot_target = '-175 0 44';
         localcmd("con_notifytime 0\ncon_notifylines 0\nscr_fade 0\n");
+    }
+    if (cvar("bv_matchtest") == 7)
+    {
+        if (bv_change_at && time - bv_change_at >= 3 && !self.bv_match_test_capture)
+        {
+            if (self.bv_anim_clip == BV_ANIM_DUCK && bv_opponent1.bv_anim_clip == BV_ANIM_DUCK &&
+                fabs(self.origin_x) < 5 && self.view_ofs_z < 16 && bv_ball_state == BV_DEAD &&
+                !BV_MatchEligible(self, self.origin))
+                dprint("BEACH MATCH PASS duck-under-dead-net\n");
+            else dprint("BEACH MATCH FAIL walk-under-net\n");
+            self.bv_match_test_capture = TRUE;
+            localcmd("screenshot tga\n");
+        }
+        if (bv_ends_reversed && bv_match_phase == BV_MATCH_RALLY &&
+            bv_ball.origin_x > 8 && !self.bv_match_test_seen)
+        {
+            if (bv_home_score == 13 && bv_away_score == 15 && bv_server == bv_opponent2 &&
+                bv_serving_team == -1 && bv_score_server == 1 && bv_touch_actor == bv_server &&
+                bv_ball.velocity_x > 0 && self.origin_x > 0 && bv_partner.origin_x > 0 &&
+                bv_opponent1.origin_x < 0 && bv_opponent2.origin_x < 0 &&
+                (bv_home_receiver == self || bv_home_receiver == bv_partner))
+                dprint("BEACH MATCH PASS serve-after-change-of-ends\n");
+            else dprint("BEACH MATCH FAIL flipped-rally\n");
+            self.bv_match_test_seen = time;
+            localcmd("screenshot tga\n");
+        }
+        if (self.bv_match_test_seen && time > self.bv_match_test_seen + 0.3)
+        {
+            dprint("BEACH MATCH DONE\n");
+            localcmd("quit\n");
+        }
+        if (time - self.bv_match_test_started > 15)
+        {
+            dprint("BEACH MATCH FAIL flipped-serve-timeout\n");
+            localcmd("quit\n");
+        }
+        return;
     }
     if (bv_match_phase == BV_MATCH_SERVE && bv_server.bv_serve_contact)
         bv_server.bv_float_seed = 1;
@@ -114,7 +164,7 @@ void() BV_MatchTestInput =
     /* After verifying the return, deliberately leave the next set so the
      * real floor/scoring path finishes this fixture in bounded time. */
     if (bv_match_test_away_contacts >= 3) return;
-    if ((cvar("bv_matchtest") == 2 || cvar("bv_matchtest") == 4) && bv_match_test_bot_attack) return;
+    if ((cvar("bv_matchtest") == 2 || cvar("bv_matchtest") == 4 || cvar("bv_matchtest") == 6) && bv_match_test_bot_attack) return;
     if (bv_touch_actor == self && bv_touch_team < 0) return;
     height = 44;
     action = 1;
@@ -191,6 +241,7 @@ void() BV_MatchTestObserve =
 {
     local float success, set_age;
     local vector dish;
+    if (cvar("bv_matchtest") == 7) return;
     if (!bv_test_hit && bv_display_actor != world && bv_display_kind == BV_SPIKE &&
         time - bv_display_actor.bv_last_contact >= 0.012 && time - bv_display_actor.bv_last_contact <= 0.045 &&
         bv_display_frame == BV_ANIM_SPIKE && bv_display_actor.bv_anim_clip == BV_ANIM_SPIKE &&
@@ -283,6 +334,16 @@ void() BV_MatchTestObserve =
             " z=", ftos(bv_ball.origin_z), "\n");
         dprint("BEACH MATCH SPEED x=", ftos(bv_ball.velocity_x), " y=", ftos(bv_ball.velocity_y),
             " z=", ftos(bv_ball.velocity_z), "\n");
+        if (cvar("bv_matchtest") == 6 && bv_touch_actor.bv_kind == BV_SERVE)
+        {
+            if (bv_touch_actor.bv_serve_style == BV_JUMP_FLOAT && bv_ball_float &&
+                !(bv_touch_actor.flags & FL_ONGROUND) && bv_touch_actor.origin_z > 28 &&
+                bv_touch_actor.origin_z < 35 && bv_serve_blocker == bv_opponent1 &&
+                vlen(bv_display_world.origin - bv_touch_actor.origin - bv_touch_actor.bv_latch_offset) < 0.5)
+                dprint("BEACH MATCH PASS airborne-float-at-palm\n");
+            else dprint("BEACH MATCH FAIL short-float z=", ftos(bv_touch_actor.origin_z),
+                " distance=", ftos(vlen(bv_display_world.origin - bv_touch_actor.origin - bv_touch_actor.bv_latch_offset)), "\n");
+        }
         if (cvar("bv_matchtest") == 3 && bv_touch_actor.bv_kind == BV_SERVE)
         {
             if (bv_test_stride && bv_test_plant >= BV_HALF_LENGTH && bv_test_plant < 284 &&
@@ -352,7 +413,7 @@ void() BV_MatchTestObserve =
         if (bv_match_test_pass && bv_match_test_attack && bv_match_test_bot_set &&
             bv_match_test_away_contacts >= 3 && bv_match_test_bot_attack)
             success = TRUE;
-        if (cvar("bv_matchtest") == 2 || cvar("bv_matchtest") == 4)
+        if (cvar("bv_matchtest") == 2 || cvar("bv_matchtest") == 4 || cvar("bv_matchtest") == 6)
         {
             success = FALSE;
             if (bv_match_test_set && bv_match_test_bot_attack && bv_match_test_home_contacts >= 3)

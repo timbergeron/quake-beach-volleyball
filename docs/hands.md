@@ -34,12 +34,18 @@ Soft contact shading between the fingers is baked into vertex colours.
   The ball settles between the finger pads and gives slightly above the
   thumbs. It rounds out as the wrists lift and both hands extend through
   release. A split step reaches farther forward. A back set takes the
-  hands above the eyes.
+  hands above the eyes. A traveling jump back set keeps the same pocket
+  and releases behind the head as the outside foot comes down.
 - Carry. The palms take turns supporting the ball as it rolls between them. The release blends from
   this same pose into the guide hand for a float or the hitting hand for topspin.
 - On a float serve the guide hand opens beneath the toss; the hitting elbow draws
   back, the palm stays firm through contact, and the hand pushes forward before
   returning. This avoids a spike-style wrist snap in the float motion.
+- The jump float uses the same firm hitting palm after a short hop.
+- A tight roll keeps the wrist high and brushes up as the ball leaves.
+  On a one-handed block the far hand drops out of the contact area.
+- On a low forward dive the leading hand opens flat while the other braces.
+  A defender caught moving backward can reach above the head and regain balance.
 - Forearm pass. The wrists join low and the ball rebounds off both forearms
   just behind the grip. For a wide receive the platform turns toward the
   incoming ball. On a standing pass it rises above shoulder height and stays
@@ -69,6 +75,11 @@ Soft contact shading between the fingers is baked into vertex colours.
   selects a cut at contact. Turning to the hitting side selects wrist-away.
   Spin controls alone do not select a cut.
 
+- On a falling overpass the fingertips close around the ball. Both wrists
+  turn down together as the ball returns to its outgoing path over 100 ms.
+- On a jump float both palms scoop the ball to release. The hitting hand
+  then separates into the swing while the guide hand drops.
+
 Ready, platform passes, attack approach, bow preparation, rolls, blocks, digs
 and recovery have matching camera-space poses. Existing game physics owns
 contacts and placement. Both rigs share all 1024 frame indices.
@@ -84,12 +95,12 @@ python3 -m unittest -v test_hand_assets
 ```
 
 Open `build/model-review/bv_hands.html` to play or scrub the exported hands.
-The first 54 choices show entire movements, followed by single clips. Drag
+The first 93 choices show entire movements, followed by single clips. Drag
 to orbit the model or choose **Player view** to return to the playing angle. Its SHA-256 is shown in the page. The normal `build.py` run
 also generates the hands with their texture and clip manifest. Export checks all
 1024 poses before it replaces an existing file.
 
-Actual first-person QSS-M captures:
+Run the full first-person QSS-M capture suite with the following command.
 
 ```sh
 python3 hand_view.py --bin /path/to/quakespasm --basedir /path/to/quake
@@ -99,7 +110,19 @@ This captures carry, the receive read, split step, both wrist folds, ready, runn
 window, dish, four releases, recovery, float preparation and contact,
 both cuts, the passing platforms, attack phases, jump toss, left and right
 sliding digs, a one-hand brace, block guard and
-three presses in `artifacts/hands-qssm`. Capture metadata records exact frames
+three presses in `artifacts/hands-qssm`. It also covers the overpass redirect
+and wrist turn, the two-hand toss, the end-line slide, both moving set
+finishes and the outside brace. The bracing hand drops below the camera
+as it reaches the sand. The high dig, chest bump, net contest and missed
+slide have eight more captures. Use `twist-left`, `twist-right`,
+`chest-bump`, `joust`, `joust-give`, `open-load`, `spill-left` and
+`spill-right` with `--case`. The fingers spread as the arms swing back.
+For low sets and the flying save, use `double-knee`, `bump-slide`,
+`fly-left` and `fly-right`. The net sequences use `challenge`, `compress`,
+`push` and `wide-land` to show the two sides of a joust and the recovery
+from a lateral block.
+The hands can drop below the camera during the load and the fall.
+Capture metadata records exact frames
 and engine/model/skin hashes. The optional `bv_handview` fixture is disabled
 during normal play. `test_mod.py --case gameplay` exercises cut selection and
 serve timing in the actual QC VM.

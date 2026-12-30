@@ -124,8 +124,36 @@ def stroke_contract(clips, bones, *, view):
             measure("knee_pop", "no brace "+side, ["hand"+side], 0, 3, axis=up, min=-9)
             measure("block_win", "both fists "+side, ["hand"+side], 1, 2, axis=up, min=16)
             measure("block_win", "clench "+side, ["finger3-1"+side, tip(side, 3)], 1, 2, max=3)
+    measure("double_knee", "joined kneeling platform", ["hand.L", "hand.R"], 0, 1, min=1.6, max=2.6)
+    measure("challenge", "free arm trails the reaching hand", ["hand.L", "hand.R"],
+            0, 1, axis=up, min=15 if view else 30)
+    for lane, lead, trail in (("l", ".L", ".R"), ("r", ".R", ".L")):
+        hand = "hand"+lead
+        measure("double_knee", "lift from the knees "+lead, [hand], 1, 1, axis=up, min=2 if view else 17)
+        measure("counterpress", "load the elbows "+lead, [hand], 0, 0, axis=forward, max=12 if view else 17)
+        measure("counterpress", "drive over tape "+lead, [hand], 1, 1, axis=forward, min=16 if view else 22)
+        measure("fly_"+lane, "one arm above shoulder", ["hand"+trail, hand], 0, 0, axis=up, min=19)
+        measure("fly_"+lane, "wrist follows through", [hand], 1, 1, axis=up, max=-4)
+        if not view:
+            measure("fly_"+lane, "trailing heel rises", ["foot"+trail], 1, 1, axis=up, min=2)
+            measure("double_knee", "shin stays down "+lead, ["lowerleg"+lead], 0, 2, axis=up, max=-22)
+            measure("bump_slide", "slide on knees "+lead, ["lowerleg"+lead], 0, 1, axis=up, max=-21)
+            measure("wide_land_"+lane, "stagger foot contact", ["foot"+lead, "foot"+trail],
+                    0, 0, axis=up, min=9)
+            measure("wide_land_"+lane, "wide base", ["foot.L", "foot.R"], 1, 1, min=25)
     # Check the actual contact and first recovery samples on both rigs.
     wrists = ["hand.R", "hand.L"]
+    measure("chest_bump", "level platform", ["hand.L", "hand.R"], 0, 1, min=1.6, max=2.6)
+    measure("chest_bump", "separate after lift", wrists, 2, 2, min=10)
+    measure("joust", "narrow press", wrists, 0, 0, min=7, max=10)
+    measure("joust", "first wrist gives", ["hand.L", "hand.R"], 1, 1, axis=forward, min=2)
+    for side in (".L", ".R"):
+        measure("approach", "open backswing "+side, ["finger2-2"+side, "finger5-2"+side],
+                14, 20, min=3 if view else 3.2)
+        measure("chest_bump", "lift above face "+side, ["hand"+side], 1, 1, axis=up, min=4 if view else 42)
+        measure("joust", "press over tape "+side, ["hand"+side], 0, 0, axis=up, min=1 if view else 46)
+    if not view:
+        measure("chest_bump", "rear heel rises", ["foot.L"], 1, 1, axis=up, min=-20)
     measure("dive", "locked dive reach", wrists, 8, 8, min=1.6, max=2.6)
     measure("carry", "switch support", wrists, 2, 2, axis=up, max=-.9)
     measure("dig", "hands lift on recoil", ["hand.L"], 2, 2, axis=up, min=1 if view else 9)
@@ -187,6 +215,17 @@ def stroke_contract(clips, bones, *, view):
     for lane, lead, other, sign in (("l", ".L", ".R", 1), ("r", ".R", ".L", -1)):
         slide = "slide_"+lane
         join(slide, "rise_"+lane)
+        join("spill_"+lane, "rise_"+lane)
+        measure("twist_"+lane, "turn joined", wrists, 0, 1, min=1.6, max=2.6)
+        measure("twist_"+lane, "cross shoulder", ["hand"+lead], 1, 1, axis=(0, sign, 0),
+                min=10 if view else 5)
+        measure("twist_"+lane, "separate on recoil", wrists, 2, 2, min=15)
+        measure("spill_"+lane, "low arm", ["hand"+lead], 0, 1, axis=up, max=-11 if view else -21)
+        if not view:
+            measure("spill_"+lane, "land on forearm", ["lowerarm"+lead], 0, 0, axis=up, max=-21)
+            measure("spill_"+lane, "trail extended", ["foot"+other], 0, 0, axis=forward, max=-18)
+            measure("spill_"+lane, "gather knee", ["foot"+other], 1, 1, axis=forward, min=-13)
+            measure("twist_"+lane, "sink on recoil", ["torso"], 2, 2, axis=up, max=-4)
         reach, balance = "hand"+lead, "hand"+other
         measure("high_save_"+lane, "overhead rescue", [reach], 0, 1, axis=up, min=2 if view else 36)
         measure("high_save_"+lane, "counterbalance", [balance], 0, 0, axis=forward, max=8 if view else -7)
@@ -200,9 +239,9 @@ def stroke_contract(clips, bones, *, view):
         measure("block_load", "dip before takeoff "+lead, [reach], 3, 3, axis=up, max=-16 if view else -8)
         if not view:
             measure(slide, "hip settles", ["torso"], 12, 12, axis=up, max=-17)
-            measure("getup", "push from sand "+lead, [reach], 5, 5, axis=up, max=-20)
+            measure("getup", "push from sand "+lead, [reach], 3, 3, axis=up, max=-20)
     if not view:
-        measure("getup", "step under hips", ["foot.R", "foot.L"], 5, 5, axis=forward, min=15)
+        measure("getup", "step under hips", ["foot.R", "foot.L"], 3, 3, axis=forward, min=15)
     for toss in ("float_load", "jump_serve"):
         join("carry", toss)
     for lane in "clr":
@@ -223,7 +262,7 @@ def stroke_contract(clips, bones, *, view):
             measure("receive_read", "open on toss "+side, ["hand"+side], at("receive_read", 1), at("receive_read", 1), axis=up, min=5)
         for gesture, side in (("slap_up", ".R"), ("slap_down", ".L")):
             measure(gesture, "reach teammate", [tip(side, 3)], at(gesture, .5), at(gesture, .5), axis=forward, min=20)
-        measure("pump", "raise fist", ["hand.R"], 3, 3, axis=up, min=19)
+        measure("pump", "raise fist", ["hand.R"], 2, 2, axis=up, min=19)
 
     # Measure the dish relative to the brow on the body. A rising torso
     # can hide the depth of the wrist drop in absolute coordinates.
@@ -316,6 +355,44 @@ def stroke_contract(clips, bones, *, view):
                 measure(clip, "long legs "+side, [hip, "lowerleg"+side, ankle], 7, 10, min=165)
                 measure(clip, "feet forward "+side, [hip, ankle], 7, 10, axis=forward, min=7)
 
+    for lane, lead, trail in (("l", ".L", ".R"), ("r", ".R", ".L")):
+        jump = "jump_back_"+lane
+        join("set_touch", jump)
+        for hand in wrists:
+            measure(jump, "backward release "+hand, [hand], 1, 2, axis=forward, max=13 if view else -1)
+            measure(jump, "high release "+hand, [hand], 1, 2, axis=up, min=-.4 if view else 40)
+        measure("solo_"+lane, "one hand above tape", ["hand"+trail, "hand"+lead],
+                3, 4, axis=up, min=9 if view else 19)
+        if not view:
+            measure(jump, "outside foot first", ["foot"+lead, "foot"+trail], 4, 4, axis=up, min=3)
+            measure("block_step_"+lane, "staggered landing", ["foot"+lead, "foot"+trail],
+                    0, 1, axis=up, min=4)
+    # The wide receive joins the existing split platform and one-handed
+    # rise. Check the new in-between actions on the shipping skeletons.
+    measure("skid", "joined dig", wrists, 0, 0, max=2.6)
+    measure("skid", "part before landing", wrists, 1, 1, min=16)
+    measure("running_bump", "joined running pass", wrists, 0, 1, max=2.6)
+    measure("redirect", "narrow overpass", wrists, 2, 2, min=5, max=9.5)
+    for side in (".L", ".R"):
+        palm("hop_serve", 0, side, up, .94)
+        measure("redirect", "fold down "+side, ["hand"+side, tip(side, 3)], 3, 3, axis=up, max=3)
+        measure("step_set", "sustain release "+side, ["hand"+side], 1, 2, axis=up, min=.5 if view else 39)
+        if not view:
+            measure("skid", "lift heels "+side, ["foot"+side], 1, 1, axis=up, min=-13)
+            measure("step_set", "up onto toes "+side, ["foot"+side], 1, 1, axis=up, min=-21)
+    if not view:
+        measure("running_bump", "trail foot continues", ["foot.R"], 1, 1, axis=up, min=-17)
+        measure("duck", "below net", ["head"], 0, 3, axis=up, max=14)
+    measure("pancake", "lead hand forward", ["hand.L", "hand.R"], 2, 2, axis=forward, min=7)
+    measure("overhead_dig", "high retreat", ["hand.R"], 2, 2, axis=up, min=3 if view else 41)
+    measure("roll", "brush high", ["hand.R"], 2, 4, axis=up, min=.5 if view else 39)
+    palm("roll", 2, ".R", up, .18)
+    palm("hop_serve", counts["hop_serve"]-1, ".R", forward, .94)
+    if not view:
+        measure("scissor", "kick through drive", ["foot.R", "foot.L"], 2, 2, axis=forward, min=14)
+        measure("pancake", "heels up", ["foot.R"], 3, 3, axis=up, min=-10)
+        measure("hop_serve", "trailing toe lifts", ["foot.R"], 5, 5, axis=up, min=-20)
+
     # Every jumping hit is one swing cut into clips that share their end poses.
     join("takeoff", "attack_load")
     join("attack_load", "attack_swing")
@@ -353,7 +430,7 @@ def stroke_contract(clips, bones, *, view):
             measure(clip, "brace on sand", ["hand.R"], 3, 3, axis=up, max=-21)
             measure(clip, "push up", ["torso"], 5, 5, axis=up, min=1)
         measure("peel", "show block", ["hand.R"], 0, 0, axis=up, min=24)
-        measure("peel", "drop into read", ["torso"], 6, 6, axis=up, max=3)
+        measure("peel", "drop into read", ["torso"], 4, 4, axis=up, max=3)
         for name, lead, trail in (("cross_l", "foot.L", "foot.R"), ("cross_r", "foot.R", "foot.L")):
             measure(name, "cross in front", [lead, trail], 4, 6, axis=forward, min=8)
             measure(name, "cross midline", ["foot.L", "foot.R"], 4, 6, axis=(0, 1, 0), min=6)
@@ -408,9 +485,9 @@ def stroke_contract(clips, bones, *, view):
 
 # Reflect the absolute joint transforms, keeping the mesh, kit lettering and
 # court-relative defensive clips intact. Both rigs share the same frame IDs.
-DOMINANT_CLIPS = {"approach", "takeoff", "attack_load", "attack_swing", "spike",
+DOMINANT_CLIPS = {"challenge", "approach", "takeoff", "attack_load", "attack_swing", "spike",
                   "roll", "cut", "cut_away", "attack_land", "carry", "float_load",
-                  "float_serve", "jump_serve", "serve_land"}
+                  "float_serve", "jump_serve", "serve_land", "scissor", "pancake", "hop_serve"}
 
 
 def opposite(name):

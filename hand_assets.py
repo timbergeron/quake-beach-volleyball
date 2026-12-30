@@ -96,7 +96,7 @@ def motion(clip, t, side):
     # four pads. Keep the elbows outside the wrists through compression.
     dish = ((15.47, side*3.93, 1.05), setting((-111.2, 32, -38.7)), (18, 24.25, 15), 3.9, -45, (14.4, side*13, -11))
     release = ((19.4, side*5.4, 7.4), setting(SET_PUSH_ANGLES), (2, 6, 3), 3, 14, (11.5, side*9.4, -10.8))
-    if clip == "back_set":
+    if clip == "back_set" or clip.startswith("jump_back_"):
         release = ((13.7, side*5.4, 6.5), setting(SET_BACK_ANGLES), (2, 6, 3), 3, 14, (13.6, side*9.5, -10))
     elif clip in ("set_touch_split", "set_split"):
         dish = (add(dish[0], (1.8, 0, -.8)), *dish[1:])
@@ -106,6 +106,8 @@ def motion(clip, t, side):
     # the right draws back past the ear, whips over and crosses to the left hip.
     # Once it has shown the ball, the left hand hangs loose off its wrist.
     backswing = ((-6, side*11.6, -12), (146, -side*22, -side*4), (12, 17, 10), -2.5, 10, (1, side*12, -15))
+    if clip in ("approach", "takeoff"):
+        backswing = (*backswing[:2], (5, 7, 4), 8, -6, backswing[-1])
     sweep = ((17.6, side*6.4, -11.4), (-6, -side*22, -side*6), (10, 14, 9), -1.5, 11, (8.4, side*11.2, -17.4))
     lift = ((19.6, side*4.6, 6.6), (-74, side*10, -side*8), (6, 9, 5), -1.0, 12, (15.8, side*10.2, -10.8))
     bow = (((1, -12, 6), (-108, 14, -14), (8, 12, 7), 1.5, 10, (2, -16, -9.5)) if side < 0 else
@@ -141,6 +143,85 @@ def motion(clip, t, side):
     keep_y = False
     cradle = ((13, side*3.6, -10.5), (0, -144*side, -16*side), (10, 15, 7),
               3, 5, (6, side*10, -18))
+    if clip == "hop_serve":
+        u = PALM_RELEASE/FLOAT_TOSS_SECONDS
+        palm = motion("float_load", u, 1)
+        if side < 0:
+            w, a, curls, spread, thumb, e = palm
+            palm = ((w[0], -w[1], w[2]), (a[0], -a[1], -a[2]), curls, spread, thumb, (e[0], -e[1], e[2]))
+        target = motion("float_load", u+(1-u)*t, side)
+        return tuple(mix(x, y, smooth(t/.4)) for x, y in zip(palm, target))
+    if clip == "double_knee":
+        return flow([(0, motion("pass", 0, side)), (1/3, motion("pass", .33, side)),
+                     (2/3, gather), (1, neutral)], t)
+    if clip == "bump_slide":
+        return flow([(0, motion("running_bump", .4, side)), (.5, gather), (1, neutral)], t)
+    if clip == "challenge":
+        if side > 0:
+            return neutral
+        w, a, *grip, e = motion("joust", 0, side)
+        return flow([(0, (add(w, (0, 3, 0)), a, *grip, e)),
+                     (.5, (add(w, (-3, 2, -3)), (-114, -18, 10), *grip, e)), (1, neutral)], t)
+    if clip == "counterpress":
+        w, a, *grip, e = motion("joust", 0, side)
+        return flow([(0, (add(w, (-3, 0, -2)), (-89, side*10, -side*10), *grip, e)),
+                     (1, (add(w, (2, 0, 0)), (-35, side*8, -side*7), *grip, e))], t)
+    if clip.startswith("fly_"):
+        hit = motion("high_save"+clip[-2:], 0, side)
+        brace = motion("dive", 1, side)
+        return flow([(0, hit), (.5, motion("save"+clip[-2:], 0, side)), (1, brace)], t)
+    if clip.startswith("wide_land_"):
+        return flow([(0, motion("block"+clip[-2:], .85, side)), (1, neutral)], t)
+    if clip == "chest_bump":
+        contact = motion("pass", 0, side)
+        wrist, angles, curls, spread, thumb, elbow = contact
+        level = (add(wrist, (0, 0, 3)), angles, curls, spread, thumb, add(elbow, (0, 0, 3)))
+        opened = compact(((18, side*8, 11), (-58, -side*48, 0), (9, 15, 9), 3, 6, (9, side*10, -6)))
+        return flow([(0, level), (.5, motion("bump_set", .18, side)), (1, opened)], t)
+    if clip == "joust":
+        press = compact(((17, side*4.4, 9), (-74, side*12, -side*16),
+                         (5, 6, 4), 9, -12, (12, side*9, -10)))
+        w, a, *rest = press
+        give = (add(w, (-3, 2, -1)), (-98, 12, -10), *rest) if side > 0 else press
+        return flow([(0, press), (.5, give), (1, motion("block_pike", .84, side))], t)
+    if clip.startswith("twist_"):
+        lane = 1 if clip.endswith("_l") else -1
+        w, a, *grip, e = motion("pass"+clip[-2:], 0, side)
+        high = (add(w, (0, 0, 5)), a, *grip, add(e, (0, 0, 5)))
+        turn = (add(w, (-2, lane*4, 9)), a, *grip, add(e, (-1, lane*3, 8)))
+        return flow([(0, high), (1/3, turn), (2/3, turn if side == lane else neutral), (1, neutral)], t)
+    if clip.startswith("spill_"):
+        lane = 1 if clip.endswith("_l") else -1
+        brace = motion("rise"+clip[-2:], 0, side)
+        low = ((16, lane*10, -10), (1, 0, -lane*12), (7, 9, 5), 4, 8, (6, lane*10, -11))
+        return flow([(0, compact(low) if side == lane else neutral), (1, brace)], t)
+    if clip == "running_bump":
+        return motion("bump_set", t, side)
+    if clip == "step_set":
+        return motion("set", t, side)
+    if clip == "skid":
+        return flow([(0, motion("dive", 8/12, side)),
+                     (1/3, compact(((22, side*11, -3), (8, 0, 0), (6, 9, 4), 5, 4, (7, side*10, -13)))),
+                     (1, motion("dive", 1, side))], t)
+    if clip == "redirect":
+        high = ((15, side*3.9, 10), (-96, side*20, -side*30), (6, 10, 7), 6, -11, (10, side*10, -10))
+        return flow([(0, motion("block_pike", 0, side)), (.2, motion("block_pike", .22, side)),
+                     (.4, compact(high)), (.6, motion("roof_c", .5, side)),
+                     (.8, motion("roof_c", .5, side)), (1, motion("roof_c", 1, side))], t)
+    if clip == "scissor":
+        return motion("spike", .44+.56*t, side)
+    if clip.startswith("block_step_"):
+        return motion("block_pike", .86+.14*min(1, t*1.5), side)
+    if clip == "overhead_dig":
+        high = ((12, side*3.8, 11), (-94, side*6, -side*6), (7, 10, 5), 7, -10, (9, side*10, -9))
+        return flow([(0, neutral), (.2, compact(window)), (.4, compact(high)),
+                     (.6, compact((add(high[0], (-3, 3*side, -2)), *high[1:]))), (1, neutral)], t)
+    if clip == "pancake":
+        reach = ((24, -4, -8), (4, 0, 0), (3, 4, 3), 2, 8, (10, -7, -13))
+        brace = ((12, 10, -14), (22, -10, -6), (7, 8, 6), 2, 9, (3, 12, -16))
+        base = motion("dive", 1, side)
+        return flow([(0, base), (.5, compact(reach if side < 0 else brace)),
+                     (.75, compact(brace) if side > 0 else compact(reach)), (1, base)], t)
     if clip == "carry":
         def grip(sign):
             name, rotation = ("left", "lh") if sign > 0 else ("right", "rh")
@@ -199,7 +280,7 @@ def motion(clip, t, side):
         keys = [(0, neutral), (.42, gather), (1, window)]
     elif clip.startswith("set_touch"):
         keys = [(0, window), (1, dish)]
-    elif clip in ("jump_set", "drift_l", "drift_r"):
+    elif clip.startswith("jump_back_") or clip in ("jump_set", "drift_l", "drift_r"):
         keys = [(0, dish), (.24, release), (.55, release), (1, neutral)]
     elif clip in ("set", "set_split", "back_set"):
         # Extend through the ball, hold the reach, then fold past the face.
@@ -263,12 +344,12 @@ def motion(clip, t, side):
         return compact((wrist, angles, *fingers))
     elif clip in ("spike", "roll"):
         if clip == "roll":
-            roll_strike = (((21.2, -3.4, 7.2), (-62, 6, -6), (9, 14, 8), -4.5, 11, (15.5, -9.2, -10.2)) if side < 0 else strike)
-            roll_follow = (((22.4, -1.2, 4.4), (-22, 14, 14), (14, 20, 12), -4.0, 12, (13.8, -7.8, -11.5)) if side < 0 else neutral)
+            roll_strike = (((21.2, -3.4, 9.1), (-108, 6, -6), (9, 14, 8), -4.5, 11, (15.5, -9.2, -10.2)) if side < 0 else strike)
+            roll_follow = (((22.4, -1.2, 6.8), (-58, 14, 14), (14, 20, 12), -4.0, 12, (13.8, -7.8, -11.5)) if side < 0 else neutral)
             keys = stroke(swing[:-1]+[(0, strike), (.05, roll_strike), (.15, roll_follow), (.24, roll_follow), (.36, neutral)], 0, .36)
         else:
             keys = stroke(hit, 0, ATTACK_SECONDS)
-    elif clip.startswith(("block", "fold_", "roof_")):
+    elif clip.startswith(("block", "fold_", "roof_", "solo_")):
         guard = ((15, side*7.4, -5), (-81, side*6, -6*side), (8, 12, 6), 3, 12, (10, side*11, -17))
         if clip == "block_load":
             sit = ((13, side*5, -19), (-30, -side*35, 0), (12, 16, 8), 0, 13, (8, side*11, -18))
@@ -279,6 +360,8 @@ def motion(clip, t, side):
             press = ((19.2, side*6.3+lane*5.5, 8.1), (-67, side*3-lane*4, -7*side-lane*5),
                      (2, 4, 2), 13, -19, (13, side*9+lane*3, -10))
             keys = [(0, guard), (.22, reach), (.47, press), (.72, press), (.84, reach), (1, neutral)]
+            if clip.startswith("solo_") and side != lane:
+                keys = [(0, guard), (.18, reach), (.5, guard), (.7, gather), (1, neutral)]
             if clip.startswith(("fold_", "roof_")):
                 hit = clip.startswith("roof_") or side == (1 if clip.endswith("_l") else -1)
                 wrist = ((19.8 if hit else 16, side*(3.6 if hit else 5.4)+lane*5.5, 7.9 if hit else 11),

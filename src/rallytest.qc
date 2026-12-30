@@ -111,7 +111,8 @@ void(entity actor, float step, float sign, float slide, float rise) BV_CheckSlid
     time = time + 0.22;
     BV_MoveBot(actor);
     BV_Assert("hip-slide-brakes-before-brace", vlen(actor.velocity) < 45 &&
-        actor.frame == slide + BV_ANIM_DIVE_COUNT - 1);
+        actor.frame == actor.bv_spill &&
+        ((sign > 0 && actor.bv_spill == BV_ANIM_SPILL_L) || (sign < 0 && actor.bv_spill == BV_ANIM_SPILL_R)));
     before = actor.origin;
     i = 0;
     braced = FALSE;

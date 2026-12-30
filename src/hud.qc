@@ -3,7 +3,7 @@
 float bv_hud_ready, bv_capture_done, bv_play_hud_reported;
 float bv_play_reach_reported, bv_play_preview_reported;
 float bv_play_timing_reported, bv_play_quality_reported;
-float bv_match_hud_reported, bv_match_point_reported;
+float bv_match_hud_reported, bv_match_point_reported, bv_change_reported;
 float bv_ui_font, bv_ui_rounded;
 var float bv_ui_scale = 1;
 // Physical pixels per CSQC unit, and an offset for moving a drawn group.
@@ -209,6 +209,7 @@ string(float reason) BV_PointLabel =
     if (reason == BV_RESULT_UNDER) return "Under net";
     if (reason == BV_RESULT_ANTENNA) return "Antenna";
     if (reason == BV_POINT_DOUBLE) return "Double contact";
+    if (reason == BV_POINT_CHANGE) return "Change ends";
     if (reason == BV_POINT_FOUR) return "Four touches";
     return "Ball down";
 };
@@ -522,6 +523,8 @@ void(vector viewport) BV_HudCue =
         label = "Your serve";
         instruction = "Hold LMB to toss. Release near the top.";
         if (getstatf(BV_STAT_SERVE_STYLE) == BV_TOPSPIN_SERVE) label = "Jump serve";
+        if (getstatf(BV_STAT_SERVE_STYLE) == BV_JUMP_FLOAT)
+        { label = "Jump float"; instruction = "Hold LMB, hop with Space, release at the top."; }
     }
     if (!match && state == BV_DEAD && getstatf(BV_STAT_FEED_DELAY) <= 0)
     { label = "Ready for another?"; instruction = "R to serve. T to feed a ball."; }
@@ -591,6 +594,11 @@ void(vector viewport) BV_HudCue =
     if (match && phase == BV_MATCH_POINT)
     {
         label = BV_PointLabel(getstatf(BV_STAT_POINT_REASON));
+        if (!bv_change_reported && cvar("bv_matchtest") && label == "Change ends")
+        {
+            bv_change_reported = TRUE;
+            dprint("BEACH MATCH HUD change-ends\n");
+        }
         instruction = "";
         color = BV_UI_TEXT;
     }

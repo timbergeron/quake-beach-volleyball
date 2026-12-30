@@ -16,7 +16,7 @@ entity.
 
 | File | Role |
 | --- | --- |
-| `player_assets.py` | Key poses, 94 clips, timing, and the generated QC constants |
+| `player_assets.py` | Key poses, 122 clips, timing, and the generated QC constants |
 | `athlete_rig.py` | Turns a key pose into a skeleton: limbs, shoulders, elbows, wrists, fingers |
 | `athlete_model.py` | Body, clothing, cap, hair and shield geometry, then export |
 | `kit_texture.py` | Paints the four 1024×1024 kits |
@@ -49,10 +49,10 @@ Individual clips follow them. Jump height and ball flight come from the game.
 
 `--write-qc` refreshes `src/animation_frames.qc`. Run it when clip lengths or
 order change. The renderer blends poses over 0.1 seconds in a straight line.
-Most clips have 24 poses a second and live play sends one per blend. The arm
-swings, serves, approach and sprinting strides turn too far for that: a limb
-blended across the arc would shrink and stop at each key. Those clips have 60
-poses a second (80 in the swing itself) and the server sends one every step.
+Most clips have 24 poses a second and live play sends one per blend. The server sends a pose every step during
+swings, serves, approaches and sprints so the limbs follow the arc through
+each key. The standing float uses 40 poses a second, the roll uses 44 and
+the faster swings use 60 to 90.
 Speed carries through every key and from one clip into the next, so the arm
 does not pause at the layback or at contact.
 
@@ -102,11 +102,21 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | pass_load, pass_swing | Wide stance, wrists joined low with long arms, then a locked platform swinging up to the ball |
 | pass, pass_l, pass_r, pass_low | Contact in front, over a left lunge, over a right split step, or from one knee; each has its own swing clip |
 | set_load, set_touch, set, back_set, jump_set | Forearms fold up past the chest to a deep hand bowl above the forehead; legs and arms extend together; backward and airborne variants |
+| jump_back_l, jump_back_r | Airborne back set with a backward reach and a staggered landing |
 | drift_l, drift_r | Moving jump sets with a split in flight and an outside-foot landing |
 | knee_pop | Drive straight off the planted leg after a controlled low reception |
 | serve_land | A single supporting foot and a trailing kick into the run forward |
 | block_win | A two-fist squeeze at the chest after a winning block |
 | set_touch_split, set_split | The same set off a long split step |
+| twist_l, twist_r | Turn a high drive across the shoulder and drop to one knee |
+| chest_bump | Join at chest height, lift onto the toes and open the arms |
+| double_knee | Set a low second ball from both knees and open the arms on release |
+| bump_slide | Carry the running platform into a knee slide near the sideline |
+| fly_l, fly_r | Reach high with one hand, kick the trailing leg and land flat |
+| wide_land_l, wide_land_r | Plant the outside leg after a lateral block and square up |
+| challenge, counterpress | Reach with the hitting hand or absorb and extend with both hands at the tape |
+| joust | Press together over the tape, yield at one wrist and pull clear |
+| spill_l, spill_r | Land on the forearm, gather the trailing leg and push up |
 | bump_set | Planted forearm second ball with an overhead finish |
 | seam_l, seam_r | Bend the inside knee and stretch the other leg sideways under a fast serve |
 | scoot_l, scoot_r | Brace on the sand and shuffle on one knee into a low second touch |
@@ -116,8 +126,11 @@ other studio settings are listed at the top of `src/modelview.qc`.
 | chase_bump | Retreating bump set with an arched back, suspended leg and arms spreading after release |
 | approach, takeoff, attack_load | Setup, long braking step, quick close, two-arm lift, bow and arrow |
 | attack_swing, spike, attack_land | Elbow-led swing, high contact, arm across to the opposite hip, long legs, landing almost together |
+| scissor | Forward swing with a high free leg and an unassisted landing |
 | roll, cut, cut_away, poke | Soft roll, thumb-up cut across the body, thumb-down wrist away and closed knuckles |
-| float_load, float_serve, jump_serve | Toss, firm float contact, approach and bow for topspin |
+| solo_l, solo_r, block_step_l, block_step_r | One-handed press and trailing-leg sweep on lateral landings |
+| overhead_dig | Reach high and take a recovery step backward |
+| float_load, float_serve, hop_serve, jump_serve | Toss, firm float contact, approach and bow for topspin |
 | block_load, block_pike, block_l, block_r, peel | Timed knee bend, raised palms, hip pike, lateral press, retreat to defense |
 | slide_l, slide_r, rise_l, rise_r | Lateral dig, hip slide, one-hand brace and recovery over the outside foot |
 | save_l, save_r, runout_l, runout_r | Leading hand on two, angled platform lifting overhead in stride on three |

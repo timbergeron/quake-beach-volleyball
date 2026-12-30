@@ -69,7 +69,7 @@ void(entity player) BV_RunPassAnimationTests =
     BV_Assert("pass-recovery-length-unchanged", player.bv_recover_until == contact + 0.24);
     time = contact + 0.32;
     BV_Animate(player);
-    BV_Assert("joined-high-pass-before-release", player.frame == BV_ANIM_PASS_R + 5 &&
+    BV_Assert("joined-high-pass-before-release", player.frame == BV_ANIM_PASS_R + 3 &&
         player.weaponframe == player.frame);
     BV_Assert("pass-finish-outlasts-recovery", time > player.bv_recover_until &&
         player.bv_anim_clip == BV_ANIM_PASS_R);
@@ -488,6 +488,23 @@ void(entity player) BV_RunAnimationTests =
     BV_Animate(player);
     BV_Assert("animation-deep-angled-attack-keeps-spike", !player.bv_anim_cut &&
         player.bv_anim_clip == BV_ANIM_SPIKE);
+    player.bv_aim = '1 0 0';
+    player.bv_depth = 0;
+    player.bv_charge = 1;
+    player.velocity = '64 0 -44';
+    BV_Contact(player, BV_StrikePalm(player));
+    time = time + 0.29;
+    BV_Animate(player);
+    BV_Assert("drive-kicks-without-hand-brace", player.bv_scissor && !player.bv_brace_side &&
+        player.bv_anim_clip == BV_ANIM_SCISSOR && player.frame == player.weaponframe);
+    player.bv_action = 2;
+    BV_Contact(player, player.origin + '6 -5 64');
+    time = time + 0.10;
+    BV_Animate(player);
+    BV_Assert("soft-brush-stays-high", player.bv_kind == BV_ROLL && !player.bv_scissor &&
+        bv_display_frame == BV_ANIM_ROLL && player.bv_anim_clip == BV_ANIM_ROLL &&
+        player.frame > BV_ANIM_ROLL && player.frame == player.weaponframe);
+    player.velocity = '0 0 0';
     player.bv_recover_until = 0;
     player.bv_preparing = 1;
     player.bv_serve_contact = TRUE;

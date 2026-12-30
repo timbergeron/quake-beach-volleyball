@@ -46,6 +46,7 @@ const float BV_SERVE = 5;
 const float BV_BLOCK = 6;
 const float BV_FLOAT_SERVE = 1;
 const float BV_TOPSPIN_SERVE = 2;
+const float BV_JUMP_FLOAT = 3;
 
 const float BV_RESULT_TARGET = 1;
 const float BV_RESULT_IN = 2;
@@ -105,6 +106,7 @@ const float BV_STAT_RECEIVING = 89;
 const float BV_STAT_GOAL = 90;
 const float BV_POINT_DOUBLE = 8;
 const float BV_POINT_FOUR = 9;
+const float BV_POINT_CHANGE = 11;
 
 const float BV_MATCH_SERVE = 1;
 const float BV_MATCH_RALLY = 2;

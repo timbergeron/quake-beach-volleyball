@@ -97,6 +97,8 @@ def stroke_reviews(manifest):
     for lane, label in (("", "front"), ("_l", "left"), ("_r", "right"), ("_low", "low")):
         strokes["Pass · "+label] = [("pass_load", 0), ("pass_swing"+lane, 1), ("pass"+lane, 1)]
     for label, touch, finish in (("front", "set_touch", "set"), ("split", "set_touch_split", "set_split"),
+                                 ("jump back left", "set_touch", "jump_back_l"),
+                                 ("jump back right", "set_touch", "jump_back_r"),
                                  ("back", "set_touch", "back_set"), ("jump", "set_touch", "jump_set"),
                                  ("drift left", "set_touch", "drift_l"), ("drift right", "set_touch", "drift_r")):
         strokes["Set · "+label] = [("set_load", 0), (touch, 1), (finish, 1)]
@@ -105,6 +107,46 @@ def stroke_reviews(manifest):
     strokes["Hit · spike"] = [("approach", 0), ("takeoff", lifted), ("attack_swing", 1)] + finish
     for shot, label in (("cut", "cut · thumb up"), ("cut_away", "wrist away · thumb down")):
         strokes["Hit · "+label] = strokes["Hit · spike"][:-2] + [(shot, 1), ("attack_land", 0)]
+    strokes["Hit · soft brush"] = strokes["Hit · spike"][:-2] + [("roll", 1), ("land", 2)]
+    strokes["Hit · scissor"] = strokes["Hit · spike"][:-2] + [
+        ("spike", 1, 12), ("scissor", 0), ("attack_land", 0)]
+    strokes["Serve · short hop"] = [("carry", 0), ("hop_serve", 0), ("float_serve", 1)]
+    strokes["Block · overpass"] = [("block_load", 0), ("redirect", 0), ("land", 1)]
+    strokes["Dive · through end line"] = [("dive", 0, 9), ("skid", 1), ("getup", 1)]
+    strokes["Set · lateral bump"] = [("pass_load", 0), ("pass_swing", 1), ("running_bump", 1)]
+    strokes["Set · retreat"] = [("set_load", 0), ("set_touch", 1), ("step_set", 1)]
+    strokes["Set · chest height"] = [("pass_load", 0), ("chest_bump", 0), ("bump_set", 4)]
+    strokes["Block · contest"] = [("block_load", 0), ("block_pike", 0, 5), ("joust", 0), ("land", 2)]
+    strokes["Block · wait and close"] = [("block_load", 0, 4), ("shuffle_l", 0),
+                                          ("block_load", 2), ("block_pike", 0), ("land", 2)]
+    strokes["Set · sliding finish"] = [("run", 0), ("running_bump", 0, 2), ("bump_slide", 0)]
+    strokes["Block · open and hit"] = [("block_pike", 0), ("land", 2), ("backpedal", 0),
+                                        ("approach", 0), ("takeoff", 0), ("attack_swing", 0), ("spike", 0)]
+    strokes["Set · both knees"] = [("pass_load", 0), ("double_knee", 0), ("ready", 0)]
+    strokes["Block · challenge"] = [("block_load", 0), ("block_pike", 0, 5), ("challenge", 0)]
+    strokes["Block · counterpress"] = [("block_pike", 0, 5), ("joust", 0, 1),
+                                        ("counterpress", 0), ("joust", 2), ("land", 2)]
+    for lane in "lr":
+        strokes["Dive · raised "+lane.upper()] = [("dive", 0, 3), ("fly_"+lane, 0), ("getup", 1)]
+        index = int(lane == "r")
+        strokes["Hit · fall "+lane.upper()] = [("spike", 0, 11), ("air_balance", index, index+1),
+            ("balance", index, index+1), ("rise_"+lane, 0, 1), ("spill_"+lane, 0), ("rise_"+lane, 1)]
+        strokes["Block · wide landing "+lane.upper()] = [("block_load", 0), ("block_"+lane, 0, 13),
+                                                         ("wide_land_"+lane, 0), ("ready", 0)]
+    strokes["Dive · recover to cover"] = [("dive", 0), ("getup", 1, 8), ("run", 0), ("cover", 0)]
+    for lane in "lr":
+        strokes["Dig · high "+lane.upper()] = [("pass_load", 0), ("twist_"+lane, 0), ("land", 2)]
+        strokes["Dive · miss "+lane.upper()] = [("slide_"+lane, 0, 7), ("spill_"+lane, 0), ("rise_"+lane, 1)]
+        strokes["Block · second jump "+lane.upper()] = [("solo_"+lane, 0), ("land", 2), ("cross_"+lane, 0),
+                                                        ("block_load", 0), ("block_pike", 0), ("land", 2)]
+    strokes["Walk · change ends"] = [("jog", 0), ("duck", 0), ("duck", 0), ("jog", 0)]
+    for lane in "lr":
+        strokes["Receive · outside "+lane.upper()] = [("pass_load", 0), ("seam_"+lane, 0), ("rise_"+lane, 0)]
+    strokes["Dive · one hand"] = [("pancake", 0), ("getup", 1)]
+    strokes["Dig · retreat"] = [("overhead_dig", 0), ("backpedal", 0)]
+    for side, label in (("l", "left"), ("r", "right")):
+        strokes["Block · one hand "+label] = [("block_load", 0), ("solo_"+side, 1)]
+        strokes["Block · moving "+label] = [("block_load", 0), ("block_"+side, 1, 13), ("block_step_"+side, 0)]
     for lane, label in (("_pike", "center"), ("_l", "left"), ("_r", "right")):
         strokes["Block · "+label] = [("block_load", 0), ("block"+lane, 1), ("land", 4)]
         roof = "roof_"+("c" if lane == "_pike" else lane[1])

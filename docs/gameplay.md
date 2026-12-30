@@ -67,7 +67,7 @@ that console. Use `seta bv_menu_auto 1` to restore it.
 | Space | Jump; release between jumps |
 | Ctrl | Dive in your movement direction; recovery has a short cooldown |
 | R / T | Ready a serve / feed another ball |
-| G | Select float or topspin jump serve; also selects the receive drill's serve |
+| G | Cycle through standing float, jump topspin and jump float |
 | 1 / 2 / 3 / 4 | Leave doubles and enter serve / receive / setting / attack practice |
 | 5 | Start or restart local doubles |
 | C | Toggle assisted contact while holding a shot |
@@ -153,7 +153,14 @@ SERVE SWEET SPOT cue. Early/late
 strikes lose power and control. Timing follows the configured gravity. Try F/V
 and wheel arc for short/deep serves; extra depth can send the ball long.
 
-G selects the serve type before the toss. FLOAT uses a hard, low-spin contact
+Press **G** before the toss to cycle through **float**, **jump topspin** and
+**jump float**. For a jump float, take a short step, hold LMB to toss, press
+Space around 0.30 seconds after the toss and release around 0.53 seconds at
+default gravity. Both hands lift the ball together on the jump float. The hop
+is lower than a topspin jump. A bot serving this
+way takes the backcourt while its partner stays forward.
+
+FLOAT uses a hard, low-spin contact
 with bounded lateral and vertical drift. Adding substantial Q/E sidespin
 suppresses the float effect. TOPSPIN uses a higher toss with forward spin and
 a faster downward bend. At default gravity, **jump about 0.78 seconds
@@ -208,9 +215,17 @@ and bends the inside knee under the ball. You keep control of your own movement.
 
 On a balanced low reception, the passer drives up from one knee without
 putting a hand down. A stretched seam save still needs a brace.
+For a jump back set, prepare RMB toward your target, turn away without
+holding Shift and jump. The ball comes out behind your head. Facing forward
+above the net still gives a roll shot.
+
 A running jump setter carries momentum through release and lands on the
 leading foot. Bot setters give a late or recovering hitter a higher ball
 farther from the net. A hitter already in position gets a quicker set.
+
+A setter moving backward receives the ball in the overhead pocket, rises
+onto the toes at release and steps out. On a lateral chase, a bot can
+bump set in stride while the hitter circles behind the setter.
 
 After a pass with time to spare, the hitter moves wide, then curves into
 the approach. A setter chasing a deep pass can bump it back overhead.
@@ -220,14 +235,18 @@ platform. A bot uses the same knee lift on a deep in-bounds chase.
 
 Watch for a high pass close to the net. The second player can jump with
 both hands up and either set a covered lane or attack an opening on two.
+On a clear running approach, a bot attacking on two raises the guide arm
+early. A disguised attack keeps both hands available longer.
 The defense can react as soon as that player leaves the sand. Bots still
 have to reach the ball and time the contact.
 
-At attack contact, bots simulate nine short/deep and angled spike/roll options
+At attack contact, bots simulate twelve short/deep and angled spike/roll options
 with the current wind, drag, spin and contact quality. They reject predicted
 net and court faults, then compare when each defender could intercept the
 descending ball, including a committed block's hand volume and remaining jump
-window. A cut outside the hands or a roll above them can beat the block. Both defenders affect placement. This is an approximate
+window. A cut outside the hands or a roll above them can beat the block. Both defenders affect placement.
+Short bot attacks turn the wrist according to the outgoing angle relative
+to the approach. Left-handed bots mirror the turn. This is an approximate
 reach estimate; collisions, dives and changes of direction can still save a shot.
 
 A bot can turn and run beyond the sideline to rescue a playable team
@@ -237,12 +256,29 @@ two. A high ball within reach brings the hand overhead. If the ball drops
 too soon, the player reaches low. Bots run through an overhead save before
 braking and turning back. On three, join the forearms, angle the platform
 infield and run through the overhead finish. A setter can shuffle on one
-knee to lift a short second ball while staying low. A hard spike brings out a low dig with an early release of the
+knee to lift a short second ball while staying low. For a higher second
+ball, get balanced with the ball just in front of your chest and release
+LMB to bump set. The arms lift as the heels rise. Against a high drive
+to either shoulder the platform turns across the body onto one knee.
+A near miss can still trigger that recoil without changing the ball's path.
+A hard spike brings out a low dig with an early release of the
 wrists. The hardest drives push the receiver back into a seated hand brace.
 Receivers can make an emergency dive when ordinary movement would arrive late
 and a low dig is physically reachable. A dive commits to its original direction,
 lowers control and costs recovery time even when it misses. Dive while
 moving sideways to slide onto one hip and brace with the leading hand.
+A missed reach brings the forearm down first, then the trailing leg
+tucks under the body for the push back up. If the partner is already up
+to attack on two, a recovering bot moves behind the hitter toward the
+inside of the court. The usual cooldown still applies.
+A deep save can carry the player past the end line after the forearms
+meet the ball. The legs kick up as the player slides. On a wide serve
+receive the arms stay joined through contact, then the outside hand
+braces against the sand.
+On a forward dive for a ball dropping below the platform, the hitting hand
+reaches flat and the other arm braces. A defender preparing a pass while
+backing up can lift both hands for a high ball. The recovery step also
+plays when the ball sails just out of reach.
 A recovering teammate also affects which player takes the next incoming ball. Repeated contacts require
 the ball to leave the original hand volume as well as the recovery timer to expire.
 
@@ -252,6 +288,10 @@ the height. The direction is yours to choose, including on assisted contacts.
 Jump + LMB attacks high balls; jump + RMB gives a slower looping roll shot.
 Shot-specific follow-through briefly limits movement and prevents instant
 recontacts. A small ball shadow helps read height even with J overlays off.
+
+On a low second ball close to your body, a forearm set brings both knees
+down to the sand. A running bump toward the sideline can carry you into a
+slide past the line. The platform stays together through the lift.
 
 ### Closing the approach
 
@@ -275,6 +315,35 @@ After a ball lands, its first sand contact decides the point. A bounce or roll
 across a line leaves the call unchanged.
 
 ### Blocking and coverage
+
+A blocker can wait low between two threats while a jumping setter shows
+both hands. After a missed block, a long dig gives the blocker time to
+back away from the tape and come forward to hit the second ball.
+
+A jumping setter can draw a one-hand reach before releasing the ball.
+The back defender reads the jumper's position and sideways movement.
+If the set travels to another lane, a bot that missed the first block
+can land, cross over and plant for a second jump.
+
+When a pass or set drops straight onto the tape, face the net, hold
+**RMB** and jump with **Space**. Both players must reach the same ball
+above the tape for a joust. Height, upward speed and incoming drift
+decide which press gives way first. The ball rebounds once and the team
+receiving it has three touches. On a tight second ball the attacker reaches
+with the hitting hand. If the two-handed block wins, the elbows bend
+briefly before the hands press the ball back.
+
+A ball that just catches the fingertips can carry behind the blocker.
+Dive after a deep deflection while it is still high enough to reach
+with one hand. The trailing leg kicks up before the defender lands flat.
+
+On a soft shot outside the block, the nearer hand can reach alone. The
+other hand drops and leaves that space open. A fast lateral close ends with
+the trailing leg swinging out before the second foot lands. A hard forward
+attack can bring one leg up during the swing and finish upright.
+A fast sideways drift through a spike can take the hitter down onto
+a palm and forearm. A late lateral block can end in a wide outside
+plant before the blocker squares up.
 
 The blocker times the dip and arm lift to the set. If a defender closes the
 hitting lane, the bot setter moves low behind and inside the hitter to cover
@@ -309,6 +378,9 @@ out is charged to the blocking team. These rules follow
 [FIVB beach rules 14.4–14.5](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf).
 A clean two-palm press near the jump peak can put the ball straight
 down. An edge hit folds the contacted wrist first.
+A drive can also catch the wrist or lower forearm while the arm is raised.
+On a steep overpass dropping on your side, the hands come together high
+and both wrists turn the ball down.
 Each palm and its fingertips can deflect the ball. A high brush can
 pop up and out, and a ball above the thumbs can split the hands.
 The collision volume stays on the defender's side. Collective blocks are
@@ -320,8 +392,13 @@ After a winning block, the blocker draws both fists toward the chest.
 Nearby bots walk through a low hand slap after a win or a loss. Winners
 can follow it with a brief shoulder pat. After a missed dig, a bot can
 step over to a teammate still on one knee for a low tap. You keep control
-of your movement and view.
-You serve home points and the far back bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
+of your movement and view during these reactions.
+
+Every seven combined points, unless the match has ended, the teams
+automatically change ends after the pause. For six seconds the game
+guides you under the net and turns your view toward the opposite end.
+The score and next server stay with the same teams.
+You serve home points and the opposing backcourt bot serves away points. Press 5 to restart or 1–4 to return to practice. R/T practice resets are
 inactive during doubles. `bv_match_points` sets the next match's target (3–21),
 and `bv_bot_speed` sets the bots' top running speed (80–220 units/second, default 155).
 Bots accelerate into a chase and shorten their steps to plant. A setter
