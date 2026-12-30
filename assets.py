@@ -15,6 +15,7 @@ from hud_font import pixels as font_pixels
 from hud_assets import generate as generate_hud
 from kit_texture import noise as lattice, smoothstep
 from ball_assets import generate_ball
+from effects import generate_effects
 from athlete_model import generate_athlete
 from hand_assets import generate_hands
 from net_assets import (BAND, BOTTOM, HALF_LENGTH, POST_HEIGHT, POST_RADIUS,
@@ -775,7 +776,7 @@ def generate(base, build, game):
     # Each generator writes its own files, so they can run side by side.
     jobs = [(generate_athlete, game, reports), (generate_hands, game, reports), (generate_net, progs),
             (generate_scenery, progs), (generate_prints, progs), (generate_court, palette, build, game),
-            (generate_ball, progs), (generate_sounds, game), (generate_hud, game / "gfx")]
+            (generate_ball, progs), (generate_sounds, game), (generate_hud, game / "gfx"), (generate_effects, game)]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         for job in [pool.submit(*job) for job in jobs]:
             job.result()

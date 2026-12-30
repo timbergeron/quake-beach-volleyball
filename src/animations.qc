@@ -377,9 +377,6 @@ void(entity player) BV_AnimatePass =
     start = BV_PlatformFrame(player.bv_pass_lane);
     count = BV_ANIM_PASS_COUNT;
     if (start == BV_ANIM_BUMP_SET) count = BV_ANIM_BUMP_SET_COUNT;
-    // A lunge or a dropped knee digs in as the ball leaves.
-    if (player.bv_pass_lane && player.bv_pass_lane <= BV_LANE_LOW && player.bv_anim_clip != start && (player.flags & FL_ONGROUND))
-        BV_SandPuff(player.origin, 7);
     BV_Animation(player, start, count, BV_FinishPhase(player), FALSE);
 };
 
@@ -400,7 +397,6 @@ void(entity player) BV_AnimateSet =
     if (player.bv_pass_lane == BV_LANE_LOW)
     {
         start = BV_ANIM_SET_SPLIT; count = BV_ANIM_SET_SPLIT_COUNT;
-        if (player.bv_anim_clip != start) BV_SandPuff(player.origin, 7);
     }
     BV_Animation(player, start, count, BV_FinishPhase(player), FALSE);
 };
@@ -626,7 +622,6 @@ void(entity player) BV_Animate =
     {
         player.bv_anim_air_started = time;
         player.bv_anim_swept = BV_TakeoffSweep(player);
-        if (player.bv_anim_clip == BV_ANIM_APPROACH) BV_SandPuff(player.origin, 10);
     }
     if (!airborne && player.bv_anim_air)
     {
@@ -638,13 +633,11 @@ void(entity player) BV_Animate =
             (player.bv_anim_clip >= BV_ANIM_FOLD_C_L && player.bv_anim_clip < BV_ANIM_ACK) ||
             (player.bv_anim_clip >= BV_ANIM_ROOF_C && player.bv_anim_clip <= BV_ANIM_ROOF_R))
             player.bv_anim_started = time - 0.14;
-        if (time - player.bv_anim_air_started > 0.2)
-            BV_SandPuff(player.origin, 14);
     }
     if (!airborne && player.bv_dive_until > time && time >= player.bv_puff_next)
     {
-        BV_SandPuff(player.origin + '1 0 0' * player.velocity_x * 0.1 +
-            '0 1 0' * player.velocity_y * 0.1, 9);
+        BV_KickSand(player.origin + '1 0 0' * player.velocity_x * 0.1 +
+            '0 1 0' * player.velocity_y * 0.1, player.velocity, BV_Clamp(vlen(horizontal) * 0.2, 10, 45));
         player.bv_puff_next = time + 0.07;
     }
     player.bv_anim_air = airborne;

@@ -1085,7 +1085,7 @@ vector(entity actor, vector delta, float distance, float speed) BV_SandStride =
         actor.bv_brake_at = time;
         actor.bv_brake_side = 1;
         if (current * BV_Heading(actor.bv_body_yaw + 90) < 0) actor.bv_brake_side = -1;
-        BV_SandPuff(actor.origin, 9);
+        BV_KickSand(actor.origin, current, 80);
     }
     if (actor.bv_brake_at)
     {

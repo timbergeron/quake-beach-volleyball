@@ -65,7 +65,7 @@ grow beyond the run-off, and the court lines are draped over the surface. The
 engine draws a model's shadow on one level plane, so a clear sheet
 (`{bv_veil`) holds that plane just above the relief. It must not touch the sand,
 or the compiler removes what lies inside it; `BV_SAND_TOP` places the ball
-shadow, landing marker and sand puffs there too.
+shadow, landing marker and kicked sand there too.
 
 `sand.py` paints the surface as real height fields lit by the court's sun. The court
 is one 4096×2048 picture that never repeats, freshly levelled with a drag net. The rest of the beach shuffles two 2048×2048
@@ -86,6 +86,17 @@ IQM with a frame for each mark. `EXPOSURE` matches the engine's model lighting t
 baked sand. After changing `relief`, run `python3 prints.py --relief` to refresh the
 heights in `src/sand_relief.qc`; `test_prints.py` checks those, and compares the step
 positions in `sand.qc` with the exported gaits.
+
+Hard footwork also lifts a little sand. `resources/particles/bv.cfg` describes it in
+FTE's particle script, `effects.py` paints its sprites, and `src/effects.qc` starts it
+as `bv.sand` with a direction and an amount from 1 to 100. It is matched to broadcast
+footage, where a driven foot drags a low sheet of sand along with it that is gone in a
+third of a second. The ball, a dropped knee, a landing and an ordinary step lift nothing
+you can see there, so they lift nothing here. The effect runs on the client: `r_part_density`
+scales it and `r_particles 0` turns it off. An engine without
+`FTE_SV_POINTPARTICLES` draws a few plain particles instead. Run `python3 effects.py` to
+repaint the sprites on their own; `test_effects.py` checks that the script, the picture
+and the code agree.
 
 Sounds are synthesised in `assets.py`: contacts, sand, net, whistle, gulls and a
 looping sea. No recordings are used.
@@ -465,7 +476,7 @@ captures separately; capturing a scene does not imply a complete rally test.
 ```sh
 python3 -m unittest -v \
   test_anatomy_mesh test_ball_assets test_net_assets test_player_assets test_hand_assets test_motion_contract \
-  test_scenery test_prints test_launcher
+  test_scenery test_prints test_effects test_launcher
 ```
 
 Run the full gameplay and engine fixture suite after building:
@@ -476,7 +487,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 851 assertions inside the actual QC VM, captures the court and compact
+It runs 854 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing

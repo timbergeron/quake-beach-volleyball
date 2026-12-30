@@ -91,6 +91,7 @@ void() worldspawn =
         lightstyle(style, "m");
         style = style + 1;
     }
+    BV_LoadEffects();
     checkextension("EXT_CSQC");
     clientstat(BV_STAT_ARC, 2, bv_arc);
     clientstat(BV_STAT_SIDE, 2, bv_sidespin);

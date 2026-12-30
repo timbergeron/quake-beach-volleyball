@@ -90,9 +90,10 @@ def package_game():
                 "textures/beach/bv_target.tga",
                 "progs/bv_athlete.mdl", "progs/bv_hands.mdl", "progs/bv_athlete_away.tga", "progs/bv_kit.tga",
                 "textures/beach/bv_pole.tga", "textures/beach/{bv_net.tga"}
-    for directory in ("maps", "progs", "sound", "textures", "gfx"):
+    for directory in ("maps", "progs", "sound", "textures", "gfx", "particles"):
         members.extend(p for p in (GAME / directory).rglob("*") if p.suffix in (".bsp", ".lit", ".mdl", ".iqm", ".wav", ".tga")
                        and p.relative_to(GAME).as_posix() not in obsolete)
+    members.append(GAME / "particles/bv.cfg")
     members.append(GAME / "progs/bv_athlete.animations.json")
     members.append(GAME / "progs/bv_hands.animations.json")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:

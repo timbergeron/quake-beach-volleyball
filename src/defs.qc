@@ -185,6 +185,8 @@ void(entity e, string text) centerprint = #73;
 void(vector position, string sample, float volume, float attenuation) ambientsound = #74;
 string(string first, string second, ...) strcat = #115;
 float(string text, float index) str2chr = #222;
+float(string effect) particleeffectnum = #335;
+void(float effect, vector position, optional vector direction, optional float count) pointparticles = #337;
 
 #ifdef CSQC
 // FTE CSQC event/key codes, also used by QSS-M's Key_NativeToQC.

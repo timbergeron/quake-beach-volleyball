@@ -4,6 +4,7 @@ shared.qc
 animation_frames.qc
 physics.qc
 sand_relief.qc
+effects.qc
 ball.qc
 net.qc
 feel.qc
@@ -36,4 +37,5 @@ receivetest.qc
 playtest.qc
 matchtest.qc
 sandtest.qc
+effectstest.qc
 world.qc

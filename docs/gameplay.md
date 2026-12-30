@@ -333,6 +333,8 @@ The court starts every match freshly raked and wears as you play: feet leave pri
 dives plough furrows and the ball leaves a dent where it lands. After the last point
 it is raked smooth again. Marks are only for show and never change a bounce or a step.
 Set `bv_sand_marks 0` in the console to keep the sand clean.
+Hard pushes, sprints, jumps and dives also drag up a little loose sand;
+`r_part_density` scales it.
 
 ## Physics and tuning
 

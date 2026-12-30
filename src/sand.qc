@@ -184,6 +184,7 @@ void(entity player, float ahead, float aside, float side) BV_Tread =
     else BV_MarkSand(position, BV_PrintFacing(BV_PRINT_RIGHT, BV_PRINT_HEADINGS, yaw - 5));
     player.bv_tread_side = side;
     player.bv_tread_at = player.origin;
+    BV_FootSpray(position, player.velocity, !(player.flags & FL_ONGROUND));
 };
 
 float(float before, float phase, float at) BV_PhasePassed =
@@ -302,5 +303,5 @@ void() BV_UpdateSand =
     position = '0 0 0';
     position_x = bv_rake_x;
     position_y = BV_PrintPick(320) - 160;
-    BV_SandPuff(position, 5);
+    BV_KickSand(position, '40 0 0', 15);
 };
