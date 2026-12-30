@@ -17,9 +17,9 @@ This project is licensed under GPL-2.0-or-later. A copy of the license is in
 
 The sand and sea artwork was supplied by the project maintainer as
 `Seamless Stylized Beach Sand Texture.png` and `Moody Retro Water Texture.png`.
-The prepared 1024×1024 TGA copies are in `resources/textures`; practice markings
-are generated over the supplied sand, and tinted copies cover wet sand and deeper
-water. The court, scenery, remaining textures, skybox, ball, shadow, marker,
+The prepared 1024×1024 TGA copies are in `resources/textures`; the dry
+sand is generated using the grain of the supplied picture, and tinted copies cover
+wet sand and deeper water. The court, scenery, remaining textures, skybox, ball, shadow, marker,
 athlete kit artwork, fallback bitmap HUD font, and all sounds are generated from this project's Python source. No Quake PAK files, stock models,
 or stock textures are distributed. A local Quake installation supplies the
 palette during the build.

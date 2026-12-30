@@ -3,6 +3,7 @@ defs.qc
 shared.qc
 animation_frames.qc
 physics.qc
+sand_relief.qc
 ball.qc
 net.qc
 feel.qc
@@ -11,6 +12,7 @@ receive.qc
 contactball.qc
 block.qc
 player.qc
+sand.qc
 match.qc
 bots.qc
 animations.qc
@@ -33,4 +35,5 @@ movementtest.qc
 receivetest.qc
 playtest.qc
 matchtest.qc
+sandtest.qc
 world.qc

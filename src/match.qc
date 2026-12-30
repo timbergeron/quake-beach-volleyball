@@ -137,6 +137,7 @@ void() BV_MatchServe =
 void(entity player) BV_StartMatch =
 {
     BV_StopMatch();
+    BV_RakeSand();
     bv_match_owner = player;
     bv_match = TRUE;
     bv_home_score = 0;
@@ -196,6 +197,7 @@ void(float winner, string reason) BV_MatchPoint =
         fabs(bv_home_score - bv_away_score) >= 2)
     {
         bv_match_phase = BV_MATCH_OVER;
+        bv_rake_at = time + BV_RAKE_WAIT;
         bprint("Match finished. Press 5 to play again, or 1-4 for practice.\n");
     }
 };
@@ -276,6 +278,9 @@ void() BV_UpdateMatch =
     if (bv_match_phase == BV_MATCH_POINT && time >= bv_match_next)
         BV_MatchServe();
     BV_UpdateBots();
+    BV_TreadSand(bv_partner);
+    BV_TreadSand(bv_opponent1);
+    BV_TreadSand(bv_opponent2);
     bv_partner_position = bv_partner.origin;
     bv_opponent1_position = bv_opponent1.origin;
     bv_opponent2_position = bv_opponent2.origin;

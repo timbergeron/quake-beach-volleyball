@@ -62,6 +62,36 @@ def ground(x, y):
     return dune(x, y) if y < SHORE else -(y-SHORE)*SLOPE
 
 
+# The sand you see is uneven; the sand you stand on is not. Feet, the ball and the
+# bots all use a level court at z = 0, and the relief stays this close to it there.
+RELIEF_LOW, RELIEF_HIGH = -.65, 1
+
+
+def swell(x, y, seed, size):
+    """Smooth lattice noise from -1 to 1 with features about ``size`` across."""
+    x, y = x/size, y/size
+    x0, y0 = math.floor(x), math.floor(y)
+    u, v = (t*t*(3-2*t) for t in (x-x0, y-y0))
+    a, b, c, d = (noise(x0+i, y0+j, seed) for j in (0, 1) for i in (0, 1))
+    return 2*(a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v)-1
+
+
+def relief(x, y):
+    """How far the visible sand lies above or below the level beach."""
+    # Turning each layer hides the lattice behind the mounds.
+    heaps = swell(x*.8+y*.6, y*.8-x*.6, 21, 74)
+    dimples = swell(x*.6-y*.8, y*.6+x*.8, 22, 37)
+    # The court itself has been raked, so it only rolls gently.
+    rough = .5+.5*smoothstep(0, 60, max(abs(x)-256, abs(y)-128))
+    played = max(RELIEF_LOW, min(RELIEF_HIGH, .18+rough*(.75*heaps+.6*dimples)))
+    # Nobody rakes the beach past the run-off: drifts build up there.
+    wild = smoothstep(0, 190, max(abs(x)-400, abs(y)-250))
+    drifts = 2.1+2.2*swell(x*.9+y*.45, y*.9-x*.45, 23, 150)+1.1*heaps+.5*dimples
+    height = played+(max(.1, drifts)-played)*wild
+    # Waves comb the shore flat, and the map's edge meets the slope exactly.
+    return height*(1-smoothstep(SHORE-70, SHORE, y))
+
+
 def uv(material, u, v):
     x0, y0, x1, y1 = REGIONS[material]
     return (x0+3+u*(x1-x0-6))/SIZE, (y0+3+v*(y1-y0-6))/SIZE

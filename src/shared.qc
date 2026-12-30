@@ -8,6 +8,7 @@ const float BV_GRAVITY = 313.92;
 const float BV_JUMP_HEIGHT = 20.8;
 const float BV_ATTACK_HEIGHT = 77 + BV_JUMP_HEIGHT;
 const float BV_RADIUS = 3.4;
+const float BV_SAND_TOP = 1.1;             // Just above the uneven sand drawn over the level court.
 const float BV_NET_HEIGHT = 77.76;
 const float BV_NET_BOTTOM = 45.76;
 const float BV_NET_HALF_LENGTH = 136;

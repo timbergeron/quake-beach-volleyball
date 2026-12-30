@@ -509,7 +509,7 @@ void(entity player) BV_UpdatePreview =
         if (player.origin_x <= 0) side = -1;
         player.bv_preview_result = BV_AttemptResult(bv_landing, side,
             bv_predict_net, bv_predict_under_net, bv_predict_antenna, bv_flight_time);
-        setorigin(player.bv_marker, bv_landing + '0 0 -2.5');
+        setorigin(player.bv_marker, bv_landing + '0 0 1' * (BV_SAND_TOP + 0.2 - BV_RADIUS));
         /* The marker is a training overlay; its projected alias shadow would
          * otherwise cover this thin ring just above the playing surface.
          */
@@ -788,6 +788,7 @@ void() PlayerPostThink =
     }
     BV_UpdatePreview(self);
     BV_Animate(self);
+    BV_TreadSand(self);
     if (cvar("bv_playtest")) BV_PlayTestObserve();
     if (cvar("bv_matchtest")) BV_MatchTestObserve();
     if (cvar("bv_bottest")) BV_BotTestObserve();

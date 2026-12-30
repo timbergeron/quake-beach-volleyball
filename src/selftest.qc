@@ -13,6 +13,7 @@ void(entity player) BV_RunRallyTests;
 void(entity player) BV_RunDefenseTests;
 void(entity player) BV_RunMovementTests;
 void(entity player) BV_RunBlockTests;
+void(entity player) BV_RunSandTests;
 
 void(string name, float condition) BV_Assert =
 {
@@ -342,6 +343,7 @@ void() BV_RunSelfTests =
     BV_RunRallyTests(player);
     BV_RunDefenseTests(player);
     BV_RunMovementTests(player);
+    BV_RunSandTests(player);
     self = player;
     ClientDisconnect();
     remove(player);

@@ -419,7 +419,7 @@ def run_case(binary, basedir, game, workspace, visual, play=False, profile="defa
         check_press(result.stdout, game)
         check_plant(result.stdout, game)
         completed = re.search(r"BEACH DONE pass=(\d+) fail=(\d+)", result.stdout)
-        if not completed or int(completed[2]) or int(completed[1]) < 831:
+        if not completed or int(completed[2]) or int(completed[1]) < 851:
             errors.append("missing or failed gameplay completion marker")
         for marker in ("wrist-away-shares-body-and-hand-turn", "wrist-away-keeps-thumb-down-after-turn",
                        "left-cut-turns-thumb-up", "left-wrist-away-turns-thumb-down",

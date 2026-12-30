@@ -180,7 +180,7 @@ and then attack. You can hold a shot early while waiting for an automatic feed;
 the feed preserves your preparation and aim. R and manual feeds clear the old
 contact window. A flight that lasts longer than eight seconds expires so a ball
 caught on the tape cannot stall practice. Expired flights count as misses.
-The sand stays clear inside the blue boundary, with a matching center line
+No targets are drawn on the sand inside the blue boundary, only a center line
 under the net. Practice target zones appear on the optional court map instead
 of being painted on the court. Brief feedback reports target hits, in/out,
 misses, and under-net faults; optional shot details show speed in metres per
@@ -327,6 +327,11 @@ Bots accelerate into a chase and shorten their steps to plant. A setter
 covering a hitter waits for the landing before returning to defense, unless
 a deflection brings the ball back into play first.
 This mode is for one local human player; it does not provide network 2v2 slots.
+
+The court starts every match freshly raked and wears as you play: feet leave prints,
+dives plough furrows and the ball leaves a dent where it lands. After the last point
+it is raked smooth again. Marks are only for show and never change a bounce or a step.
+Set `bv_sand_marks 0` in the console to keep the sand clean.
 
 ## Physics and tuning
 

@@ -72,6 +72,7 @@ void() worldspawn =
     precache_model("progs/bv_athlete_left.iqm");
     precache_model("progs/bv_hands_left.iqm");
     precache_model("progs/bv_shadow.mdl");
+    precache_model("progs/bv_prints.iqm");
     precache_sound("beach/pass.wav");
     precache_sound("beach/set.wav");
     precache_sound("beach/spike.wav");
@@ -179,4 +180,5 @@ void() StartFrame =
     BV_UpdateMatch();
     BV_UpdateBall();
     BV_UpdateNet();
+    BV_UpdateSand();
 };

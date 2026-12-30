@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 timbergeron
 """The scenery must fit engine limits, loop smoothly and leave the court clear."""
+import re
 import unittest
+from pathlib import Path
 
+import assets
+import sand
 import scenery
 from iqmharness.format import encode, loads
 from iqmharness.quality import check
@@ -37,6 +41,43 @@ class Scenery(unittest.TestCase):
                                     for x, y in zip(j[1], k[1]))
             usual = max(step(i, i+1) for i in range(scenery.FRAMES-1))
             self.assertLessEqual(step(scenery.FRAMES-1, 0), usual*1.05+1e-4, name)
+
+
+class Sand(unittest.TestCase):
+    def test_court_relief_stays_close_to_level_ground(self):
+        heights = [assets.mesh_height(x, y) for x in range(-300, 300, 7) for y in range(-160, 160, 7)]
+        self.assertGreaterEqual(min(heights), scenery.RELIEF_LOW)
+        self.assertLessEqual(max(heights), scenery.RELIEF_HIGH)
+        self.assertGreater(max(heights)-min(heights), .8)
+        # The clear sheet that carries model shadows must clear the sand below it.
+        (x0, y0, low), (x1, y1, _) = assets.VEIL_BOX
+        self.assertLess(max(assets.mesh_height(x, y) for x in range(x0, x1, 20) for y in range(y0, y1+1, 20)), low)
+        # Shadows, the landing marker and sand puffs are drawn from this height.
+        source = (Path(__file__).parent/"src/shared.qc").read_text()
+        top = float(re.search(r"BV_SAND_TOP = ([\d.]+)", source)[1])
+        self.assertGreater(top, scenery.RELIEF_HIGH)
+
+    def test_visible_sand_covers_the_solid_beach(self):
+        # Both surfaces split along the same diagonals, so checking corners is enough.
+        for corners, _ in assets.sand_triangles():
+            for x, y, z in corners:
+                solid = assets.solid_surface(x, y)
+                self.assertGreater(z, assets.FLOOR if solid < .01 else solid-.01, (x, y))
+
+    def test_every_picture_meets_the_next_without_a_seam(self):
+        tile = sand.trampled(77)
+        light, size = sand.daylight(tile), sand.GRID
+        for name, make in sand.PICTURES.items():
+            if not make:
+                continue
+            field = sand.joined(make(), tile)
+            lit = sand.daylight(field)
+            for i in range(field.wide):
+                for j in (0, field.tall-1):
+                    self.assertAlmostEqual(lit[j*field.wide+i], light[j*size+i % size], 4, name)
+            for j in range(field.tall):
+                for i in (0, field.wide-1):
+                    self.assertAlmostEqual(lit[j*field.wide+i], light[j*size+i % size], 4, name)
 
 
 if __name__ == "__main__":

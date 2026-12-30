@@ -19,8 +19,10 @@ from athlete_model import generate_athlete
 from hand_assets import generate_hands
 from net_assets import (BAND, BOTTOM, HALF_LENGTH, POST_HEIGHT, POST_RADIUS,
                         POST_Y, TOP, generate_net)
-from scenery import (HALF_WIDTH, HORIZON, LAND, SEA, SHORE, SLOPE, dune,
-                     footprints, generate_scenery, shade_brushes)
+from prints import generate_prints
+from sand import COURT, PICTURES, SPAN, paint as paint_sand
+from scenery import (HALF_WIDTH, HORIZON, LAND, RELIEF_HIGH, RELIEF_LOW, SEA, SHORE,
+                     SLOPE, dune, footprints, generate_scenery, relief, shade_brushes)
 
 
 def pak_entry(pak, name):
@@ -106,7 +108,7 @@ def brush(mins, maxs, material, scale=1):
     return "\n".join(lines + ["}"])
 
 
-def hull(planes, material, scale=1):
+def hull(planes, material, scale=1, offset=(0, 0)):
     """A brush from planes given as three points plus a point inside."""
     lines = []
     for (a, b, c), inside in planes:
@@ -115,11 +117,11 @@ def hull(planes, material, scale=1):
         if sum(n * (p - q) for n, p, q in zip(normal, inside, b)) > 0:
             a, c = c, a
         points = " ".join("( %g %g %g )" % point for point in (a, b, c))
-        lines.append(f"{points} {material} 0 0 0 {scale} {scale}")
+        lines.append(f"{points} {material} {offset[0]} {offset[1]} 0 {scale} {scale}")
     return "\n".join(["{"] + lines + ["}"])
 
 
-def ground_prism(corners, floor, material, scale):
+def ground_prism(corners, floor, material, scale, offset=(0, 0)):
     """Extrude one sloping triangle or planar quad down to a flat floor."""
     count = len(corners)
     inside = tuple(sum(p[a] for p in corners) / count for a in range(2)) + (floor + 1,)
@@ -128,13 +130,138 @@ def ground_prism(corners, floor, material, scale):
     for i in range(count):
         a, b = corners[i], corners[(i + 1) % count]
         planes.append(((a, b, (a[0], a[1], floor - 64)), inside))
-    return hull(planes, material, scale)
+    return hull(planes, material, scale, offset)
 
 
 # Sand darkens where the waves reach, then turns to shoal and deep water.
 SHORE_BANDS = ((SHORE, 374, "bv_sand"), (374, 404, "bv_wet"), (404, 460, "bv_shoal"),
                (460, 560, "bv_shelf"), (560, 760, "bv_deep"))
-SAND_SCALE = 2.5
+SAND_SCALE, SHOAL_SCALE = SPAN / 512, 2.5
+HIDDEN_SCALE = 5                        # Solid sand under the visible surface.
+CELL = 160                              # The solid beach, under the finer visible one.
+FLOOR = RELIEF_LOW - .85                # Level sand hides below the deepest hollow.
+VEIL = "{bv_veil"
+VEIL_BOX = (-400, -240, RELIEF_HIGH + .05), (400, 240, RELIEF_HIGH + .3)
+
+
+def solid_height(x, y):
+    return 4 * round(dune(x, y) / 4)
+
+
+def flat_cell(x, y):
+    top = min(y + CELL, SHORE)
+    return not any(solid_height(*p) for p in ((x, y), (x + CELL, y), (x + CELL, top), (x, top)))
+
+
+def solid_surface(x, y):
+    """Height of the solid beach, on the same triangles the map gives it."""
+    x0 = min(HALF_WIDTH - CELL, math.floor((x + HALF_WIDTH) / CELL) * CELL - HALF_WIDTH)
+    y0 = min(LAND + (SHORE - LAND - 1) // CELL * CELL, math.floor((y - LAND) / CELL) * CELL + LAND)
+    top = min(y0 + CELL, SHORE)
+    u, v = (x - x0) / CELL, (y - y0) / (top - y0)
+    a, b, c, d = (solid_height(*p) for p in ((x0, y0), (x0 + CELL, y0), (x0 + CELL, top), (x0, top)))
+    return a + (b - a) * u + (c - b) * v if u >= v else a + (c - d) * u + (d - a) * v
+
+
+def picture_span(name):
+    return COURT if name == "bv_court" else (SPAN, SPAN)
+
+
+def sand_picture(x, y):
+    """Material and texture offset at a point: the court, or a shuffled beach tile."""
+    if abs(x) < COURT[0] / 2 and abs(y) < COURT[1] / 2:
+        name = "bv_court"
+    else:
+        column, row = math.floor(x / SPAN), math.floor((y + SPAN / 2) / SPAN)
+        name = "bv_sand" if lattice(column, row, 5) < .5 else "bv_sand2"
+    wide, tall = picture_span(name)
+    # Both start at the court's far left corner, which every tile's edge lines up with.
+    return name, (round(COURT[0] / 2 / SAND_SCALE) % round(wide / SAND_SCALE),
+                  round(COURT[1] / 2 / SAND_SCALE) % round(tall / SAND_SCALE))
+
+
+def patch_size(x, y):
+    """Triangles are finest where people play and look closely."""
+    if -480 <= x < 480 and -320 <= y:
+        return 20
+    return 40 if -960 <= x < 960 and -640 <= y else 80
+
+
+def sand_point(x, y):
+    """One corner of the visible sand, joined to coarser neighbours without cracks."""
+    size = max(patch_size(x + dx, y + dy) for dx in (-1, 1) for dy in (-1, 1)
+               if abs(x + dx) < HALF_WIDTH and LAND < y + dy < SHORE)
+    along = [(x // size * size, y), (x // size * size + size, y)] if x % size else (
+        [(x, y // size * size), (x, y // size * size + size)] if y % size else None)
+    if along and max(abs(p[1]) for p in along) <= -LAND and along[1][1] <= SHORE:
+        (x0, y0), (x1, y1) = along
+        t = (x - x0) / size if x1 > x0 else (y - y0) / size
+        return x, y, (1 - t) * sand_height(x0, y0) + t * sand_height(x1, y1)
+    return x, y, sand_height(x, y)
+
+
+def sand_height(x, y):
+    base, lift = solid_surface(x, y), relief(x, y)
+    # Only the level beach is lowered, so on a dune the relief can only build up.
+    rise = smoothstep(0, 12, base)
+    return round(base + lift + (max(.2, lift) - lift) * rise, 3)
+
+
+def sand_triangles():
+    """Corners of every triangle of the uneven surface, with the middle of its patch."""
+    for y0 in range(LAND, SHORE, 20):
+        for x0 in range(-HALF_WIDTH, HALF_WIDTH, 20):
+            size = patch_size(x0, y0)
+            if x0 % size or (y0 - LAND) % size:
+                continue
+            top = min(y0 + size, SHORE)
+            a, b, c, d = (sand_point(*p) for p in ((x0, y0), (x0 + size, y0), (x0 + size, top), (x0, top)))
+            for corners in ((a, b, c), (a, c, d)):
+                yield corners, (x0 + size / 2, y0 + size / 2)
+
+
+def visible_sand():
+    """The uneven surface: thin walk-through prisms over the solid beach.
+
+    Every side is sand. With ``skip`` on the hidden ones the compiler drops some tops."""
+    result = []
+    for corners, middle in sand_triangles():
+        floor = math.floor(min(solid_surface(x, y) for x, y, _ in corners)) - 4
+        name, offset = sand_picture(*middle)
+        result.append(ground_prism(corners, floor, name, SAND_SCALE, offset))
+    return result
+
+
+def court_lines():
+    """Taut tape, laid over the sand it crosses and half buried in the hollows."""
+    result, step = [], 20
+    def tape(x0, y0, x1, y1):
+        across = x1 - x0 < y1 - y0
+        low, high = (y0, y1) if across else (x0, x1)
+        cuts = [low] + [c for c in range(-300, 300, step) if low < c < high] + [high]
+        for a, b in zip(cuts, cuts[1:]):
+            ring = [(x0, a), (x1, a), (x1, b), (x0, b)] if across else [(a, y0), (b, y0), (b, y1), (a, y1)]
+            ring = [(x, y, mesh_height(x, y) + .3) for x, y in ring]
+            for i, j, k in ((0, 1, 2), (0, 2, 3)):
+                result.append(ground_prism([ring[i], ring[j], ring[k]], -4, "bv_line", 1))
+    tape(-256, -128, -254, 128)
+    tape(254, -128, 256, 128)
+    tape(-254, -128, 254, -126)
+    tape(-254, 126, 254, 128)
+    tape(-1, -126, 1, 126)
+    return result
+
+
+def mesh_height(x, y, size=20):
+    """Height of the visible triangles, anywhere on the finely divided court."""
+    x0, y0 = math.floor(x / size) * size, math.floor(y / size) * size
+    u, v = (x - x0) / size, (y - y0) / size
+    a, b, c, d = (sand_height(*p) for p in ((x0, y0), (x0 + size, y0), (x0 + size, y0 + size), (x0, y0 + size)))
+    return a + (b - a) * u + (c - b) * v if u >= v else a + (c - d) * u + (d - a) * v
+
+
+def detail(name, brushes, *keys):
+    return "\n".join(['{', f'"classname" "{name}"', *keys, *brushes, '}'])
 
 
 def court_map(wad):
@@ -144,28 +271,35 @@ def court_map(wad):
              '"_minlight" "125"', '"_minlight_color" "0.88 0.94 1"',
              '"_sunlight2" "95"', '"_sunlight2_color" "0.72 0.84 1"', '"_sky" "bv_beach"', '"_wateralpha" "0.72"', '"wateralpha" "0.72"']
     wide = HALF_WIDTH
-    cell = 160
+    cell = CELL
     dunes = []
     # Each cell of the beach is either level or a pair of sloping prisms, never
     # both, so the compiler always finds one clean surface.
     for y in range(LAND, SHORE, cell):
         top, level = min(y + cell, SHORE), None
         for x in range(-wide, wide + cell, cell):
-            corners = [(cx, cy, 4 * round(dune(cx, cy) / 4)) for cx, cy in
+            corners = [(cx, cy, solid_height(cx, cy)) for cx, cy in
                        ((x, y), (x + cell, y), (x + cell, top), (x, top))]
-            if x < wide and not any(c[2] for c in corners):
+            if x < wide and flat_cell(x, y):
                 level = x if level is None else level
                 continue
             if level is not None:
-                lines.append(brush((level, y, -96), (x, top, 0), "bv_sand", SAND_SCALE))
+                lines.append(brush((level, y, -96), (x, top, FLOOR), "bv_sand", HIDDEN_SCALE))
+                # Players stand on a level court whatever the sand looks like.
+                lines.append(brush((level, y, -96), (x, top, 0), "clip"))
                 level = None
             if x < wide:
                 for a, b, c in ((0, 1, 2), (0, 2, 3)):
-                    dunes.append(ground_prism([corners[a], corners[b], corners[c]], -96, "bv_sand", SAND_SCALE))
+                    dunes.append(ground_prism([corners[a], corners[b], corners[c]], -96, "bv_sand", HIDDEN_SCALE))
     for low, high, material in SHORE_BANDS:
         z0, z1 = -(low - SHORE) * SLOPE, -(high - SHORE) * SLOPE
-        lines.append(ground_prism([(-wide, low, z0), (wide, low, z0), (wide, high, z1), (-wide, high, z1)],
-                                  -96, material, SAND_SCALE if material != "bv_deep" else 4))
+        dry = material == "bv_sand"
+        width = SPAN if dry else 2 * wide
+        for x in range(-wide, wide, width):
+            name, offset = sand_picture(x + width / 2, low) if dry else (material, (0, 0))
+            scale = SAND_SCALE if dry else 4 if material == "bv_deep" else SHOAL_SCALE
+            lines.append(ground_prism([(x, low, z0), (x + width, low, z0), (x + width, high, z1), (x, high, z1)],
+                                      -96, name, scale, offset))
     lines.append(brush((-wide, 760, -96), (wide, HORIZON, -(760 - SHORE) * SLOPE), "bv_deep", 4))
     lines.append(brush((-wide, SHORE, -96), (wide, HORIZON, SEA), "*bv_sea", 4))
     for low, high in (
@@ -177,15 +311,6 @@ def court_map(wad):
         ((-wide, LAND, -128), (wide, HORIZON, -96)),
     ):
         lines.append(brush(low, high, "sky_beach", 4))
-    # The lines sit just above the surface. Dimensions match the QC constants.
-    for low, high in (
-        ((-256, -128, 0), (-254, 128, 0.25)),
-        ((254, -128, 0), (256, 128, 0.25)),
-        ((-254, -128, 0), (254, -126, 0.25)),
-        ((-254, 126, 0), (254, 128, 0.25)),
-        ((-1, -126, 0), (1, 126, 0.25)),
-    ):
-        lines.append(brush(low, high, "bv_line"))
     # Player-only round collision hulls; the net model supplies the visible padding.
     # Ball sweeps use the matching rounded capsules in physics.qc.
     for y in (-POST_Y, POST_Y):
@@ -203,8 +328,15 @@ def court_map(wad):
         if solid:
             lines.append(brush(low, high, "clip"))
     lines.append("}")
-    lines.append("\n".join(['{', '"classname" "func_detail"', '"_phong" "1"', '"_phong_angle" "70"',
-                            *dunes, '}']))
+    smooth = ('"_phong" "1"', '"_phong_angle" "70"')
+    lines.append(detail("func_detail", dunes, *smooth))
+    lines.append(detail("func_detail_illusionary", visible_sand(), *smooth))
+    # The court lines keep the QC constants in plan and follow the sand in height.
+    lines.append(detail("func_detail_illusionary", court_lines()))
+    # The engine lays each model shadow on one level plane, at the height of the first
+    # surface below the model. This clear sheet holds that plane just above the relief.
+    # It must not touch the sand, or the compiler removes the sand inside it.
+    lines.append(detail("func_detail_illusionary", [brush(*VEIL_BOX, VEIL)]))
     # The props are models, so simple stand-ins cast their baked shadows. The
     # game removes these entities as it loads the map.
     lines.append("\n".join(['{', '"classname" "bv_shade"', '"_shadow" "1"', *shades(), '}']))
@@ -431,47 +563,50 @@ def graded(rgba, stops):
 
 
 SAND = ((40, (150, 124, 92)), (110, (203, 176, 134)), (165, (232, 208, 164)), (230, (250, 236, 204)))
-GRADES = {"bv_sand": SAND,
-          "bv_wet": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.70, .68, .66)))) for v, rgb in SAND),
+GRADES = {"bv_wet": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.70, .68, .66)))) for v, rgb in SAND),
           "bv_shoal": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.62, .82, .86)))) for v, rgb in SAND),
           "bv_shelf": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.26, .66, .82)))) for v, rgb in SAND),
           "bv_deep": tuple((v, tuple(round(c * k) for c, k in zip(rgb, (.07, .40, .66)))) for v, rgb in SAND),
           "*bv_sea": ((25, (18, 104, 146)), (60, (30, 134, 168)), (120, (104, 192, 204)), (200, (232, 248, 246)))}
 
 
+def read_texture(filename, size=1024):
+    """RGBA pixels of a prepared texture, without an image-library dependency."""
+    path = Path(__file__).resolve().parent / "resources/textures" / filename
+    data = path.read_bytes()
+    if len(data) < 18:
+        raise ValueError(f"truncated court texture: {path}")
+    width, height = struct.unpack_from("<HH", data, 12)
+    if data[1] or data[2] != 2 or data[16] != 32 or (width, height) != (size, size):
+        raise ValueError(f"court texture must be a {size}x{size} uncompressed RGBA TGA: {path}")
+    start = 18 + data[0]
+    pixels = data[start:start + width * height * 4]
+    if len(pixels) != width * height * 4:
+        raise ValueError(f"truncated court pixels: {path}")
+    rows = [pixels[y * width * 4:(y + 1) * width * 4] for y in range(height)]
+    if not data[17] & 0x20:
+        rows.reverse()
+    if data[17] & 0x10:
+        rows = [b"".join(row[x:x + 4] for x in range(len(row) - 4, -1, -4)) for row in rows]
+    pixels = b"".join(rows)
+    rgba = bytearray(pixels)
+    rgba[0::4], rgba[2::4] = pixels[2::4], pixels[0::4]
+    return bytes(rgba)
+
+
 def court_textures():
-    """Load the prepared 1024px RGBA textures without an image-library dependency."""
-    directory = Path(__file__).resolve().parent / "resources/textures"
-    images = {}
-    for name, filename in (("bv_sand", "bv_sand.tga"), ("*bv_sea", "#bv_sea.tga")):
-        path = directory / filename
-        data = path.read_bytes()
-        if len(data) < 18:
-            raise ValueError(f"truncated court texture: {path}")
-        width, height = struct.unpack_from("<HH", data, 12)
-        if data[1] or data[2] != 2 or data[16] != 32 or (width, height) != (1024, 1024):
-            raise ValueError(f"court texture must be a 1024x1024 uncompressed RGBA TGA: {path}")
-        start = 18 + data[0]
-        pixels = data[start:start + width * height * 4]
-        if len(pixels) != width * height * 4:
-            raise ValueError(f"truncated court pixels: {path}")
-        rows = [pixels[y * width * 4:(y + 1) * width * 4] for y in range(height)]
-        if not data[17] & 0x20:
-            rows.reverse()
-        if data[17] & 0x10:
-            rows = [b"".join(row[x:x + 4] for x in range(len(row) - 4, -1, -4)) for row in rows]
-        pixels = b"".join(rows)
-        rgba = bytearray(pixels)
-        rgba[0::4], rgba[2::4] = pixels[2::4], pixels[0::4]
-        images[name] = bytes(rgba)
-    sand = images["bv_sand"]
-    return {name: graded(images.get(name, sand), stops) for name, stops in GRADES.items()}
+    """``(width, RGBA pixels)`` by material name; the sand is painted over the artwork's grain."""
+    sand, sea = read_texture("bv_sand.tga"), read_texture("#bv_sea.tga")
+    images = {name: (1024, graded(sea if name == "*bv_sea" else sand, stops)) for name, stops in GRADES.items()}
+    with ProcessPoolExecutor(min(len(PICTURES), os.cpu_count() or 1)) as pool:
+        images.update(zip(PICTURES, pool.map(paint_sand, PICTURES, [sand] * len(PICTURES))))
+    return images
 
 
-def write_rgba(path, size, rgba):
+def write_rgba(path, width, rgba):
     header = bytearray(18)
     header[2], header[16], header[17] = 2, 32, 0x28
-    struct.pack_into("<HH", header, 12, size, size)
+    struct.pack_into("<HH", header, 12, width, len(rgba) // 4 // width)
     data = bytearray(rgba)
     data[0::4], data[2::4] = rgba[2::4], rgba[0::4]
     path.write_bytes(header + data)
@@ -481,8 +616,9 @@ def external_textures(game, court):
     """RGB companions keep daylight colours independent of Quake's palette."""
     destination = game / "textures/beach"
     destination.mkdir(parents=True, exist_ok=True)
-    for name, rgba in court.items():
-        write_rgba(destination / f"{name.replace('*', '#')}.tga", 1024, rgba)
+    for name, (width, rgba) in court.items():
+        write_rgba(destination / f"{name.replace('*', '#')}.tga", width, rgba)
+    write_rgba(destination / f"{VEIL}.tga", 8, bytes(256))
     for name, color in (("bv_line", (24, 95, 162)),):
         write_tga(destination / f"{name}.tga", 64, 64, [(*color, 255)] * 4096)
     for name, base in (("bv_wood", (135, 102, 65)),):
@@ -592,20 +728,27 @@ def generate_court(palette, build, game):
     (game / "maps").mkdir(parents=True, exist_ok=True)
     textures = {}
     court = court_textures()
-    # Keep the BSP's classic 64px materials and UV scale, with matching palette
-    # fallbacks. High-resolution RGB replacements carry the full artwork.
-    for name, rgba in court.items():
+    # Palette fallbacks for the RGB pictures, which carry the full artwork. Baked light
+    # is sampled every 16 fallback pixels, so sand gets enough of them for whole shadows.
+    matched = {}
+    for name, (width, rgba) in court.items():
+        height = len(rgba) // 4 // width
+        step = width // 64 if name not in PICTURES else round(width * SAND_SCALE / picture_span(name)[0])
         pixels = []
-        for y in range(64):
-            for x in range(64):
-                offset = ((y * 16 + 8) * 1024 + x * 16 + 8) * 4
-                pixels.append(nearest(palette, rgba[offset:offset + 3]))
-        textures[name] = texture(name, 64, 64, pixels)
+        for y in range(step // 2, height, step):
+            for x in range(step // 2, width, step):
+                offset = (y * width + x) * 4
+                color = tuple(c & ~3 for c in rgba[offset:offset + 3])
+                if color not in matched:
+                    matched[color] = nearest(palette, color)
+                pixels.append(matched[color])
+        textures[name] = texture(name, width // step, height // step, pixels)
     for name, color in (
         ("bv_line", (32, 88, 160)), ("bv_wood", (110, 85, 58)),
     ):
         index = nearest(palette, color)
         textures[name] = texture(name, 64, 64, [index] * 4096)
+    textures[VEIL] = texture(VEIL, 64, 64, [255] * 4096)
     blue = nearest(palette, (74, 126, 161))
     cloud = nearest(palette, (205, 215, 215))
     pixels = [blue if x >= 128 else
@@ -629,8 +772,8 @@ def generate(base, build, game):
     write_tga(game / "gfx/bv_hud.tga", 128, 128, font_pixels())
     # Each generator writes its own files, so they can run side by side.
     jobs = [(generate_athlete, game, reports), (generate_hands, game, reports), (generate_net, progs),
-            (generate_scenery, progs), (generate_court, palette, build, game), (generate_ball, progs),
-            (generate_sounds, game), (generate_hud, game / "gfx")]
+            (generate_scenery, progs), (generate_prints, progs), (generate_court, palette, build, game),
+            (generate_ball, progs), (generate_sounds, game), (generate_hud, game / "gfx")]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         for job in [pool.submit(*job) for job in jobs]:
             job.result()

@@ -77,6 +77,7 @@ float(entity player) BV_Team;
 void(entity player, vector contact) BV_BotBuildShot;
 void() BV_UpdateMatch;
 void(entity player) BV_Animate;
+void(entity player) BV_TreadSand;
 void(entity player) BV_ResetAnimation;
 void(entity player) BV_RunAnimationTests;
 void() BV_MatchTestInput;
@@ -192,10 +193,11 @@ float(vector position, float side, float net, float under, float antenna,
 void(vector position, float amount) BV_SandPuff =
 {
     if (position_y > 340) return;
-    position_z = 1;
+    position_z = BV_SAND_TOP;
     particle(position, '0 0 14', 120, amount);
 };
 
+void(vector position) BV_DentSand;
 void() BV_EndContactDisplay;
 void(vector position) BV_FinishRally =
 {
@@ -203,6 +205,7 @@ void(vector position) BV_FinishRally =
     if (position_z <= BV_RADIUS + 0.1 && vlen(bv_ball.velocity) > 60)
     {
         BV_SandPuff(position, 26);
+        BV_DentSand(position);
         sound(bv_ball, 2, "beach/sand.wav", BV_Clamp(vlen(bv_ball.velocity) / 700, 0.25, 0.8), 1);
     }
     bv_ball_state = BV_DEAD;
@@ -786,7 +789,7 @@ void() BV_UpdateBall =
         if (bv_ball_position_z > BV_RADIUS && BV_InCourt(bv_ball_position))
         {
             setmodel(bv_shadow, "progs/bv_shadow.mdl");
-            setorigin(bv_shadow, '0 0 0.5' +
+            setorigin(bv_shadow, '0 0 1' * (BV_SAND_TOP + 0.1) +
                 '1 0 0' * bv_ball_position_x + '0 1 0' * bv_ball_position_y);
         }
         else bv_shadow.modelindex = 0;

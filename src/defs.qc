@@ -184,6 +184,7 @@ void(string name, string value) cvar_set = #72;
 void(entity e, string text) centerprint = #73;
 void(vector position, string sample, float volume, float attenuation) ambientsound = #74;
 string(string first, string second, ...) strcat = #115;
+float(string text, float index) str2chr = #222;
 
 #ifdef CSQC
 // FTE CSQC event/key codes, also used by QSS-M's Key_NativeToQC.
@@ -206,7 +207,6 @@ string(float index) argv = #442;
 float(optional float timer) gettime = #519;
 float(string text) strlen = #114;
 string(string text, float start, float length) substring = #116;
-float(string text, float index) str2chr = #222;
 float(__variant builtin) checkbuiltin = #0;
 string(string name, float flags) precache_pic = #317;
 float(string name, string atlas, string sizes, float slot) loadfont = #357;

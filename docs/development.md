@@ -39,22 +39,53 @@ generation code, prepared source data and ready-to-use models are committed.
 The court uses the supplied sand and water artwork, resized from 1254×1254 to
 1024×1024 with Lanczos resampling. Ready-to-use uncompressed RGBA TGA files live
 in `resources/textures`: `bv_sand.tga` for sand and `#bv_sea.tga` for the ocean.
-The build copies these into `textures/beach`, adds blue boundary and center
-lines over the sand, and embeds matching 64×64 Quake-palette fallbacks in the BSP.
+The build grades these into `textures/beach`, paints the dry sand over the
+artwork's grain, adds blue boundary and center lines, and embeds matching
+Quake-palette fallbacks in the BSP.
 The `#` filename is Quake's external replacement for the `*bv_sea` water material;
 the sea keeps its animated water surface. No additional image tools are needed
 to build with the prepared textures.
 
 ### Beach
 
-`assets.py` builds the terrain: flat sand under the court, dunes behind it, and a
-shore that slopes into translucent, graded water. Sand and water keep the
-supplied artwork, tinted for wet sand, shallows and depth. The sun sits over +X
+`assets.py` builds the terrain: a level court, dunes behind it, and a
+shore that slopes into translucent, graded water. Water and wet sand keep the
+supplied artwork, tinted for shallows and depth. The sun sits over +X
 at 55°, matching the direction the engine draws model shadows. `scenery.py`
 stands two swaying IQM models on that ground: palms and dune grass, then
 umbrellas, loungers, banners, a referee stand, a lifeguard tower, surf, buoys and
 sailboats. It also supplies their clip footprints and baked shadows. Nothing
 enters the playing area; `test_scenery.py` checks that.
+
+The sand you see is uneven, and the sand you stand on is not. `relief` in
+`scenery.py` shapes a fine walk-through surface of 5,808 triangles over the solid
+beach. Within the court it stays between 0.65 units below and 1 unit above the
+level floor at z = 0, so ball physics, bots and planted feet are unaffected. Drifts
+grow beyond the run-off, and the court lines are draped over the surface. The
+engine draws a model's shadow on one level plane, so a clear sheet
+(`{bv_veil`) holds that plane just above the relief. It must not touch the sand,
+or the compiler removes what lies inside it; `BV_SAND_TOP` places the ball
+shadow, landing marker and sand puffs there too.
+
+`sand.py` paints the surface as real height fields lit by the court's sun. The court
+is one 4096×2048 picture that never repeats, freshly levelled with a drag net. The rest of the beach shuffles two 2048×2048
+trampled tiles. All three share the same edges, so any two meet without a seam. Run
+`python3 sand.py` to paint them into `build` on their own.
+
+Play then marks the court. `src/sand.qc` lays a print under each foot at the middle
+of its stance, a hollow for each landing, a furrow for each dive and a dent where the
+ball comes down. Marks are drawn only: nothing collides with them, and they use
+neither the game's random numbers nor its timing. A third step in one spot churns the
+sand instead of adding a print. `bv_sand_marks` (480) limits how many are kept; the
+oldest fade out first, and 0 turns them off. When a match ends the court is raked
+smooth from one end to the other, and a new match always starts on level sand.
+
+`prints.py` paints the marks as height fields too. Their shading contains the sun, so
+a foot is painted for 16 headings and its entity never turns. All of them share one
+IQM with a frame for each mark. `EXPOSURE` matches the engine's model lighting to the
+baked sand. After changing `relief`, run `python3 prints.py --relief` to refresh the
+heights in `src/sand_relief.qc`; `test_prints.py` checks those, and compares the step
+positions in `sand.qc` with the exported gaits.
 
 Sounds are synthesised in `assets.py`: contacts, sand, net, whistle, gulls and a
 looping sea. No recordings are used.
@@ -434,7 +465,7 @@ captures separately; capturing a scene does not imply a complete rally test.
 ```sh
 python3 -m unittest -v \
   test_anatomy_mesh test_ball_assets test_net_assets test_player_assets test_hand_assets test_motion_contract \
-  test_scenery test_launcher
+  test_scenery test_prints test_launcher
 ```
 
 Run the full gameplay and engine fixture suite after building:
@@ -445,7 +476,7 @@ python3 test_mod.py \
 ```
 
 The runner uses temporary game directories and leaves installed configs alone.
-It runs 831 assertions inside the actual QC VM, captures the court and compact
+It runs 851 assertions inside the actual QC VM, captures the court and compact
 help/HUD through SDL's offscreen renderer (a background window on macOS), and performs standing serves from
 both baselines through the normal input, toss, release, collision, flight,
 scoring, and HUD update paths. Additional live serves check the sweet timing
