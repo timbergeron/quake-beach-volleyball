@@ -1,9 +1,52 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 timbergeron
+/* Fly balls past a pad from every direction. Each contact must lie on the
+ * rounded surface, and no earlier part of the path may be inside it.
+ */
+void() BV_RunPadSweepTests =
+{
+    local float i, step, hits, misses, wrong, limit, reach;
+    local vector start, finish, point;
+    reach = BV_PAD_RADIUS + BV_RADIUS;
+    hits = misses = wrong = i = 0;
+    while (i < 240)
+    {
+        start_x = sin(i * 2.399) * 30;
+        start_y = BV_POST_Y + cos(i * 2.399) * 30;
+        start_z = 5 + 75 * fabs(sin(i * 1.37));
+        finish_x = -start_x + sin(i * 0.77) * 14;
+        finish_y = 2 * BV_POST_Y - start_y + cos(i * 0.91) * 14;
+        finish_z = 5 + 75 * fabs(sin(i * 2.11));
+        limit = 1;
+        if (BV_PadSweep(start, finish, 1, BV_RADIUS))
+        {
+            hits = hits + 1;
+            limit = bv_capsule_fraction;
+            point = bv_capsule_position - '0 1 0' * BV_POST_Y;
+            if (fabs(vlen(point - BV_PadNearest(point)) - reach) > 0.01) wrong = wrong + 1;
+            if (bv_capsule_normal * normalize(point - BV_PadNearest(point)) < 0.999) wrong = wrong + 1;
+        }
+        else misses = misses + 1;
+        step = 0;
+        while (step < 40)
+        {
+            point = start + (finish - start) * (limit * step / 40) - '0 1 0' * BV_POST_Y;
+            if (vlen(point - BV_PadNearest(point)) < reach - 0.01) wrong = wrong + 1;
+            step = step + 1;
+        }
+        i = i + 1;
+    }
+    BV_Assert("pad-sweeps-match-rounded-surface", wrong == 0 && hits > 60 && misses > 20);
+    if (wrong || hits <= 60 || misses <= 20)
+        dprint("BEACH PAD ", ftos(wrong), " ", strcat(ftos(hits), " ", ftos(misses)), "\n");
+};
+
 void(entity player) BV_RunNetTests =
 {
     local float attempts, saved_time, score;
-    local vector landing;
+    local entity other_self;
+    local float side;
+    local vector landing, start, finish;
     saved_time = time;
     BV_TestReset(player);
     BV_Assert("net-model-spawned-without-solid-mesh", bv_net != world &&
@@ -12,10 +55,68 @@ void(entity player) BV_RunNetTests =
     BV_Assert("lower-band-catches-overlapping-ball", BV_NetSweep('-40 0 43', '40 0 43'));
     BV_Assert("ball-clears-below-regulation-panel", !BV_NetSweep('-40 0 41', '40 0 41') &&
         BV_UnderNetSweep('-40 0 41', '40 0 41'));
-    BV_Assert("post-side-uses-rounded-sphere-sweep", BV_EquipmentSweep('-40 164 60', '40 164 60') &&
-        bv_equipment_kind == 2 && bv_equipment_normal_y > 0.5 && bv_equipment_position_x < -5);
-    BV_Assert("post-rounded-corner-is-clear", !BV_EquipmentSweep('-40 167 60', '40 167 60'));
+    BV_Assert("post-side-uses-rounded-sphere-sweep", BV_EquipmentSweep('-40 164 78', '40 164 78') &&
+        bv_equipment_kind == 2 && bv_equipment_normal_y > 0.5 && bv_equipment_position_x < -3);
+    BV_Assert("post-rounded-corner-is-clear", !BV_EquipmentSweep('-40 165.5 78', '40 165.5 78'));
+    BV_EquipmentSweep('-40 160 78', '40 160 78');
+    BV_Assert("bare-post-stops-ball-at-its-surface", bv_equipment_kind == 2 &&
+        fabs(bv_equipment_position_x + BV_POST_RADIUS + BV_RADIUS) < 0.01);
+    BV_EquipmentSweep('-40 -160 70.4', '40 -160 70.4');
+    BV_Assert("wrap-stops-ball-at-its-surface", bv_equipment_kind == 2 &&
+        fabs(bv_equipment_position_x + BV_WRAP_RADIUS + BV_RADIUS) < 0.01);
+    BV_Predict('0.5 164.5 110', '0 0 0', '0 0 0');
+    BV_Assert("ball-never-lodges-above-pad", bv_landing_z == BV_RADIUS &&
+        bv_flight_time < BV_MAX_FLIGHT - 1);
     BV_Assert("post-overlap-can-move-away", !BV_EquipmentSweep('-4 160 60', '-30 160 60'));
+
+    // The pad is flat on the court faces, bellies outward, and tapers at its ends.
+    side = -1;
+    while (side <= 1)
+    {
+        start = '-40 0 28';
+        start_y = side * 162;
+        finish = start;
+        finish_x = 40;
+        BV_Assert("pad-face-stops-ball-at-its-surface", BV_EquipmentSweep(start, finish) &&
+            bv_equipment_kind == 2 && bv_equipment_normal_x < -0.999 &&
+            fabs(bv_equipment_position_x + BV_PAD_RADIUS + BV_RADIUS) < 0.01);
+        start = '0 0 28';
+        start_y = side * 200;
+        finish = start;
+        finish_y = side * 100;
+        BV_Assert("pad-belly-stops-ball-from-outside", BV_EquipmentSweep(start, finish) &&
+            bv_equipment_kind == 2 && bv_equipment_normal_y * side > 0.99 &&
+            fabs(bv_equipment_position_y * side - 171.8) < 0.05);
+        BV_Assert("pad-net-side-stops-ball", BV_EquipmentSweep(finish, start) &&
+            bv_equipment_kind == 2 && bv_equipment_normal_y * side < -0.99 &&
+            fabs(bv_equipment_position_y * side - 149.8) < 0.05);
+        start = '-40 0 58';
+        start_y = side * 170;
+        finish = start;
+        finish_x = 40;
+        BV_Assert("pad-taper-leaves-room-near-the-top", !BV_EquipmentSweep(start, finish));
+        start_z = 28;
+        finish_z = 28;
+        BV_Assert("pad-belly-fills-the-same-line-lower", BV_EquipmentSweep(start, finish) &&
+            bv_equipment_kind == 2);
+        start = '-6 0 28';
+        start_y = side * 162;
+        finish = start;
+        finish_x = -30;
+        BV_Assert("pad-overlap-can-move-away", !BV_EquipmentSweep(start, finish));
+        finish_x = -5;
+        BV_Assert("pad-overlap-cannot-sink-deeper", BV_EquipmentSweep(start, finish) &&
+            bv_equipment_fraction == 0 &&
+            fabs(bv_equipment_position_x + BV_PAD_RADIUS + BV_RADIUS) < 0.01);
+        start = '6 0 90';
+        start_y = side * 161;
+        finish = start;
+        finish_z = 40;
+        BV_Assert("pad-top-stops-descending-ball", BV_EquipmentSweep(start, finish) &&
+            bv_equipment_kind == 2 && bv_equipment_normal_z > 0.3 &&
+            bv_equipment_position_z > BV_PAD_TOP);
+        side = side + 2;
+    }
     BV_EquipmentSweep('0 160 200', '0 160 30');
     BV_Assert("post-crown-stops-high-speed-descent", bv_equipment_kind == 2 &&
         fabs(bv_equipment_position_z - BV_POST_HEIGHT - BV_RADIUS) < 0.01 &&
@@ -69,6 +170,30 @@ void(entity player) BV_RunNetTests =
         bv_ball.velocity_x < 0 && !bv_net_touched && !bv_antenna_touched);
     BV_Predict('-12 160 60', '1500 0 0', '0 0 0');
     BV_Assert("forecast-includes-post-rebound", bv_landing_x < -100 && !bv_predict_antenna);
+    BV_TestReset(player);
+    setorigin(bv_ball, '-12 163 28');
+    bv_ball.velocity = '1500 0 0';
+    bv_ball_state = BV_LIVE;
+    BV_BallStep(BV_STEP);
+    BV_Assert("live-pad-contact-is-a-rebound", bv_ball_state == BV_LIVE &&
+        bv_ball.velocity_x < 0 && bv_ball.origin_x < -BV_PAD_RADIUS - BV_RADIUS + 0.01 && !bv_net_touched);
+    BV_Predict('-12 163 28', '1500 0 0', '0 0 0');
+    BV_Assert("forecast-includes-pad-rebound", bv_landing_x < -12 && !bv_predict_antenna);
+
+    BV_RunPadSweepTests();
+
+    // Players meet the same pad through the map's player-only hull.
+    other_self = self;
+    self = player;
+    start = player.origin;
+    setorigin(player, '-40 182 24.1');
+    player.flags = player.flags | FL_ONGROUND;
+    BV_Assert("player-is-stopped-by-pad-belly", !walkmove(0, 40));
+    setorigin(player, '-40 188 24.1');
+    player.flags = player.flags | FL_ONGROUND;
+    BV_Assert("player-walks-clear-outside-pad", walkmove(0, 40));
+    setorigin(player, start);
+    self = other_self;
 
     bv_net_started = -1;
     BV_NetImpact('0 -90 60', '400 0 0');

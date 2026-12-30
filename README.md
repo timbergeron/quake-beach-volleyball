@@ -162,7 +162,7 @@ then springs back into shape as both hands extend.
 
 The athletes wear numbered, Norway-inspired blue and red kits, caps, and mirrored
 shields. The ball has curved panels and seams; the net has open cord geometry,
-padded posts, and tension fittings.
+sponsor tapes, roped posts, and red pads.
 
 | Athlete | Volleyball |
 | --- | --- |
@@ -170,7 +170,7 @@ padded posts, and tension fittings.
 
 | Court and net | Padding and hardware |
 | --- | --- |
-| ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the post padding, cord, and tension fittings](docs/screenshots/net-detail.png) |
+| ![The net, antennas, and clear court seen from the sideline](docs/net.png) | ![A close view of the net sign, post ropes, and red padding](docs/screenshots/net-detail.png) |
 
 The body and first-person hands each have **94 clips / 1024 poses**.
 [Athlete notes](docs/player.md) · [Hand notes](docs/hands.md) ·

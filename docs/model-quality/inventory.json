@@ -226,22 +226,22 @@
     },
     {
       "model": "bv_net.iqm",
-      "sha256": "a9bf6b716c4b7c7e06c160dd38260ef5986370332ec47ee1a6451f6780239060",
-      "bytes": 2000548,
-      "vertices": 32988,
-      "triangles": 56467,
+      "sha256": "0e6b332f3679857f2e09279c9493e96995a868e617cbb8649ed16bbeceddfb13",
+      "bytes": 2212796,
+      "vertices": 37585,
+      "triangles": 58831,
       "joints": 5,
       "frames": 37,
       "dimensions": [
-        7.19,
-        327.19,
+        9.01,
+        336.91,
         103.36
       ],
       "meshes": [
         {
           "name": "net",
-          "vertices": 32988,
-          "triangles": 56467,
+          "vertices": 37585,
+          "triangles": 58831,
           "skins": [
             "progs/bv_net"
           ]
@@ -251,7 +251,7 @@
         "progs/bv_net": {
           "width": 1024,
           "height": 1024,
-          "sha256": "910d61d5a6e27fdc7fde23bd7a5f5b7b64f11f97cc37a926fc70ae49a77facc2"
+          "sha256": "4341cc0e44e0d741ac965e436184dc3948bb9dfc08bd257ab659892bd386b29d"
         }
       }
     },

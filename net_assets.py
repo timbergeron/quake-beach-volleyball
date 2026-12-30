@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 timbergeron
-"""Build an original, regulation-sized beach net with real cords and fittings."""
+"""Build a regulation-sized beach net to match professional tour equipment.
+
+Proportions, rigging and wear follow match footage of the 2025 tour: slack
+knotted cords between white vinyl tapes, laced end tapes, striped antennas and
+slim posts inside red pillow pads.
+"""
 
 import argparse
 import math
@@ -10,7 +15,9 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from kit_texture import STROKES, smoothstep, stroke_distance
+import net_print
+from ball_print import coverage
+from kit_texture import over, smoothstep
 from player_assets import iqm_harness
 
 iqm_harness()
@@ -28,25 +35,49 @@ HALF_LENGTH = 8.5 * METRE / 2
 HALF_COURT = 4 * METRE
 POST_Y = HALF_COURT + METRE
 POST_HEIGHT = 2.55 * METRE
-POST_RADIUS = 0.11 * METRE
+POST_RADIUS = 1.8  # A round stand-in for the 10 cm square post in collisions.
 ANTENNA_X = 0.24
 ANTENNA_Y = HALF_COURT + 0.16
 ANTENNA_RADIUS = 0.005 * METRE
 ANTENNA_TOP = TOP + 0.8 * METRE
-BAND = 0.1 * METRE
+BAND = 0.075 * METRE
 SIDE_BAND = 0.05 * METRE
-CORD_RADIUS = 0.0027 * METRE
+CORD_RADIUS = 0.0021 * METRE
 CELL = 0.1 * METRE
+COLUMNS = 86
+# Nine cords cross between the tapes; none of them runs along a tape's edge.
+ROWS = tuple(TOP - BAND - (0.03 + 0.0975 * i) * METRE for i in range(9))
+PAD_TOP = 2.0 * METRE
+# Collision shape of a pad: a convex outline of (away from the court, height)
+# points, rounded by PAD_RADIUS. physics.qc holds the same numbers.
+PAD_RADIUS = 4.1
+PAD_OUTLINE = ((-2, 4.1), (1.2, 4.1), (3.1, 14), (4.3, 28), (3.4, 46), (0.8, 59.9), (-1.8, 59.9), (-2.7, 28))
+WRAP = (2.11 * METRE, 2.29 * METRE)
+# The wrap's collision capsule: radius, then the heights of its two ends.
+WRAP_CAPSULE = (3.5, 70, 70.8)
 TEXTURE_SIZE = 1024
 SHADER = "progs/bv_net"
 # Six decay poses for each of three impact locations, from either side.
 PULSE = (0.7, 1.0, 0.25, -0.28, 0.12, 0.0)
 FRAME_COUNT = 1 + 3 * 2 * len(PULSE)
 FLEX = 2.4  # Peak travel of the cloth at an impact, in units.
-CORD_SIDES = 8
-REGIONS = {"canvas": (0, 0, 512, 512), "cord": (512, 0, 1024, 256),
-           "metal": (512, 256, 1024, 512), "padding": (0, 512, 512, 1024),
-           "red": (512, 512, 1024, 768), "white": (512, 768, 1024, 1024)}
+CORD_SIDES = 5
+REGIONS = {"padding": (0, 0, 480, 480), "canvas": (512, 0, 1024, 128),
+           "vbtv": (512, 128, 1024, 256), "fivb": (512, 256, 768, 384), "tour": (768, 256, 1024, 384),
+           "mikasa": (512, 384, 896, 512), "webbing": (896, 384, 1024, 512),
+           "sign": (0, 512, 384, 704), "rope": (384, 512, 512, 704), "yellow": (512, 512, 640, 768),
+           "cord": (640, 512, 896, 768), "metal": (896, 512, 1024, 640), "black": (896, 640, 1024, 768),
+           "vinyl": (0, 704, 256, 960), "post": (256, 704, 512, 960), "foam": (0, 960, 512, 1024),
+           "red": (512, 768, 768, 960), "white": (768, 768, 1024, 960)}
+# Texels sampled around the middle of a region by parts a few millimetres wide.
+FOOTPRINTS = {"cord": (8, 32), "rope": (16, 48), "metal": (32, 32), "black": (32, 32),
+              "red": (32, 32), "white": (32, 32), "foam": (32, 16), "yellow": (64, 128)}
+# Texels repeated around parts that use their whole region. Wide margins keep
+# the red pad out of the white tapes when a distant net uses small mip levels.
+MARGINS = {"canvas": (32, 12), **dict.fromkeys(("padding", "webbing", *net_print.STICKERS), (12, 12))}
+# Stickers read left to right on both faces: name and place from the left end.
+TOP_STICKERS = (("vbtv", -2.4), ("mikasa", -0.8), ("vbtv", 0.8), ("mikasa", 2.4))
+BOTTOM_STICKERS = (("tour", -2.4), ("tour", -0.8), ("fivb", 0), ("tour", 0.8), ("tour", 2.4))
 
 
 def add(a, b):
@@ -80,14 +111,14 @@ def uv(material, u, v):
     # a millimetre-scale cord chooses distant mip levels that average other
     # materials into it, making the far net flicker pale. Sample an interior
     # patch so filtering stays inside the intended material at playing range.
-    if material in ("canvas", "cord", "metal", "red", "white"):
-        footprint = {"canvas": (64, 64), "cord": (8, 32)}
-        width, height = footprint.get(material, (32, 32))
+    if material in FOOTPRINTS:
+        width, height = FOOTPRINTS[material]
         return (((x0 + x1) / 2 + (u - 0.5) * width) / TEXTURE_SIZE,
                 ((y0 + y1) / 2 + (v - 0.5) * height) / TEXTURE_SIZE)
     # Insets prevent filtering from pulling another material into an edge.
-    return ((x0 + 2 + u * (x1 - x0 - 4)) / TEXTURE_SIZE,
-            (y0 + 2 + v * (y1 - y0 - 4)) / TEXTURE_SIZE)
+    across, down = MARGINS.get(material, (2, 2))
+    return ((x0 + across + u * (x1 - x0 - 2 * across)) / TEXTURE_SIZE,
+            (y0 + down + v * (y1 - y0 - 2 * down)) / TEXTURE_SIZE)
 
 
 @dataclass
@@ -125,6 +156,8 @@ class Assembly:
             surface.triangles.append((offset + a, offset + b, offset + c))
 
     def tube(self, name, points, radius, material, sides=8, moving=False, caps=False):
+        # One radius for the whole length, or one per point for knots.
+        radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(points)
         vertices, normals, coords, triangles = [], [], [], []
         for i, point in enumerate(points):
             tangent = unit(sub(points[min(i + 1, len(points) - 1)], points[max(0, i - 1)]))
@@ -134,7 +167,7 @@ class Assembly:
             for j in range(sides + 1):
                 angle = math.tau * j / sides
                 normal = add(mul(u, math.cos(angle)), mul(v, math.sin(angle)))
-                vertices.append(add(point, mul(normal, radius)))
+                vertices.append(add(point, mul(normal, radii[i])))
                 normals.append(normal)
                 coords.append(uv(material, j / sides, i % 2))
         for i in range(len(points) - 1):
@@ -156,33 +189,82 @@ class Assembly:
                 triangles.extend((centre, centre + j + 1, centre + j + 2) for j in range(sides))
         self.append(name, vertices, normals, coords, triangles, moving)
 
-    def ribbon(self, name, start, end, width, material="canvas", moving=False):
-        # Bevelled cloth, including front/back faces and sewn folded edges.
-        tangent = unit(sub(end, start))
-        across = unit(cross((1, 0, 0), tangent))
-        edge = width / 2
-        bevel = min(0.06, width / 8)
-        section = ((0.12, -edge + bevel), (0.12, edge - bevel),
-                   (0.06, edge), (-0.06, edge), (-0.12, edge - bevel),
-                   (-0.12, -edge + bevel), (-0.06, -edge), (0.06, -edge))
+    def surface(self, name, position, us, vs, coord, outward, moving=False):
+        """A smooth sheet through position(u, v), lit on the side outward(point) faces."""
         vertices, normals, coords, triangles = [], [], [], []
-        steps = max(1, math.ceil(math.sqrt(dot(sub(end, start), sub(end, start))) / CELL))
+        step = 1e-3
+        for v in vs:
+            for u in us:
+                point = position(u, v)
+                along = sub(position(u + step, v), position(u - step, v))
+                up = sub(position(u, v + step), position(u, v - step))
+                normal = unit(cross(along, up))
+                vertices.append(point)
+                normals.append(normal if dot(normal, outward(point)) > 0 else mul(normal, -1))
+                coords.append(coord(u, v))
+        width = len(us)
+        for i in range(len(vs) - 1):
+            for j in range(width - 1):
+                a = i * width + j
+                b = a + width
+                triangles.extend(((a, b, a + 1), (a + 1, b, b + 1)))
+        self.append(name, vertices, normals, coords, triangles, moving)
+
+    def extrude(self, name, section, stations, coord, moving=False):
+        """Run a closed (x, z) section along Y; coord(station, x, z) maps it."""
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(section, section[1:] + section[:1]))
+        vertices, normals, coords, triangles = [], [], [], []
+        sides = len(section)
+        for i, y in enumerate(stations):
+            for j, (x, z) in enumerate(section):
+                before, after = section[j - 1], section[(j + 1) % sides]
+                run = unit((after[0] - before[0], 0, after[1] - before[1]))
+                vertices.append((x, y, z))
+                normals.append((run[2], 0, -run[0]) if area > 0 else (-run[2], 0, run[0]))
+                coords.append(coord(i, x, z))
+        for i in range(len(stations) - 1):
+            for j in range(sides):
+                a, c = i * sides + j, i * sides + (j + 1) % sides
+                triangles.extend(((a, a + sides, c), (c, a + sides, c + sides)))
+        for end, facing in ((0, stations[0] - stations[-1]), (len(stations) - 1, stations[-1] - stations[0])):
+            offset = len(vertices)
+            for x, z in section:
+                vertices.append((x, stations[end], z))
+                normals.append((0, math.copysign(1, facing), 0))
+                coords.append(coord(end, x, z))
+            # The sections are thin strips folded back on themselves.
+            for j in range(sides // 2 - 1):
+                a, b, c, d = j, j + 1, sides - 2 - j, sides - 1 - j
+                triangles.extend(((offset + a, offset + b, offset + c), (offset + a, offset + c, offset + d)))
+        self.append(name, vertices, normals, coords, triangles, moving)
+
+    def webbing(self, y, low, high, width, depth):
+        """A flat upright strap sewn over both tapes."""
+        bevel = 0.06
+        half = width / 2
+        section = ((depth, half - bevel), (depth, bevel - half), (depth - bevel, -half), (bevel - depth, -half),
+                   (-depth, bevel - half), (-depth, half - bevel), (bevel - depth, half), (depth - bevel, half))
+        steps = 14
+        vertices, normals, coords, triangles = [], [], [], []
         for i in range(steps + 1):
-            centre = add(start, mul(sub(end, start), i / steps))
-            for x, height in section:
-                vertices.append(add(centre, add((x, 0, 0), mul(across, height))))
-                normal = unit(add((x / 0.12, 0, 0), mul(across, height / edge)))
-                # Flat faces need flat normals; corner shoulders remain rounded.
-                if abs(x) == 0.12:
-                    normal = (1 if x > 0 else -1, 0, 0)
-                normals.append(normal)
-                coords.append(uv(material, i % 2, (height + edge) / width))
+            z = low + (high - low) * i / steps
+            for x, across in section:
+                vertices.append((x, y + across, z))
+                normals.append((math.copysign(1, x), 0, 0) if abs(x) == depth else
+                               unit((x, math.copysign(depth, across), 0)))
+                coords.append(uv("webbing", across / width + 0.5, i % 2))
         for i in range(steps):
             for j in range(8):
                 a, c = i * 8 + j, i * 8 + (j + 1) % 8
-                b, d = a + 8, c + 8
-                triangles.extend(((a, b, c), (c, b, d)))
-        self.append(name, vertices, normals, coords, triangles, moving)
+                triangles.extend(((a, a + 8, c), (c, a + 8, c + 8)))
+        for end, facing in ((0, -1), (steps, 1)):
+            offset = len(vertices)
+            for j in range(8):
+                vertices.append(vertices[end * 8 + j])
+                normals.append((0, 0, facing))
+                coords.append(coords[end * 8 + j])
+            triangles.extend((offset, offset + j, offset + j + 1) for j in range(1, 7))
+        self.append("webbing", vertices, normals, coords, triangles, moving=True)
 
     def torus(self, name, centre, axis, major, minor, material="metal", rings=32, sides=12):
         axis = unit(axis)
@@ -205,89 +287,296 @@ class Assembly:
         self.append(name, vertices, normals, coords, triangles)
 
 
-def padded_post(mesh, y):
-    # A capsule silhouette: no square timber and no exposed sharp post tops.
-    profile = []
-    for i in range(1, 13):
-        angle = -math.pi / 2 + i * math.pi / 24
-        profile.append((POST_RADIUS + POST_RADIUS * math.sin(angle),
-                        POST_RADIUS * math.cos(angle), math.sin(angle), math.cos(angle)))
-    for i in range(1, 13):
-        profile.append((POST_RADIUS + (POST_HEIGHT - 2 * POST_RADIUS) * i / 12, POST_RADIUS, 0, 1))
-    for i in range(1, 12):
-        angle = i * math.pi / 24
-        profile.append((POST_HEIGHT - POST_RADIUS + POST_RADIUS * math.sin(angle),
-                        POST_RADIUS * math.cos(angle), math.sin(angle), math.cos(angle)))
-    sides = 48
-    vertices, normals, coords, triangles = [], [], [], []
-    for z, radius, nz, nr in profile:
-        for j in range(sides + 1):
-            # A quarter turn puts the pad's lettering toward both courts.
-            angle = math.tau * (j / sides - 0.25)
-            vertices.append((radius * math.cos(angle), y + radius * math.sin(angle), z))
-            normals.append((nr * math.cos(angle), nr * math.sin(angle), nz))
-            coords.append(uv("padding", j / sides, z / POST_HEIGHT))
-    for i in range(len(profile) - 1):
-        for j in range(sides):
-            a = i * (sides + 1) + j
-            b = a + sides + 1
-            triangles.extend(((a, b, a + 1), (a + 1, b, b + 1)))
-    for end, z, normal in ((0, 0, (0, 0, -1)), (len(profile) - 1, POST_HEIGHT, (0, 0, 1))):
-        centre = len(vertices)
-        vertices.append((0, y, z))
-        normals.append(normal)
-        coords.append(uv("padding", 0.5, z / POST_HEIGHT))
-        triangles.extend((centre, end * (sides + 1) + j, end * (sides + 1) + j + 1) for j in range(sides))
-    mesh.append("padded_posts", vertices, normals, coords, triangles)
-    # Canvas retaining collars sit flush against the pad.
-    for z in (BAND, BOTTOM + BAND / 2, TOP - BAND / 2):
-        mesh.torus("pad_collars", (0, y, z), (0, 0, 1), POST_RADIUS + 0.015, 0.06, "canvas", rings=48)
+def scatter(*key):
+    """A repeatable value from -1 to 1 for slack and wear."""
+    value = 2166136261
+    for part in key:
+        value = ((value ^ (part + 1009)) * 16777619) & 0xffffffff
+        value ^= value >> 15
+    return value / 0x7fffffff - 1
+
+
+def knot(column, row):
+    """Where two cords are tied: near the regular grid, never quite on it."""
+    return (0, -HALF_LENGTH + column * CELL + 0.13 * scatter(column, row, 1),
+            ROWS[row] + 0.07 * scatter(column, row, 2) + 0.05 * math.sin(column * 0.37 + row))
+
+
+def cords(mesh):
+    swell = [CORD_RADIUS, CORD_RADIUS * 1.75, CORD_RADIUS]
+    low, high = BOTTOM + BAND, TOP - BAND
+    # The outermost cords run inside the end tapes.
+    for column in range(1, COLUMNS - 1):
+        y = -HALF_LENGTH + column * CELL
+        # Loose tails tuck into the tapes at a slant.
+        points, radii = [(0, y + 0.2 * scatter(column, 20), high + 0.2)], [CORD_RADIUS]
+        for row in range(len(ROWS)):
+            x, ky, kz = knot(column, row)
+            if row:
+                before = points[-1]
+                slack = 0.1 * scatter(column, row, 3)
+                points.append((0.03 * scatter(column, row, 4), (before[1] + ky) / 2 + slack, (before[2] + kz) / 2))
+                radii.append(CORD_RADIUS)
+            points += [(x, ky, kz + 0.17), (x, ky, kz), (x, ky, kz - 0.17)]
+            radii += swell
+        points.append((0, y + 0.24 * scatter(column, 21), low - 0.2))
+        radii.append(CORD_RADIUS)
+        mesh.tube("vertical_cords", points, radii, "cord", sides=CORD_SIDES, moving=True)
+    for row in range(len(ROWS)):
+        points = []
+        for column in range(COLUMNS):
+            here = knot(column, row)
+            if column:
+                before = points[-1]
+                sag = 0.05 + 0.06 * abs(scatter(column, row, 5))
+                points.append((0.03 * scatter(column, row, 6), (before[1] + here[1]) / 2, (before[2] + here[2]) / 2 - sag))
+            points.append(here)
+        points[0] = (0, -HALF_LENGTH + 0.2, points[0][2])
+        points[-1] = (0, HALF_LENGTH - 0.2, points[-1][2])
+        mesh.tube("horizontal_cords", points, CORD_RADIUS, "cord", sides=4, moving=True)
+
+
+# Half of the tape's cross-section, from its open edge to the roll over the
+# cable: distance from the net's plane, then height above the open edge.
+TAPE = ((0.03, 0), (0.1, 0.05), (0.1, 1.72), (0.125, 1.88), (0.165, 2.08), (0.15, 2.26), (0.08, 2.37))
+
+
+def tapes(mesh):
+    # Four cells of cloth per tile, mirrored end to end so it never jumps.
+    marks = [*range(0, COLUMNS - 1, 4), COLUMNS - 1]
+    stations = [-HALF_LENGTH + i * CELL for i in marks]
+    for base, sense, stickers in ((TOP - BAND, 1, TOP_STICKERS), (BOTTOM + BAND, -1, BOTTOM_STICKERS)):
+        rolled = base + sense * BAND
+        front = [(x, base + sense * z) for x, z in TAPE] + [(0.02, rolled)]
+        section = front + [(-x, z) for x, z in reversed(front)]
+        mesh.extrude("horizontal_bands", section, stations, lambda i, x, z, b=base: uv(
+            "canvas", abs((marks[i] + 4) % 8 - 4) / 4, 1 - abs(z - b) / BAND))
+        for face in (-1, 1):
+            for index, (name, place) in enumerate(stickers):
+                sticker(mesh, name, place * METRE, base, sense, face, curl=name == "tour" and index % 2 == 0)
+
+
+def sticker(mesh, name, place, base, sense, face, curl):
+    """Vinyl that follows the tape and its roll; old ones lift at a corner."""
+    width = net_print.STICKERS[name][0] / 100 * METRE
+    profile = sorted((base + sense * z, x) for x, z in TAPE)
+    low, high = profile[0][0], profile[-1][0]
+
+    def position(u, v):
+        z = low + (high - low) * v
+        for (z0, x0), (z1, x1) in zip(profile, profile[1:]):
+            if z <= z1 or (z1, x1) == profile[-1]:
+                x = x0 + (x1 - x0) * (z - z0) / (z1 - z0)
+                break
+        lift = max(0, 0.35 - u + (v - 1) * 0.6) if curl else 0
+        # From -X, +Y is on the viewer's left.
+        return face * (x + 0.02 + 2.2 * lift * lift), face * (place + (u - 0.5) * width), z
+
+    us = [i / 8 for i in range(9)] if curl else [0, 1]
+    vs = [(z - low) / (high - low) for z, _ in profile]
+    mesh.surface("stickers", position, us, vs, lambda u, v: uv(name, u, 1 - v), lambda p: (face, 0, 0))
+
+
+def rounded(angle, halves, power):
+    """Radius of a squared-off ellipse; halves are +side, -side and across."""
+    c, s = math.cos(angle), math.sin(angle)
+    return (abs(c / halves[0 if c > 0 else 1]) ** power + abs(s / halves[2]) ** power) ** (-1 / power)
+
+
+def opening(height):
+    """Half-width in metres of the eye cut in a pad for the lower ropes."""
+    t = (height - 1.29) / 0.2
+    return 0.024 * math.sin(math.pi * t) ** 0.8 if 0 < t < 1 else 0
+
+
+def pad_radius(angle, height):
+    """The pad in metres. Angle 0 faces the net, where its two halves meet."""
+    t = height / 2.0
+    belly = math.sin(math.pi * min(1, max(0, t)) ** 0.9)
+    radius = rounded(angle, (0.185 + 0.03 * belly, 0.13 + 0.135 * belly, 0.105 + 0.032 * belly), 2.5)
+    seam = math.exp(-(angle / 0.13) ** 2)
+    folds = (math.sin(5 * angle + 9 * height) * math.sin(3.1 * height + 2 * angle)
+             + 0.5 * math.sin(9 * angle - 17 * height))
+    return radius - seam * (0.012 + 0.9 * opening(height)) + 0.005 * folds * (1 - seam)
+
+
+def pad(mesh, side):
+    centre = side * POST_Y
+
+    def around(angle, height, radius):
+        # Angle 0 points along the net toward the court.
+        return (radius * METRE * math.sin(angle), centre - side * radius * METRE * math.cos(angle), height * METRE)
+
+    def position(s, height):
+        angle = math.pi * (0.35 * s + 0.65 * s ** 3)
+        # Both halves stand proud of the seam along the open top.
+        crest = 1 + 0.02 * smoothstep(1.7, 2, height) * (abs(math.sin(angle)) - 0.6 * math.exp(-(angle / 0.2) ** 2))
+        # The hems tuck in at either end.
+        tuck = 1 - 0.1 * smoothstep(1.955, 2, height) - 0.08 * smoothstep(0.075, 0.02, height)
+        return around(angle, height * crest, pad_radius(angle, height) * tuck)
+
+    us = [i / 18 - 1 for i in range(37)]
+    vs = [0.02, 0.045, 0.08] + [0.16 + i * 0.1 for i in range(11)] + [1.22, 1.27, 1.3, 1.34, 1.39, 1.44, 1.48, 1.52,
+          1.6, 1.7, 1.8, 1.88, 1.94, 1.97, 1.985, 2.0]
+    axis = lambda p: (p[0], p[1] - centre, 0)
+    mesh.surface("padding", position, us, vs, lambda s, h: uv(
+        "padding", 0.5 + (0.35 * s + 0.65 * s ** 3) / 2, 1 - h / 2), axis)
+    # Foam closes the gap between the cover and the post at either end.
+    for height, inner in ((2.0, 1.97), (0.02, 0.03)):
+        mesh.surface("pad_foam", lambda s, t: tuple(
+            a + (b - a) * t for a, b in zip(position(s, height), around(math.pi * (0.35 * s + 0.65 * s ** 3), inner, 0.03))),
+            us, [0, 1], lambda s, t: uv("foam", (s + 1) / 2, t), lambda p, z=height: (0, 0, z - 1))
+
+
+def ring(mesh, name, centre, halves, power, levels, material, sides=32, caps=True):
+    """An upright rounded-square sleeve; levels are (height, scale) pairs."""
+    def position(turn, level):
+        index = min(len(levels) - 2, max(0, int(level)))
+        (z0, k0), (z1, k1) = levels[index], levels[index + 1]
+        t = level - index
+        angle = math.tau * turn
+        radius = rounded(angle, halves, power) * (k0 + (k1 - k0) * t)
+        return radius * math.sin(angle), centre - radius * math.cos(angle), z0 + (z1 - z0) * t
+    low, high = levels[0][0], levels[-1][0]
+    turns = [i / sides for i in range(sides + 1)]
+    mesh.surface(name, position, turns, range(len(levels)), lambda u, i: uv(
+        material, u, 1 - (levels[round(i)][0] - low) / (high - low)), lambda p: (p[0], p[1] - centre, 0))
+    if caps:
+        for level, z in ((0, low), (len(levels) - 1, high)):
+            rim = [position(turn, level) for turn in turns]
+            mesh.append(name, [(0, centre, z)] + rim, [(0, 0, math.copysign(1, z - (low + high) / 2))] * (len(rim) + 1),
+                        [uv(material, 0.5, 0.5)] * (len(rim) + 1), [(0, i + 1, i + 2) for i in range(sides)])
+
+
+def box(mesh, name, low, high, material):
+    for axis in range(3):
+        for value, facing in ((low[axis], -1), (high[axis], 1)):
+            a, b = [i for i in range(3) if i != axis]
+            corners = []
+            for s, t in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                point = [0, 0, 0]
+                point[axis] = value
+                point[a], point[b] = (low[a], high[a])[s], (low[b], high[b])[t]
+                corners.append(tuple(point))
+            normal = tuple(facing if i == axis else 0 for i in range(3))
+            mesh.append(name, corners, [normal] * 4, [uv(material, s, t) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))],
+                        [(0, 1, 2), (0, 2, 3)])
+
+
+def post(mesh, side):
+    centre, half = side * POST_Y, 0.05 * METRE
+    net = lambda distance: centre - side * distance
+    ring(mesh, "posts", centre, (half, half, half), 7, ((0, 1), (POST_HEIGHT - 0.3, 1), (POST_HEIGHT - 0.08, 0.95),
+                                                       (POST_HEIGHT, 0.82)), "post")
+    pad(mesh, side)
+    low, high = WRAP
+    ring(mesh, "wraps", centre, (0.118 * METRE, 0.118 * METRE, 0.1 * METRE), 4.5,
+         ((low, 0.88), (low + 0.35, 0.93), (low + 3, 0.97), (high - 0.3, 1.0), (high, 0.96)), "vinyl", sides=40)
+    # The height adjuster rides on one face, above the upper wrap.
+    rail = -side
+    box(mesh, "adjusters", (min(rail * half, rail * 2.7), centre - 0.62, high - 1.6),
+        (max(rail * half, rail * 2.7), centre + 0.62, TOP + 1.5), "metal")
+
+    # The upper cord doubles back from the net and is lashed around the post.
+    lash = TOP - 1.35
+    winding = []
+    for i in range(3 * 16 + 1):
+        angle = math.tau * i / 16
+        radius = rounded(angle, (half, half, half), 5) + 0.16
+        winding.append((radius * math.sin(angle), centre - side * radius * math.cos(angle),
+                        lash + 0.29 * i / 16 + 0.1 * math.sin(angle * 0.5)))
+    mesh.tube("ropes", winding, 0.15, "rope", sides=6, caps=True)
+    corner = side * (HALF_LENGTH - 0.35)
+    for x, start, end in ((0.16, TOP - 0.5, lash + 0.72), (-0.16, TOP - 1.7, lash)):
+        middle = ((side * HALF_LENGTH + net(half)) / 2, (start + end) / 2 - 0.08)
+        mesh.tube("ropes", [(x, corner, start), (x, *middle), (x * 0.5, net(half + 0.1), end)], 0.13, "rope", sides=6, caps=True)
+    # A bight of the same rope holds the corner of the net.
+    mesh.torus("ropes", (0, side * (HALF_LENGTH - 0.1), TOP - 1.1), (1, 0, 0), 0.62, 0.14, "rope", rings=16, sides=6)
+    # Cam cleat with a loop of spare rope hung over it.
+    for face in (-1, 1):
+        if face == rail:
+            continue
+        x = face * (half + 0.2)
+        box(mesh, "cleats", (min(face * half, face * (half + 0.45)), centre - 0.5, lash - 1.95),
+            (max(face * half, face * (half + 0.45)), centre + 0.5, lash - 0.75), "black")
+        loop = [(x + face * 0.3 * math.sin(math.pi * i / 12), centre + 0.75 * math.cos(math.pi * i / 12),
+                 lash - 0.1 - 2.25 * math.sin(math.pi * i / 12)) for i in range(13)]
+        mesh.tube("ropes", loop, 0.14, "rope", sides=6, caps=True)
+
+    # Two lower ropes disappear through the eye in the pad.
+    for x, start, end in ((0.12, BOTTOM + 1.5, 1.425 * METRE), (-0.12, BOTTOM + 0.5, 1.385 * METRE)):
+        mesh.tube("ropes", [(x, corner, start), (x, net(4), end)], 0.13, "rope", sides=6, caps=True)
+    flag(mesh, side)
+    sign(mesh, side, centre)
+    # A loose tie hangs from the wrap.
+    mesh.tube("ropes", [(1.2, net(3.7), low + 0.25), (1.5, net(4.0), low - 0.25), (1.4, net(4.1), low - 0.9)],
+              0.06, "rope", sides=5, caps=True)
+
+
+def flag(mesh, side):
+    """A folded yellow strap over the lower ropes keeps players off them."""
+    y = side * (HALF_LENGTH + 2.4)
+    hang = [(0.62, 42.5), (0.5, 44.4), (0.4, 46.2), (0.3, 47.5), (0.12, 47.95), (-0.12, 47.95), (-0.3, 47.5),
+            (-0.38, 46.2), (-0.36, 44.6), (-0.3, 43.4)]
+    inner = [(0.52, 42.5), (0.4, 44.4), (0.3, 46.2), (0.2, 47.4), (0.07, 47.82), (-0.07, 47.82), (-0.2, 47.4),
+             (-0.28, 46.2), (-0.26, 44.6), (-0.2, 43.4)]
+    # A slit splits it into two tails of unequal width.
+    for low, high in ((-2.1, 0.35), (0.45, 2.1)):
+        stations = [y + low, y + high]
+        mesh.extrude("flags", hang + inner[::-1], stations, lambda i, x, z: uv("yellow", i, (48 - z) / 5.6))
+
+
+def sign(mesh, side, centre):
+    """The printed board tied between the end of the net and the post."""
+    width, height = (METRE * size / 100 for size in net_print.STICKERS["sign"])
+    near, top = HALF_LENGTH + 0.35, 2.36 * METRE
+    middle = side * (near + width / 2)
+    for face in (-1, 1):
+        mesh.surface("signs", lambda u, v: (face * 0.05 + 0.22 * math.sin(math.pi * u), middle + face * (u - 0.5) * width,
+                                            top - height * (1 - v)),
+                     [i / 6 for i in range(7)], [0, 1], lambda u, v: uv("sign", u, 1 - v), lambda p: (face, 0, 0))
+    far = side * (near + width - 0.25)
+    for start, end in (((0, far, top - 0.2), (0.3, centre - side * 1.6, TOP - 1.2)),
+                       ((0, far, top - height + 0.25), (0.9, centre - side * 3.6, WRAP[0] + 0.4)),
+                       ((0, side * (near + 0.25), top - 0.2), (0, side * (HALF_LENGTH - 0.3), TOP - 1.9)),
+                       ((0, side * (near + 0.25), top - height + 0.25), (0, side * (HALF_LENGTH - 0.8), top - height + 0.1))):
+        mesh.tube("ropes", [start, end], 0.055, "rope", sides=5)
+
+
+def antenna(mesh, side):
+    """Striped from end to end: white above the tape, red below it and at the tip."""
+    # Opposite faces of the net carry the two antenna rods.
+    x, y = side * ANTENNA_X, side * ANTENNA_Y
+    stripes = round((ANTENNA_TOP - BOTTOM) / CELL)
+    for stripe in range(stripes):
+        z = ANTENNA_TOP - stripe * CELL
+        mesh.tube("antenna_stripes", [(x, y, z - CELL), (x, y, z)], ANTENNA_RADIUS,
+                  "red" if stripe % 2 == 0 else "white", sides=16, caps=stripe in (0, stripes - 1))
+    for z, reach, thick, material in ((TOP - 0.12, 0.07, 0.11, "red"), (TOP + 0.75, 0.03, 0.08, "white"),
+                                      (TOP - BAND - 0.35, 0.05, 0.05, "rope"), (BOTTOM + 0.35, 0.06, 0.08, "rope"),
+                                      (BOTTOM + BAND + 0.3, 0.05, 0.05, "rope")):
+        mesh.torus("antenna_ties", (x, y, z), (0, 0, 1), ANTENNA_RADIUS + reach, thick, material, rings=16, sides=6)
 
 
 def net_mesh():
     mesh = Assembly()
-    low, high = BOTTOM + BAND, TOP - BAND
-    for column in range(86):
-        y = -HALF_LENGTH + column * CELL
-        points = [(0, y, low + i * CELL) for i in range(9)]
-        mesh.tube("vertical_cords", points, CORD_RADIUS, "cord", sides=CORD_SIDES, moving=True)
-    for row in range(9):
-        z = low + row * CELL
-        # Offset crossing strands slightly to give the mesh a woven surface.
-        points = [(0.035, -HALF_LENGTH + i * CELL, z) for i in range(86)]
-        mesh.tube("horizontal_cords", points, CORD_RADIUS, "cord", sides=CORD_SIDES, moving=True)
-    for z in (BOTTOM + BAND / 2, TOP - BAND / 2):
-        mesh.ribbon("horizontal_bands", (0, -HALF_LENGTH, z), (0, HALF_LENGTH, z), BAND)
+    cords(mesh)
+    tapes(mesh)
     for side in (-1, 1):
         # Side bands lie inside the court edge; antennas sit at their outer edge.
-        y = side * (HALF_COURT - SIDE_BAND / 2)
-        mesh.ribbon("side_bands", (0, y, BOTTOM), (0, y, TOP), SIDE_BAND, moving=True)
-        mesh.ribbon("end_bindings", (0, side * (HALF_LENGTH - 0.24), BOTTOM),
-                    (0, side * (HALF_LENGTH - 0.24), TOP), 0.48, moving=True)
-        padded_post(mesh, side * POST_Y)
-        for z in (BOTTOM + BAND / 2, TOP - BAND / 2):
-            net_y = side * (HALF_LENGTH - 0.8)
-            post_y = side * (POST_Y - POST_RADIUS)
-            mesh.tube("tension_cords", [(0, side * HALF_LENGTH, z), (0, post_y, z)],
-                      0.055, "cord", sides=12)
-            for x in (-0.15, 0.15):
-                mesh.torus("eyelets", (x, net_y, z), (1, 0, 0), 0.24, 0.055)
-            for position in (net_y, post_y):
-                mesh.torus("anchor_eyes", (0, position, z), (1, 0, 0), 0.26, 0.065)
-            centre = side * (HALF_LENGTH + POST_Y - POST_RADIUS) / 2
-            mesh.tube("turnbuckles", [(0, centre - 0.65, z), (0, centre + 0.65, z)],
-                      0.17, "metal", sides=32, caps=True)
-        # Opposite faces of the net carry the two antenna rods.
-        x, y = side * ANTENNA_X, side * ANTENNA_Y
-        mesh.tube("antenna_base", [(x, y, BOTTOM), (x, y, TOP)],
-                  ANTENNA_RADIUS, "white", sides=32, caps=True)
-        for stripe in range(8):
-            z = TOP + stripe * CELL
-            mesh.tube("antenna_stripes", [(x, y, z), (x, y, z + CELL)], ANTENNA_RADIUS,
-                      "red" if stripe % 2 == 0 else "white", sides=32, caps=stripe == 7)
-        for z in (BOTTOM + 1.2, TOP - 1.2):
-            mesh.torus("antenna_clips", (x, y, z), (0, 0, 1), ANTENNA_RADIUS + 0.035,
-                       0.045, "metal", rings=24, sides=10)
+        mesh.webbing(side * (HALF_COURT - SIDE_BAND / 2), BOTTOM - 0.22, TOP + 0.02, SIDE_BAND, 0.21)
+        inner = HALF_LENGTH - SIDE_BAND
+        mesh.webbing(side * (HALF_LENGTH - SIDE_BAND / 2 + 0.02), BOTTOM, TOP + 0.02, SIDE_BAND, 0.21)
+        # Each cross cord is laced a third of the way over the end tape.
+        for z in (*ROWS, BOTTOM + 1.2, TOP - 1.2):
+            for face in (-1, 1):
+                mesh.tube("lacing", [(face * 0.1, side * (inner - 0.12), z), (face * 0.235, side * (inner + 0.05), z),
+                                     (face * 0.235, side * (inner + 0.42), z), (face * 0.235, side * (inner + 0.5), z),
+                                     (face * 0.235, side * (inner + 0.58), z)],
+                          [CORD_RADIUS, CORD_RADIUS, CORD_RADIUS, CORD_RADIUS * 1.9, CORD_RADIUS], "cord",
+                          sides=CORD_SIDES, moving=True)
+        antenna(mesh, side)
+        post(mesh, side)
     return mesh
 
 
@@ -296,7 +585,8 @@ def sway(vertex, moving):
     if not moving:
         return 0, 0, 0
     y, z = vertex[1], vertex[2]
-    vertical = math.sin(math.pi * max(0, min(1, (z - BOTTOM) / (TOP - BOTTOM))))
+    # The cables hold both tapes still; only the mesh between them gives.
+    vertical = math.sin(math.pi * max(0, min(1, (z - BOTTOM - BAND) / (TOP - BOTTOM - 2 * BAND))))
     return tuple(math.exp(-((y - centre) / 62) ** 2) * vertical for centre in (-90, 0, 90))
 
 
@@ -323,39 +613,122 @@ def net_model():
     return add_cull_bounds(Model(joints, [merge("net", [SHADER], parts)], frames, 12.5))
 
 
-def pad_colour(x, y, pebble):
-    """Pebbled marine-grade blue vinyl with yellow bands and crisp BEACH lettering."""
-    # Subtle foam-wrap sheen + fine vinyl leatherette pebble texture.
-    tone = 1.0 + 0.028 * math.sin(x * 0.045) + pebble * 0.016
-    colour = (22 * tone, 72 * tone, 138 * tone)
-    # Yellow sponsor-free court bands with crisp white borders & heat-welded seam groove.
-    for band_lo, band_hi in ((58, 92), (420, 454)):
-        if band_lo <= y < band_hi:
-            if y in (band_lo, band_hi - 1):
-                return 198 * tone, 158 * tone, 30 * tone
-            return 244 * tone, 196 * tone, 38 * tone
-        if band_lo - 4 <= y < band_hi + 4:
-            if y in (band_lo - 4, band_hi + 3):
-                return 16 * tone, 52 * tone, 102 * tone
-            return 234 * tone, 237 * tone, 236 * tone
-    # The pad is far taller than it is round, so letters stretch across x.
-    around = (x / 512 * 2) % 1 * 22
-    up = (y - 112) / 512 * 81.6  # Atlas rows climb the post.
-    height, along = 6.5, up - 4
-    if 0 <= along < 32:
-        left = 0
-        for character in "BEACH":
-            width, lines = STROKES[character]
-            if left <= along / height < left + width:
-                across = 0.5 - (around - 11) / height
-                near = stroke_distance(along / height - left, across, lines)
-                ink = 1 - smoothstep(0.088, 0.125, near)
-                border = 1 - smoothstep(0.125, 0.155, near)
-                if border > ink:
-                    colour = tuple(c * (1 - 0.25 * (border - ink)) for c in colour)
-                return tuple(a + (b - a) * ink for a, b in zip(colour, (240, 243, 242)))
-            left += width
+def noise(x, y, size, seed=0):
+    """Smooth value noise from -1 to 1 over cells of the given size."""
+    x, y = x / size, y / size
+    i, j = math.floor(x), math.floor(y)
+    s, t = smoothstep(0, 1, x - i), smoothstep(0, 1, y - j)
+    a, b, c, d = (scatter(i + p, j + q, seed) for q in (0, 1) for p in (0, 1))
+    return (a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t
+
+
+def shade(colour, tone):
+    return tuple(c * tone for c in colour)
+
+
+RED, FOAM, INK = (152, 14, 32), (228, 206, 208), (24, 22, 24)
+VINYL, BLUE, YELLOW = (224, 224, 217), (18, 42, 134), (246, 217, 100)
+
+
+def pad_colour(x, y):
+    """Glossy red vinyl in two halves, meeting over white foam on the net side."""
+    angle = (x + 0.5 - 240) / 480 * math.tau
+    height = 2 * (1 - (y + 0.5) / 480)
+    across = angle * 0.2  # Metres from the seam.
+    # Long soft creases pull diagonally toward the ropes.
+    pull = abs(across) + 0.35 * abs(height - 1.4)
+    crease = noise(x * 1.1 + y * 0.6, y * 0.5, 62, 1) * 0.65 + noise(pull * 700, x * 0.2, 44, 2) * 0.35
+    colour = shade(RED, 1 + 0.13 * crease + 0.02 * noise(x, y, 5, 3))
+    # The right-hand half folds over in a deep curve that ends at the rope eye.
+    if 1.5 < height < 1.98:
+        fold = 0.11 * ((height - 1.5) / 0.48) ** 0.6
+        colour = shade(colour, 1 - 0.3 * math.exp(-((across - fold) / 0.006) ** 2) + 0.12 * math.exp(-((across - fold + 0.012) / 0.008) ** 2))
+    # Stitched hems.
+    for hem in (0.045, 1.965):
+        colour = shade(colour, 1 - 0.22 * math.exp(-((height - hem) / 0.005) ** 2))
+    drift = 0.004 * math.sin(height * 7)
+    gap = abs(across - drift)
+    colour = shade(colour, 1 - 0.35 * math.exp(-(gap / 0.006) ** 2))
+    foam = 0.0065 * smoothstep(1.58, 1.95, height) + 0.008 * smoothstep(0.85, 1.25, height) * (height < 1.5)
+    if foam:
+        colour = over(colour, FOAM, 1 - smoothstep(foam - 0.002, foam + 0.002, gap))
+    eye = opening(height)
+    if eye:
+        colour = over(colour, FOAM, 1 - smoothstep(eye + 0.004, eye + 0.008, gap))
+        dark = 1 - smoothstep(eye - 0.012, eye - 0.008, abs(across - drift + 0.006))
+        colour = over(colour, (16, 13, 15), dark)
+    # Maker's labels at the top and bottom of the seam.
+    if (-0.052 < across < -0.014 and 1.975 < height) or (0.012 < across < 0.05 and height < 0.04):
+        colour = over(YELLOW, (206, 60, 40), 0.7 * (noise(x, y, 4, 4) > 0.45))
     return colour
+
+
+def tape_colour(x, y):
+    """Coated white tape: the cords show faintly through it, and one edge is rolled."""
+    v = y / 128
+    tone = 1 + 0.018 * noise(x, y, 40, 5) + 0.02 * noise(x, y * 0.3, 11, 6) + 0.006 * noise(x, y, 2, 7)
+    if v < 0.2:
+        # Light catches the roll over the cable; a shadow sits beneath it.
+        tone *= 1.045 - 0.05 * smoothstep(0.1, 0.2, v)
+    else:
+        tone *= 1 - 0.09 * math.exp(-((v - 0.215) / 0.02) ** 2)
+        cord = min(x % 128, 128 - x % 128)
+        tone *= 1 - 0.075 * math.exp(-(cord / 3.4) ** 2) * (0.75 + 0.25 * noise(x, y, 18, 8))
+    tone *= 1 - 0.12 * smoothstep(0.965, 1, v)
+    return shade(VINYL, tone)
+
+
+def sticker_colour(name, x, y):
+    """Black ink on slightly brighter vinyl with a scuffed cut edge."""
+    x0, y0, x1, y1 = REGIONS[name]
+    width, height = (size * net_print.CM for size in net_print.STICKERS[name])
+    u, v = (x + 0.5) / (x1 - x0) * width, (y + 0.5) / (y1 - y0) * height
+    ink = coverage(getattr(net_print, name), u, v, max(width / (x1 - x0), height / (y1 - y0)))
+    base = (232, 232, 229) if name != "sign" else (222, 222, 220)
+    colour = shade(base, 1 + 0.015 * noise(x, y, 30, 9))
+    edge = min(x + 0.5, x1 - x0 - x - 0.5, y + 0.5, y1 - y0 - y - 0.5)
+    colour = shade(colour, 1 - 0.08 * (1 - smoothstep(1, 4, edge)))
+    return over(colour, INK, ink * 0.95)
+
+
+def webbing_colour(x, y):
+    # Fine ribs, a stitched line near each edge.
+    tone = 1 + 0.02 * math.sin(y * math.pi / 2) + 0.015 * noise(x, y, 14, 10)
+    if min(abs(x - 15), abs(x - 112)) < 1.2:
+        tone *= 0.93 if y % 8 < 5 else 0.8
+    return shade((226, 226, 220), tone)
+
+
+def plain_colour(name, x, y):
+    if name == "cord":
+        # Two tarred strands twisted together.
+        twist = math.sin((x * 1.6 + y) * math.pi / 4)
+        return shade((25, 24, 27), 1 + 0.42 * twist)
+    if name == "rope":
+        return shade((226, 223, 210), 1 + 0.09 * math.sin((x * 2 + y) * math.pi / 8) + 0.03 * noise(x, y, 5, 11))
+    if name == "metal":
+        return shade((158, 163, 168), 1 + 0.05 * math.sin(y * 2.1) + 0.04 * noise(x, y, 20, 12))
+    if name == "black":
+        return shade((30, 31, 33), 1 + 0.15 * noise(x, y, 9, 13))
+    if name == "vinyl":
+        # A square of padding pulled around the post and tied.
+        crease = 0.09 * noise(x, y * 0.35, 30, 14) + 0.05 * noise(x + y, y - x, 22, 15)
+        hem = 0.2 * (math.exp(-((y - 12) / 2) ** 2) + math.exp(-((y - 243) / 2) ** 2))
+        overlap = 0.35 * math.exp(-((x - 170) / 2) ** 2)
+        return shade(RED, 1 + crease - hem - overlap)
+    if name == "post":
+        # Drilled holes run up both edges of the two faces toward the courts.
+        face = (x - 32) % 128
+        if min(abs(face - 9), abs(face - 54)) <= 0.5 and y % 4 < 2:
+            return 172, 184, 214
+        return shade(BLUE, 1 + 0.06 * noise(x, y, 24, 16))
+    if name == "foam":
+        return shade(FOAM, 0.8 + 0.05 * noise(x, y, 4, 17))
+    if name == "yellow":
+        return shade(YELLOW, 1 + 0.05 * noise(x, y, 16, 18) + 0.03 * math.sin(y * math.pi / 3))
+    # Fibreglass antenna with a fine lengthwise grain.
+    grain = 0.015 * math.sin(x * 0.42) + 0.008 * math.sin(y * 1.2)
+    return shade((214, 30, 38) if name == "red" else (238, 238, 230), 1 + grain)
 
 
 PREPARED_SKIN = Path(__file__).resolve().parent / "resources/textures/bv_net.tga"
@@ -383,67 +756,38 @@ def _read_prepared_rgba(path, size):
     return bytes(rgba)
 
 
+def paint_skin():
+    """Paint the whole atlas, one region at a time."""
+    pixels = [(*VINYL, 255)] * TEXTURE_SIZE ** 2
+    for name, (x0, y0, x1, y1) in REGIONS.items():
+        across, down = MARGINS.get(name, (0, 0))
+        wide, tall = x1 - x0, y1 - y0
+        for row in range(tall):
+            for column in range(wide):
+                # Painted parts fill the area inside the margin; its edge repeats outward.
+                x = min(wide - 1, max(0, (column - across) * wide / (wide - 2 * across)))
+                y = min(tall - 1, max(0, (row - down) * tall / (tall - 2 * down)))
+                if name == "padding":
+                    colour = pad_colour(x, y)
+                elif name == "canvas":
+                    colour = tape_colour(x, y)
+                elif name == "webbing":
+                    colour = webbing_colour(x, y)
+                elif name in net_print.STICKERS:
+                    colour = sticker_colour(name, x, y)
+                else:
+                    colour = plain_colour(name, x, y)
+                pixels[(y0 + row) * TEXTURE_SIZE + x0 + column] = (*[max(0, min(255, round(c))) for c in colour], 255)
+    return pixels
+
+
 def net_skin():
-    """Heavy woven canvas, helical braided cord, vinyl pad seams, brushed steel & fiberglass."""
+    """The prepared atlas, so hand-painted changes survive a build."""
     if PREPARED_SKIN.is_file():
         rgba = _read_prepared_rgba(PREPARED_SKIN, TEXTURE_SIZE)
         if rgba is not None:
             return [(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]) for i in range(0, len(rgba), 4)]
-    pixels = []
-    for y in range(TEXTURE_SIZE):
-        for x in range(TEXTURE_SIZE):
-            h = ((x * 374761393 + y * 668265263) & 0xffffffff)
-            h = (((h ^ (h >> 13)) * 1274126177) & 0xffffffff)
-            grain = (((h ^ (h >> 16)) & 0xffff) / 65535 - 0.5) * 4.0
-            if x < 512 and y < 512:
-                # Heavy outdoor polyester basket weave + double-row industrial lockstitching.
-                warp = math.sin(x * 1.5708) * (1 if (y // 2) % 2 == 0 else -0.5)
-                weft = math.sin(y * 1.5708) * (1 if (x // 2) % 2 == 0 else -0.5)
-                weave = 4.2 * (warp + weft) * 0.5 + 1.5 * math.sin(x * 0.18 + y * 0.05)
-                colour = (24 + weave, 84 + weave, 152 + weave)
-                if y in (226, 227, 284, 285):
-                    if x % 12 < 7:
-                        thread = 1.0 - 0.12 * abs((x % 12) - 3) / 3
-                        colour = (228 * thread, 234 * thread, 236 * thread)
-                    elif x % 12 in (7, 11):
-                        colour = (12, 42, 82)  # Needle puncture shadow.
-                elif y in (225, 228, 283, 286):
-                    colour = (15, 56, 106)
-            elif x >= 512 and y < 256:
-                # Tightly braided dark polyethylene cord: twin opposing helical strands.
-                s1 = math.sin((x + y * 1.5) * 0.34)
-                s2 = math.sin((x - y * 1.5) * 0.34)
-                braid = 4.5 * (s1 * s1 - 0.5) + 3.0 * (s2 * s2 - 0.5)
-                colour = (22 + braid, 29 + braid, 34 + braid)
-            elif x >= 512 and y < 512:
-                # Brushed satin stainless steel with fine lathe-turning striations.
-                lx, ly = x - 512, y - 256
-                satin = (11.0 * math.sin(lx * 0.042) + 4.0 * math.cos(lx * 0.11)
-                         + 3.2 * math.sin(ly * 2.1 + 0.5 * math.sin(lx * 0.07))
-                         + 1.6 * math.sin(ly * 5.3))
-                colour = (142 + satin, 153 + satin, 162 + satin)
-            elif x < 512:
-                # Pebbled marine vinyl post padding with Velcro seam & reinforced stitching.
-                px, py = x, y - 512
-                pebble = (math.sin(px * 0.85 + math.sin(py * 0.4)) *
-                          math.sin(py * 0.85 - math.sin(px * 0.4)))
-                colour = pad_colour(px, py, pebble)
-                if px in (14, 15, 496, 497) and py % 10 < 6:
-                    colour = (168, 192, 210)
-                elif 474 <= px <= 479:
-                    colour = (11, 36, 70)
-                elif px in (480, 482) and py % 5 < 3:
-                    colour = (168, 192, 210)
-            elif y < 768:
-                # Red fiberglass antenna with subtle longitudinal fiber grain & satin sheen.
-                fiber = 3.5 * math.sin(x * 0.42) + 1.8 * math.sin(y * 1.2)
-                colour = (218 + fiber, 39 + fiber * 0.4, 42 + fiber * 0.4)
-            else:
-                # Warm white fiberglass antenna with subtle longitudinal fiber grain.
-                fiber = 3.0 * math.sin(x * 0.42) + 1.5 * math.sin(y * 1.2)
-                colour = (238 + fiber, 237 + fiber, 224 + fiber)
-            pixels.append((*[max(0, min(255, round(c + grain))) for c in colour], 255))
-    return pixels
+    return paint_skin()
 
 
 def generate_net(directory):
@@ -459,6 +803,9 @@ def generate_net(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("dist/beachvolley/progs"))
+    parser.add_argument("--paint", action="store_true", help="repaint the prepared atlas, replacing any hand edits")
     args = parser.parse_args()
+    if args.paint:
+        write_tga(PREPARED_SKIN, TEXTURE_SIZE, TEXTURE_SIZE, bytes(c for p in paint_skin() for c in p))
     report = generate_net(args.output)
     print(f"Net: {report['frames']} poses, {report['vertices']} vertices, {report['bytes']/1e6:.1f} MB")

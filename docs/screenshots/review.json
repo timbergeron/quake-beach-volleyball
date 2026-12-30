@@ -10,7 +10,7 @@
   "csprogs_sha256": "c1451e381e0422b2428efe58e30eaa491e90049f8ff63d046218fbaaa2842447",
   "map_sha256": "98a47db8c1e9a73f3c118c55ddcf620baad2814ab6e77a616cb72794a3c03cb4",
   "lighting_sha256": "28bf0f3e346a4f34587aec97c640ebbee38e3d14f979684bebd736beff1faa30",
-  "source_note": "Captures of the motion-captured footwork, reworked hitting and serving, and current court art. Source changes beyond the base commit are identified by hashes. The v0.7.0 release predates them.",
+  "source_note": "Captures of the motion-captured footwork, reworked hitting and serving, and current court art. Source changes beyond the base commit are identified by hashes. The v0.7.0 release predates them. The net captures were retaken later with the match-reference net; their captured_with hashes replace the file-wide ones.",
   "capture_scope": "Single scenes from the native fixtures. They do not assert a completed rally; see ../model-quality/game-summary.json for the test run.",
   "models": {
     "progs/bv_athlete.iqm": "c79f0ff466fb3312b3a6ee4d903eca909f2c728f59b87db08bb9fb98066ab8e5",
@@ -205,11 +205,18 @@
       "image": "../net.png",
       "width": 1280,
       "height": 720,
-      "sha256": "d06a6965ec538d50ca0f2607d96101ee34c09643383853ffad8d220e4615a98b",
+      "sha256": "33867673a21ee084e2e7ce7aa07cf6cc3d567c188c3fd62c25c257ae934d9a6b",
       "settings": {
         "host_framerate": 0.05,
         "bv_visualtest": 1,
         "bv_netview": 1
+      },
+      "captured_with": {
+        "progs/bv_net.iqm": "0e6b332f3679857f2e09279c9493e96995a868e617cbb8649ed16bbeceddfb13",
+        "progs/bv_net.tga": "4341cc0e44e0d741ac965e436184dc3948bb9dfc08bd257ab659892bd386b29d",
+        "progs.dat": "a0707462a1b0513a0ab9078195f7718fd9b7b5f08bea4fab20abcb35800dd54d",
+        "csprogs.dat": "e90d7ef5cd17907442c953dccb758684e668097501f9e1efaa3c3b88157bb028",
+        "maps/beach.bsp": "44fb3da3ae22f4ba85686828a430608ecb95b9c8017f4b6d327ebde5bdc3be93"
       }
     },
     {
@@ -217,11 +224,18 @@
       "image": "net-detail.png",
       "width": 1280,
       "height": 720,
-      "sha256": "4841c571a84f75364ebd59f31fd469d9dce069073af05046ffc04e71112cc84c",
+      "sha256": "6d75f6340cd91b1a5d3f5aaedde6a7ab1c15f84ff1b0b8dd4b4dc945970785ba",
       "settings": {
         "host_framerate": 0.05,
         "bv_visualtest": 1,
         "bv_netview": 7
+      },
+      "captured_with": {
+        "progs/bv_net.iqm": "0e6b332f3679857f2e09279c9493e96995a868e617cbb8649ed16bbeceddfb13",
+        "progs/bv_net.tga": "4341cc0e44e0d741ac965e436184dc3948bb9dfc08bd257ab659892bd386b29d",
+        "progs.dat": "a0707462a1b0513a0ab9078195f7718fd9b7b5f08bea4fab20abcb35800dd54d",
+        "csprogs.dat": "e90d7ef5cd17907442c953dccb758684e668097501f9e1efaa3c3b88157bb028",
+        "maps/beach.bsp": "44fb3da3ae22f4ba85686828a430608ecb95b9c8017f4b6d327ebde5bdc3be93"
       }
     },
     {

@@ -18,8 +18,8 @@ from ball_assets import generate_ball
 from effects import generate_effects
 from athlete_model import generate_athlete
 from hand_assets import generate_hands
-from net_assets import (BAND, BOTTOM, HALF_LENGTH, POST_HEIGHT, POST_RADIUS,
-                        POST_Y, SIDE_BAND, TOP, generate_net)
+from net_assets import (BAND, BOTTOM, HALF_LENGTH, PAD_OUTLINE, PAD_RADIUS, PAD_TOP,
+                        POST_HEIGHT, POST_RADIUS, POST_Y, SIDE_BAND, TOP, WRAP, generate_net)
 from prints import generate_prints
 from sand import COURT, PICTURES, SPAN, paint as paint_sand
 from scenery import (HALF_WIDTH, HORIZON, LAND, RELIEF_HIGH, RELIEF_LOW, SEA, SHORE,
@@ -267,6 +267,18 @@ def detail(name, brushes, *keys):
     return "\n".join(['{', f'"classname" "{name}"', *keys, *brushes, '}'])
 
 
+def column(low, high, radius, bottom, top, material="clip", sides=24):
+    """An upright column, round at both ends of a line along the net."""
+    planes = [((0, low, bottom), (radius, low, bottom), (0, low + radius, bottom)),
+              ((0, low, top), (0, low + radius, top), (radius, low, top))]
+    corners = [(radius * math.cos(a), (high if math.sin(a) > 0 else low) + radius * math.sin(a))
+               for a in (math.tau * (i + 0.5) / sides for i in range(sides))]
+    for (x0, y0), (x1, y1) in zip(corners, corners[1:] + corners[:1]):
+        planes.append(((x0, y0, bottom), (x0, y0, top), (x1, y1, bottom)))
+    return "{\n" + "\n".join(" ".join("( %g %g %g )" % point for point in plane)
+                             + f" {material} 0 0 0 1 1" for plane in planes) + "\n}"
+
+
 def court_map(wad):
     lines = ['{', '"classname" "worldspawn"', '"message" "Beach / Practice"',
              f'"wad" "{wad.name}"', '"_sunlight" "255"',
@@ -315,18 +327,13 @@ def court_map(wad):
     ):
         lines.append(brush(low, high, "sky_beach", 4))
     # Player-only round collision hulls; the net model supplies the visible padding.
-    # Ball sweeps use the matching rounded capsules in physics.qc.
-    for y in (-POST_Y, POST_Y):
-        planes = [((0, y, 0), (POST_RADIUS, y, 0), (0, y + POST_RADIUS, 0)),
-                  ((0, y, POST_HEIGHT), (0, y + POST_RADIUS, POST_HEIGHT),
-                   (POST_RADIUS, y, POST_HEIGHT))]
-        for i in range(24):
-            a, b = math.tau * i / 24, math.tau * (i + 1) / 24
-            x0, y0 = POST_RADIUS * math.cos(a), y + POST_RADIUS * math.sin(a)
-            x1, y1 = POST_RADIUS * math.cos(b), y + POST_RADIUS * math.sin(b)
-            planes.append(((x0, y0, 0), (x0, y0, POST_HEIGHT), (x1, y1, 0)))
-        lines.append("{\n" + "\n".join(" ".join("( %g %g %g )" % point for point in plane)
-                     + " clip 0 0 0 1 1" for plane in planes) + "\n}")
+    # Ball sweeps use the matching rounded shapes in physics.qc. Players meet the
+    # pad at its widest, so its hull has upright sides.
+    reach = [y for y, _ in PAD_OUTLINE]
+    for side in (-1, 1):
+        lines.append(column(side * POST_Y, side * POST_Y, POST_RADIUS, 0, POST_HEIGHT))
+        lines.append(column(*sorted(side * (POST_Y + y) for y in (min(reach), max(reach))),
+                            PAD_RADIUS, 0, PAD_TOP))
     for name, low, high, solid in footprints():
         if solid:
             lines.append(brush(low, high, "clip"))
@@ -350,11 +357,30 @@ def court_map(wad):
     return "\n".join(lines) + "\n"
 
 
+PAD_SLICES = (0, 14, 46, PAD_TOP)
+
+
+def pad_reach(height):
+    """How far the pad's collision outline runs toward and away from the court."""
+    height = min(max(height, min(z for _, z in PAD_OUTLINE)), max(z for _, z in PAD_OUTLINE))
+    crossings = [a[0] + (b[0] - a[0]) * (height - a[1]) / (b[1] - a[1])
+                 for a, b in zip(PAD_OUTLINE, PAD_OUTLINE[1:] + PAD_OUTLINE[:1])
+                 if a[1] != b[1] and min(a[1], b[1]) <= height <= max(a[1], b[1])]
+    return min(crossings), max(crossings)
+
+
 def shades():
     """Shadow stand-ins for the net posts and everything on the beach."""
     result = []
-    for y in (-POST_Y, POST_Y):
-        result.append(brush((-3, y - 3, 0), (3, y + 3, POST_HEIGHT), "bv_wood"))
+    for side in (-1, 1):
+        post = side * POST_Y
+        result.append(brush((-1.6, post - 1.6, PAD_TOP), (1.6, post + 1.6, POST_HEIGHT), "bv_wood"))
+        result.append(brush((-3.2, post - 3.7, WRAP[0]), (3.2, post + 3.7, WRAP[1]), "bv_wood"))
+        # Stacked slices follow the pad's belly.
+        for low, high in zip(PAD_SLICES, PAD_SLICES[1:]):
+            ends = pad_reach((low + high) / 2)
+            result.append(column(*sorted(post + side * y for y in ends), PAD_RADIUS, low, high,
+                                 "bv_wood", sides=8))
     for low in (BOTTOM, TOP - BAND):
         result.append(brush((-.5, -HALF_LENGTH, low), (.5, HALF_LENGTH, low + BAND), "bv_wood"))
     result += shade_brushes(brush, ground_prism)

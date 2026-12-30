@@ -293,7 +293,7 @@ void(vector start, vector delta, vector centre, float radius) BV_CapsuleSphere =
     bv_capsule_normal = normalize(position - centre);
 };
 
-/* Swept sphere against a vertical capsule: padded posts and antenna rods.
+/* Swept sphere against a vertical capsule: posts and antenna rods.
  * End caps matter for descending balls; overlap may only move away freely.
  */
 float(vector start, vector finish, vector centre, float low_z, float high_z,
@@ -351,12 +351,164 @@ float(vector start, vector finish, vector centre, float low_z, float high_z,
     return bv_capsule_fraction <= 1;
 };
 
+/* The post pad is a flat outline in the net's plane, rounded by BV_PAD_RADIUS.
+ * Y runs from the post away from the court and Z is height. The outline is
+ * convex and matches PAD_OUTLINE in net_assets.py.
+ */
+const float BV_PAD_POINTS = 8;
+
+vector(float index) BV_PadPoint =
+{
+    if (index == 0 || index == BV_PAD_POINTS) return '0 -2 4.1';
+    if (index == 1) return '0 1.2 4.1';
+    if (index == 2) return '0 3.1 14';
+    if (index == 3) return '0 4.3 28';
+    if (index == 4) return '0 3.4 46';
+    if (index == 5) return '0 0.8 59.9';
+    if (index == 6) return '0 -1.8 59.9';
+    return '0 -2.7 28';
+};
+
+float(vector point) BV_PadInside =
+{
+    local float i;
+    local vector a, edge;
+    i = 0;
+    while (i < BV_PAD_POINTS)
+    {
+        a = BV_PadPoint(i);
+        edge = BV_PadPoint(i + 1) - a;
+        if (edge_y * (point_z - a_z) < edge_z * (point_y - a_y)) return FALSE;
+        i = i + 1;
+    }
+    return TRUE;
+};
+
+vector(vector point) BV_PadNearest =
+{
+    local float i, distance, best;
+    local vector flat, candidate, nearest;
+    flat = point;
+    flat_x = 0;
+    if (BV_PadInside(flat)) return flat;
+    best = 1000000;
+    nearest = flat;
+    i = 0;
+    while (i < BV_PAD_POINTS)
+    {
+        candidate = BV_ClosestPoint(BV_PadPoint(i), BV_PadPoint(i + 1), flat);
+        distance = vlen(candidate - flat);
+        if (distance < best)
+        {
+            best = distance;
+            nearest = candidate;
+        }
+        i = i + 1;
+    }
+    return nearest;
+};
+
+// The curved side of a capsule between any two points; its ends are spheres.
+void(vector start, vector delta, vector low, vector high, float radius) BV_CapsuleSide =
+{
+    local vector axis, relative, across, position;
+    local float length, along, a, b, c, discriminant, fraction;
+    axis = high - low;
+    length = vlen(axis);
+    axis = axis * (1 / length);
+    relative = start - low;
+    relative = relative - axis * (relative * axis);
+    across = delta - axis * (delta * axis);
+    a = across * across;
+    if (a < 0.0000001) return;
+    b = relative * across;
+    c = relative * relative - radius * radius;
+    discriminant = b * b - a * c;
+    if (discriminant < 0) return;
+    fraction = (-b - sqrt(discriminant)) / a;
+    if (fraction < 0 || fraction > 1 || fraction >= bv_capsule_fraction) return;
+    position = start + delta * fraction;
+    along = (position - low) * axis;
+    if (along < 0 || along > length) return;
+    bv_capsule_fraction = fraction;
+    bv_capsule_position = position;
+    bv_capsule_normal = normalize(relative + across * fraction);
+};
+
+/* Swept sphere against one pad. The pad is symmetric across the net, so work
+ * in its own frame with +Y pointing away from the court.
+ */
+float(vector start, vector finish, float side, float radius) BV_PadSweep =
+{
+    local vector delta, relative, nearest, position;
+    local float i, face, fraction, distance;
+    bv_capsule_fraction = 2;
+    radius = radius + BV_PAD_RADIUS;
+    start_y = start_y * side - BV_POST_Y;
+    finish_y = finish_y * side - BV_POST_Y;
+    if ((start_x < -radius && finish_x < -radius) ||
+        (start_x > radius && finish_x > radius) ||
+        (start_y < -2.7 - radius && finish_y < -2.7 - radius) ||
+        (start_y > 4.3 + radius && finish_y > 4.3 + radius) ||
+        (start_z > BV_PAD_TOP - BV_PAD_RADIUS + radius &&
+         finish_z > BV_PAD_TOP - BV_PAD_RADIUS + radius)) return FALSE;
+    delta = finish - start;
+    nearest = BV_PadNearest(start);
+    relative = start - nearest;
+    distance = vlen(relative);
+    if (distance < radius - 0.00001)
+    {
+        bv_capsule_normal = normalize(relative);
+        if (distance < 0.00001) bv_capsule_normal = normalize(-delta);
+        if (vlen(bv_capsule_normal) < 0.5) bv_capsule_normal = '1 0 0';
+        if (delta * bv_capsule_normal >= 0) return FALSE;
+        bv_capsule_fraction = 0;
+        bv_capsule_position = nearest + bv_capsule_normal * radius;
+    }
+    else
+    {
+        face = 1;
+        if (start_x < 0) face = -1;
+        if (delta_x * face < 0)
+        {
+            fraction = (face * radius - start_x) / delta_x;
+            position = start + delta * fraction;
+            if (fraction >= 0 && fraction <= 1 && BV_PadInside(position))
+            {
+                bv_capsule_fraction = fraction;
+                bv_capsule_position = position;
+                bv_capsule_normal = '1 0 0' * face;
+            }
+        }
+        i = 0;
+        while (i < BV_PAD_POINTS)
+        {
+            BV_CapsuleSide(start, delta, BV_PadPoint(i), BV_PadPoint(i + 1), radius);
+            BV_CapsuleSphere(start, delta, BV_PadPoint(i), radius);
+            i = i + 1;
+        }
+    }
+    bv_capsule_position_y = (bv_capsule_position_y + BV_POST_Y) * side;
+    bv_capsule_normal_y = bv_capsule_normal_y * side;
+    return bv_capsule_fraction <= 1;
+};
+
 float bv_equipment_fraction, bv_equipment_kind;
 vector bv_equipment_position, bv_equipment_normal;
 
+// Keep the latest capsule or pad contact if it is the earliest so far.
+void(float kind) BV_EquipmentContact =
+{
+    if (bv_capsule_fraction > 1 || bv_capsule_fraction >= bv_equipment_fraction) return;
+    bv_equipment_fraction = bv_capsule_fraction;
+    bv_equipment_position = bv_capsule_position;
+    bv_equipment_normal = bv_capsule_normal;
+    bv_equipment_kind = kind;
+};
+
 float(vector start, vector finish, float radius) BV_EquipmentSweepRadius =
 {
-    local float side, kind;
+    local float side;
     local vector centre;
     bv_equipment_fraction = 2;
     bv_equipment_kind = 0;
@@ -370,30 +522,21 @@ float(vector start, vector finish, float radius) BV_EquipmentSweepRadius =
     side = -1;
     while (side <= 1)
     {
-        kind = 2;
-        while (kind <= 3)
-        {
-            centre = '0 0 0';
-            centre_y = side * BV_POST_Y;
-            if (kind == 2)
-                BV_CapsuleSweep(start, finish, centre, BV_POST_RADIUS,
-                    BV_POST_HEIGHT - BV_POST_RADIUS, BV_POST_RADIUS + radius);
-            else
-            {
-                centre_x = side * BV_ANTENNA_X;
-                centre_y = side * BV_ANTENNA_Y;
-                BV_CapsuleSweep(start, finish, centre, BV_NET_BOTTOM + BV_ANTENNA_RADIUS,
-                    BV_ANTENNA_TOP - BV_ANTENNA_RADIUS, BV_ANTENNA_RADIUS + radius);
-            }
-            if (bv_capsule_fraction <= 1 && bv_capsule_fraction < bv_equipment_fraction)
-            {
-                bv_equipment_fraction = bv_capsule_fraction;
-                bv_equipment_position = bv_capsule_position;
-                bv_equipment_normal = bv_capsule_normal;
-                bv_equipment_kind = kind;
-            }
-            kind = kind + 1;
-        }
+        centre = '0 0 0';
+        centre_y = side * BV_POST_Y;
+        // The pad surrounds the post, so it resolves an overlap first.
+        BV_PadSweep(start, finish, side, radius);
+        BV_EquipmentContact(2);
+        BV_CapsuleSweep(start, finish, centre, BV_POST_RADIUS,
+            BV_POST_HEIGHT - BV_POST_RADIUS, BV_POST_RADIUS + radius);
+        BV_EquipmentContact(2);
+        BV_CapsuleSweep(start, finish, centre, BV_WRAP_LOW, BV_WRAP_HIGH, BV_WRAP_RADIUS + radius);
+        BV_EquipmentContact(2);
+        centre_x = side * BV_ANTENNA_X;
+        centre_y = side * BV_ANTENNA_Y;
+        BV_CapsuleSweep(start, finish, centre, BV_NET_BOTTOM + BV_ANTENNA_RADIUS,
+            BV_ANTENNA_TOP - BV_ANTENNA_RADIUS, BV_ANTENNA_RADIUS + radius);
+        BV_EquipmentContact(3);
         side = side + 2;
     }
     return bv_equipment_kind > 0;

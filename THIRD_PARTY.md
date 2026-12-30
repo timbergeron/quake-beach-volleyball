@@ -47,7 +47,10 @@ with or endorsement from these organizations.
 The net model and 1024×1024 material atlas are original procedural assets generated
 by `net_assets.py`, under GPL-2.0-or-later. Dimensions and construction follow the
 [FIVB 2025–2028 beach volleyball rules](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf).
-The net uses no FIVB logos, photographs, textures, diagrams or mesh data.
+The sticker outlines in `net_print.py` approximate the VBTV, MIKASA, FIVB and Beach
+Pro Tour markings seen on the net in broadcast footage. No footage, photographs,
+diagrams or third-party mesh data are distributed. These marks belong to their
+respective owners, and the statement above on affiliation applies to them too.
 
 The controls take inspiration from Virtua Tennis. No Sega assets or code are
 used. This is an independent mod and is not affiliated with Sega or id Software.

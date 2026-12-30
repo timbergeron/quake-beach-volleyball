@@ -136,19 +136,33 @@ on front, split-step, back and jump sets.
 
 The net follows the standard construction in the
 [FIVB 2025–2028 beach rules](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf):
-8.5 metres long, one metre tall, 10-centimetre square mesh, 10-centimetre blue
-top and bottom bands and 5-centimetre side bands. The men's net height is 2.43
-metres. Rounded, padded 2.55-metre posts sit one metre outside each sideline.
-Opposite-face antennas extend 80 centimetres above the net with alternating
-red and white stripes. The mesh is open cord geometry with stitched cloth,
-tension cords, eyelets, anchor rings and turnbuckles. A 1024×1024 atlas provides
-the canvas, cord, padding and metal. There are no tournament logos.
+8.5 metres long, one metre tall, 10-centimetre square mesh and 5-centimetre side
+bands. The fittings follow broadcast footage of a Beach Pro Tour final. The
+men's net height is 2.43 metres. Slim blue 2.55-metre posts sit one metre outside
+each sideline. Opposite-face antennas extend 80 centimetres above the net with
+alternating red and white stripes.
+
+- **Tapes:** 7.5 cm of off-white vinyl, rolled over the cable, with VBTV and
+  MIKASA stickers on top and Beach Pro Tour and FIVB stickers below. They read
+  left to right from both courts.
+- **Mesh:** open geometry in 4 mm black cord with knots and a little slack.
+- **Ends:** dark lacing, a VBTV sign, and a yellow flag on the lower ropes.
+- **Posts:** white rope lashings and a cleat, a red wrap, and a tall red pad
+  whose seam opens around the lower ropes.
+
+`net_print.py` holds the sticker outlines and sizes. After changing them or the
+painting functions, run `python3 net_assets.py --paint` to rewrite
+`resources/textures/bv_net.tga`; it replaces any hand edits to that file.
 
 Three joints flex the cloth near an impact, then it settles. The 37 poses affect
 appearance only; the shared collision model stays put. Balls rebound from the
-mesh and bands, padded posts use rounded sweeps, and antenna touches end the
-attempt or award the other team a point. The HUD and trajectory preview report
-**ANTENNA** faults. Hand reach and timing cues respect the net, padding and rods.
+mesh and bands. The bare post and its wrap use rounded sweeps, and the pads
+add a convex outline that follows their belly and taper. `PAD_OUTLINE` in
+`net_assets.py` and `BV_PadPoint` in `src/physics.qc` hold the same numbers, and
+a test compares them with the visible pad. Players meet the pad through a
+player-only hull in the map, which also bakes the pads' shadows, so changing the
+outline needs a full build. Antenna touches end the attempt or award the other
+team a point. The HUD and trajectory preview report **ANTENNA** faults. Hand reach and timing cues respect the net, padding and rods.
 
 ![The regulation-sized net and padded posts in QSS-M](net.png)
 
